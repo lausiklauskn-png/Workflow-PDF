@@ -22,6 +22,17 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## ⓘ Erklärtexte hinter dem Info-Knopf (Klaus 2026-11-28)
+
+„Kleine Erklärtexte hinter einem Info-Button. Die nehmen zu viel Platz weg da oben.“ Unter der Suche stehen nur noch Knöpfe:
+- **Bildbeschreibung:** die Hilfe (`#bildHilfe`) ist anfangs **zu**; „Modell auf dem Gerät, einmal laden“ neben „Fotos beschreiben
+  lassen“ ist weg (steht in der Hilfe). ⚠ Tafel-Evolution, benannt: seit Sitzung 4 war sie „anfangs offen und gemerkt“.
+- **Suche nach Bedeutung:** „findet auch Dokumente, in denen andere Wörter stehen“ steht hinter ⓘ (`[data-bed-hilfe]`, `#bedHilfe`).
+- Gemerkt je Stelle in `localStorage` `wfpdf_hilfe_v2` (`{bild, bed}`) — neuer Schlüssel, damit niemand die alte Vorgabe „offen“ behält.
+- Die Pro-App blendet zusätzlich die Kurzzeile in „Überall suchen“ aus (`native/native.css`, der Kasten hat sein ⓘ).
+- Version **1.1.11**, Cache **v116**, `app.js?v=79`, `bildbeschreibung.js?v=3`, `style.css?v=49`. Proben `bildbeschreibung.mjs` (55),
+  `bedeutung.mjs` (84; ohne die Änderung rot). ⚠ `arbeit.mjs` B17 (Abbrechen beim Einordnen) war in diesem Behälter auch auf main rot.
+
 ## 🚩 Update-Fähnchen neben der Versionsnummer (Klaus 2026-11-13)
 
 Steht eine neuere Fassung auf dem Server, erscheint **von selbst** neben „Version …“ im Fuß (`#updateFahne`) und in den
