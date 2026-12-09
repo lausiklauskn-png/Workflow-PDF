@@ -1,0 +1,41 @@
+/* Gegenprobe zu tests/scantext.mjs: je ein Fehler in einer WEGWERF-KOPIE, jeder muss die Probe mit passender roter Zeile umwerfen.
+   NUR_ANKER=1 prüft nur die Anker. Ohne TMPDIR fahren (Chromium-Absturz bei langem Pfad). */
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const A = 'assets/app.js';
+const FAELLE = [
+  { name: 'Erkennung aus: beim Öffnen läuft keine Texterkennung', datei: A, anker: "    scanTextPruefen(d, b).catch(e => { console.warn('Texterkennung', e); OCR_LAUF.id = null; ocrHinweis(); });", ersatz: '', trifft: /erscheint von selbst|findet die Suche/ },
+  { name: 'während der Erkennung steht „kein Treffer“', datei: A, anker: " : S.doc && OCR_LAUF.id === S.doc.id ? 'Text wird noch erkannt' : 'kein Treffer';", ersatz: " : 'kein Treffer';", trifft: /noch erkannt/ },
+  { name: 'Ergebnis nicht als erkannt gemerkt (läuft jedes Mal neu)', datei: A, anker: "await textAblegen(d.id, seiten, { ocr: { erkannt: [...erkannt], am: jetzt() } });", ersatz: 'await textAblegen(d.id, seiten);', trifft: /gespeichert|nächsten Öffnen/ },
+  { name: 'Suche liest nach dem Neuladen nur die Textebene', datei: A, anker: "      if (rec && Array.isArray(rec.seiten)) TEXTE.set(d.id, SU.vorbereiten(rec.seiten));\n      else if (S.pdf)", ersatz: '      if (S.pdf)', trifft: /findet das Wort sofort/ },
+];
+let gefangen = 0, durch = 0, falsch = 0, tot = 0;
+if (process.env.NUR_ANKER) {
+  for (const f of FAELLE) { const s = fs.readFileSync(path.join(WURZEL, f.datei), 'utf8'); if (s.split(f.anker).length !== 2) { tot++; console.log('  ☠ TOTER ANKER: ' + f.name); } }
+  console.log(`${FAELLE.length} Anker geprüft · ${tot} tot`); process.exit(tot ? 1 : 0);
+}
+const kopie = fs.mkdtempSync(path.join(os.tmpdir(), 'wfpdf-gp-scantext-'));
+const kopieren = () => { fs.rmSync(kopie, { recursive: true, force: true }); fs.mkdirSync(kopie);
+  for (const e of fs.readdirSync(WURZEL)) if (!['node_modules', '.git'].includes(e)) fs.cpSync(path.join(WURZEL, e), path.join(kopie, e), { recursive: true });
+  fs.symlinkSync(path.join(WURZEL, 'node_modules'), path.join(kopie, 'node_modules')); };
+const tausche = (datei, anker, ersatz) => { const f = path.join(kopie, datei), s = fs.readFileSync(f, 'utf8'); if (s.split(anker).length !== 2) return false; fs.writeFileSync(f, s.replace(anker, () => ersatz)); return true; };
+const lauf = () => spawnSync('node', [path.join(kopie, 'tests/scantext.mjs')], { env: { ...process.env, WURZEL: kopie }, encoding: 'utf8', timeout: 600000 });
+kopieren();
+const b = lauf(); if (b.status !== 0) { console.log('Ausgangslage ist schon rot.\n' + (b.stdout || '').slice(-1500)); process.exit(2); }
+for (const f of FAELLE) {
+  if (process.env.NUR_FALL && !f.name.includes(process.env.NUR_FALL)) continue;
+  kopieren();
+  if (!tausche(f.datei, f.anker, f.ersatz)) { tot++; console.log('  ☠ TOTER ANKER: ' + f.name); continue; }
+  const r = lauf(); const rote = (r.stdout || '').split('\n').filter(l => l.includes('✗ ROT'));
+  if (!rote.length) { durch++; console.log('  ✗ DURCHGERUTSCHT: ' + f.name); }
+  else if (!rote.some(l => f.trifft.test(l))) { falsch++; console.log('  ⚠ AUS FALSCHEM GRUND: ' + f.name + '\n      ' + rote.join('\n      ').slice(0, 600)); }
+  else { gefangen++; console.log('  ✓ gefangen: ' + f.name + '  (' + rote.length + ' rot)'); }
+}
+fs.rmSync(kopie, { recursive: true, force: true });
+console.log(`\n${gefangen} gefangen · ${durch} durchgerutscht · ${falsch} aus falschem Grund · ${tot} tote Anker`);
+process.exit(durch || falsch || tot ? 1 : 0);
