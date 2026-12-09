@@ -22,6 +22,19 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🔎 Gescannte PDFs: Texterkennung beim Öffnen (Klaus' Gerätetest 2026-12-10)
+
+Befund: Epson-Scan (nur Bild) im Editor, „Im Dokument suchen“ → „kein Treffer“ für ein großes Wort, „ohne Briefdatum“. Kein Fehler aus
+1.2.0 — die Suche las schon immer nur die Textebene (benannte Grenze „Stufe 4“ seit 2026-09-26). Jetzt: `oeffneDok` → `scanTextPruefen`
+liest Seiten mit weniger als `OCR_LEER` 20 Zeichen Textebene im Hintergrund (Tesseract `deu`, davor der Lesekern; „Genau“ = PaddleOCR),
+wortweise in Prozent der angezeigten Seite, eine Erkennung zur Zeit (`_ocrKette`). Hinweis `#edOcr` „Text wird erkannt … Seite x von n“;
+die Suche sagt währenddessen „Text wird noch erkannt“ und läuft nach jeder Seite neu. Jede fertige Seite wird sofort gemerkt (Fach
+`texte`, `ocr.erkannt`) — beim nächsten Öffnen läuft nichts neu, nach einer Unterbrechung nur der Rest. `imDokSuchen` liest erst den
+gemerkten Text (vorher überschrieb es ihn nach dem Neuladen mit der leeren Textebene). Briefkopf (Datum, Absender) kommt danach aus dem
+erkannten Text. ⚠ Die Bibliothek erkennt nicht von selbst — erst das Öffnen (Leitfaden: nichts startet beim App-Start).
+Version **1.2.1**, Cache **v118**, `app.js?v=81`, `sprache-texte.js?v=55`. Probe `tests/scantext.mjs` · Gegenprobe
+`node tests/gegenprobe_scantext.mjs` (4 Fälle). ⚠ Am Tablet nicht gemessen; Zeit je Seite dort ungemessen.
+
 ## ✂️ Stapel prüfen · Lesekern „Seiten putzen“ + PaddleOCR (Hauptsitzung über Leitsitzung M, Klaus 2026-12-09)
 
 Reihenfolge (verbindlich): PDF herein → Seiten putzen → Texterkennung → Stapel trennen → Vorschläge (Ordner, Titel, Datum, Absender,
