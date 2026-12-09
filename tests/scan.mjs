@@ -155,7 +155,8 @@ const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width:
 const page = await ctx.newPage();
 const konsole = [], fremd = [];
 page.on('pageerror', e => konsole.push(String(e)));
-page.on('console', m => { if (m.type() === 'error') konsole.push(m.text()); });
+// „Estimating resolution as …“ ist eine Auskunft von Tesseract (stderr), seit der Lesekern mit PSM 3 liest – kein Fehler der App
+page.on('console', m => { if (m.type() === 'error' && !/^Estimating resolution as \d+$/.test(m.text())) konsole.push(m.text()); });
 page.on('request', q => { if (!q.url().startsWith(URL0) && !/^(data|blob):/.test(q.url())) fremd.push(q.url()); });
 const TMP = fs.mkdtempSync('/tmp/wfpdf-scan-');
 

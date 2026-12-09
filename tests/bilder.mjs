@@ -73,7 +73,13 @@ try {
     await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
     const ab = document.createElement('canvas'); ab.width = 460 * S; ab.height = 400 * S;
     ab.getContext('2d').drawImage(c, 56 * S, (841.89 - 730) * S, ab.width, ab.height, 0, 0, ab.width, ab.height);
-    const roh = await w.recognize(ab, {}, { blocks: true, text: false }); await w.terminate();
+    // Vergleich wie VOR dem Lesekern: ungeputzt (wfp_seite_putzen_v1 = aus). Geputzt liest Tesseract im erfundenen Foto
+    // gar keinen Schein-Text mehr – das misst die Zeile „Lesekern“ unten; der Selbst-Riegel braucht den alten Weg.
+    localStorage.setItem('wfp_seite_putzen_v1', 'aus');
+    const roh = await w.recognize(ab, {}, { blocks: true, text: false });
+    localStorage.removeItem('wfp_seite_putzen_v1');
+    const geputzt = await w.recognize(ab, {}, { blocks: true, text: false }); await w.terminate();
+    const geputztDurch = []; for (const bl of geputzt.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) { const t = String(li.text || '').replace(/\s+/g, ' ').trim(); if (t && li.confidence >= 45 && /[\p{L}]{2}/u.test(t) && UE.bildZeileTaugt(t, li.confidence)) geputztDurch.push(t); }
     const zeilen = []; for (const bl of roh.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) zeilen.push({ t: String(li.text || '').replace(/\s+/g, ' ').trim(), c: Math.round(li.confidence) });
     const altDurch = zeilen.filter(z => z.t && z.c >= 45 && /[\p{L}]{2}/u.test(z.t));
     const neuDurch = altDurch.filter(z => UE.bildZeileTaugt(z.t, z.c));
@@ -91,7 +97,7 @@ try {
     const scanNeu = await lauf(scanPdf, false, scanAlt);
     // … und mit Bildern an bleibt der Stand stehen (kein neues Lesen)
     const n0 = hin.length; const bleibt = await lauf(schild, true, JSON.parse(JSON.stringify(sch.stand)));
-    return { aus: texte(aus.stand), ausBild: aus.stand.seiten[0].bildText, ausOcr: aus.ocrSeiten, zeilen, altDurch, neuDurch, an: texte(an.stand), sch: texte(sch.stand), schBild: sch.stand.seiten[0].bildText,
+    return { geputztDurch, aus: texte(aus.stand), ausBild: aus.stand.seiten[0].bildText, ausOcr: aus.ocrSeiten, zeilen, altDurch, neuDurch, an: texte(an.stand), sch: texte(sch.stand), schBild: sch.stand.seiten[0].bildText,
       schAus: texte(schAus.stand), neuGelesen: { neu: neuGelesen.neu, t: texte(neuGelesen.stand) }, altNeu: { neu: altNeu.neu, t: texte(altNeu.stand) }, scan: { ocr: scan.stand.seiten[0].ocr, n: texte(scan.stand).length, neu: scanNeu.neu }, bleibt: { neu: bleibt.neu, anfragen: hin.length - n0 } };
   }, { foto: b64(pdfFoto), schild: b64(pdfSchild), scanPdf: b64(pdfScan) });
 
@@ -101,6 +107,7 @@ try {
   ok('… die Seite trägt bildText 0 und keine Texterkennung', r.ausBild === 0 && r.ausOcr === 0, [r.ausBild, r.ausOcr]);
   ok('Selbst-Riegel: das erfundene Foto erzeugt mit dem ALTEN Filter wirklich Schein-Text', r.altDurch.length >= 1, r.zeilen);
   ok('der neue Filter lässt davon nichts durch', r.neuDurch.length === 0, r.neuDurch);
+  ok('mit Lesekern (geputzt, PSM 3) lässt der neue Filter ebenfalls nichts durch', r.geputztDurch.length === 0, r.geputztDurch);
   ok('mit „Text in Bildern" an: kein Schein-Text aus dem Foto im Ergebnis', r.an.length === 2 && txt.every(t => r.an.includes(t)), r.an);
   ok('mit „Text in Bildern" an: echter Text im Bild wird gelesen (Warnhinweis, Netzstecker)', r.sch.some(t => /Warnhinweis/.test(t)) && r.sch.some(t => /Netzstecker/.test(t)) && r.schBild > 0, r.sch);
   ok('… ohne den Haken bleibt auch echter Bild-Text unberührt', r.schAus.length === 2, r.schAus);

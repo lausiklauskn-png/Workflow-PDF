@@ -22,6 +22,33 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## ✂️ Stapel prüfen · Lesekern „Seiten putzen“ + PaddleOCR (Hauptsitzung über Leitsitzung M, Klaus 2026-12-09)
+
+Reihenfolge (verbindlich): PDF herein → Seiten putzen → Texterkennung → Stapel trennen → Vorschläge (Ordner, Titel, Datum, Absender,
+Termine) — alles im Hintergrund, Seite für Seite, Fortschritt in `#stapelLeiste`, man arbeitet weiter → Meldung „n Briefe bereit zum
+Prüfen“ → ERST DANN bestätigt der Mensch Schnitte und Einordnung → Ablegen. Start: Dateien in „✂️ Stapel prüfen“ wählen (landen im
+Ordner **„Eingang“**) oder Tipp auf den Ordner „Eingang“. Keine Daueraufsicht; nach dem Neuladen nur „▶ Fortsetzen“, nichts von selbst.
+- **Lesekern** `assets/lesekern/` = `native/lesekern/` aus Workflow-PDF-Pro @ `b21607e8…`, **byte-gleich, nie hier ändern**
+  (Werkzeug `tools/lesekern-uebernehmen.mjs <Pro-Pfad> <Commit>`, Pins `lesekern-herkunft.json` + `HERKUNFT.json` der Quelle).
+  Anschluss `assets/lesekern-anschluss.js` (Vorlage `native/native-lesekern.js`): `fensterAnbinden` vor jedem Tesseract (Scanner,
+  Übersetzen, Stapel), Prüfkern ausgelassen, PSM 3. ⚙️ → „Texterkennung“ Genau/Schnell (`wfp_texterkennung_v1`, wirkt sofort).
+  Ab Werk **Schnell**: GitHub Pages setzt kein COOP/COEP → nicht isoliert, 1 Faden. index.html hat keine CSP (Blob-Worker/wasm frei).
+  Modelle + onnxruntime (26,3 MB) liegen im Repo, NICHT im Installations-Vorrat (wie Tesseract); der Worker legt sie beim ersten Abruf ab.
+- **Stapel-Kern** `assets/stapel/erkennung.js`, `lesbar.js` = `lib/stapel-kern/*.ts` der Familienakte (main @ `880a9dd8…`, #345;
+  Quelle byte-gleich in `tools/stapel-quelle/`), **nur per Werkzeug** (`node tools/stapel-kern-uebernehmen.mjs`,
+  node:module `stripTypeScriptTypes`, Pins `stapel-herkunft.json`).
+- **Trennblatt** `assets/stapel/trennblatt.pdf` (`node tools/trennblatt-erzeugen.mjs`): QR **„FA-TRENNBLATT-1“ nie ändern** (dieselbe
+  Kennung wie die Familienakte), Aufschrift „Workflow PDF“.
+- `assets/stapel.js` (`WFP.Stapel`, Nähte über `init()`): eigene DB **`WorkflohPDFStapel1`** (Fächer `seiten`, `stapel`; jede gelesene
+  Seite sofort gemerkt → Fortsetzen an der letzten Stelle). Original bleibt; Teile tragen `d.stapelVon`, das Original `d.stapel.teile`
+  („↩ Zurückholen“ an der Karte). Ein Stapel = ein Brief → das Dokument selbst wird eingeordnet (`d.stapelGeprueft`). Termine:
+  Workflow PDF hat **keinen Kalender** → `d.termine`, sichtbar im Einordnen, im Ergebnis und an der Karte. Lesbare Kopie ab Werk aus,
+  `showDirectoryPicker`, ohne (Android) eine ZIP; Hinweis „nicht verschlüsselt“. Briefkopf am Teil mit `hand: true`.
+- Version **1.2.0**, Cache **v117**, `app.js?v=80`, `sprache-texte.js?v=54`. Proben: `tests/herkunft.mjs` (vorn in `npm test`),
+  `tests/lesekern.mjs`, `tests/stapel.mjs` (B Ablauf, C Masse 120 Seiten + 31 PDFs; `NUR_TEIL=B|C`) · `node tests/gegenprobe_stapel.mjs`
+  (17 Fälle, `NUR_ANKER=1`, `NUR_FALL`).
+- ⚠ Nicht gemessen: Tablet, echte Scanner-Stapel, Speicher bei 100+ gescannten Seiten (nur digitale Masse gemessen), „Genau“ auf echten Seiten.
+
 ## ⓘ Erklärtexte hinter dem Info-Knopf (Klaus 2026-11-28)
 
 „Kleine Erklärtexte hinter einem Info-Button. Die nehmen zu viel Platz weg da oben.“ Unter der Suche stehen nur noch Knöpfe:
