@@ -1123,13 +1123,15 @@
      Absender nachfragen). Eine Prüfung nach der anderen — zwei Texterkennungen zugleich
      brächten ein Tablet ins Schwitzen. */
   const EINGANG_QUELLEN = ['pdf', 'foto'];
-  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0 };
+  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set() };
   function eingangPruefen(id, name, bytes, originalWeg) {
     if (!window.WFP || !WFP.Eingang) return;
     const b = new Uint8Array(bytes).slice(0);
     PRUEF.laufend.add(id);
     PRUEF.kette = PRUEF.kette.then(async () => {
       const r = await WFP.Eingang.pruefen(name, b);
+      // „■ Abbrechen“ bei einem großen Dokument: der Prüfkern läuft zu Ende, sein Ergebnis wird verworfen (er kennt kein Anhalten)
+      if (PRUEF.verwerfen.has(id)) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }
       const d = await DB.get('docs', id);
       if (!d) { PRUEF.laufend.delete(id); PRUEF.fertig++; return; }   // inzwischen gelöscht
       d.pruefung = r; await DB.put('docs', d);
@@ -1168,6 +1170,7 @@
   function pruefKnopfBinden(wo, id) {
     const pk = wo.querySelector('[data-pruef]'); if (pk) pk.onclick = e => { e.stopPropagation(); pruefDialog(id); };
     const nk = wo.querySelector('[data-pruef-nachholen]'); if (nk) nk.onclick = e => { e.stopPropagation(); pruefungNachholen([id]); };
+    const ab = wo.querySelector('[data-pruef-abbrechen]'); if (ab) ab.onclick = e => { e.stopPropagation(); PRUEF.verwerfen.add(id); markeErneuern(id); toast('Prüfung abgebrochen – das Dokument bleibt „noch nicht geprüft“.'); };
   }
   /* Geprüft wird auf Knopfdruck (Klaus 2026-10-14): „erst auf Knopfdruck wird die Datei geprüft,
      wenn derjenige will … Und so auch bei älteren Dateien." Ein Dokument von außen ohne Befund trägt
@@ -1290,7 +1293,8 @@
   }
   function pruefMarke(d) {
     const p = d.pruefung;
-    if (PRUEF.laufend.has(d.id)) return '<div class="dok-pruefung laeuft" data-pruefung="laeuft" role="status"><span class="pruef-dreh" aria-hidden="true"></span>Wird gelesen und geprüft …</div>';
+    if (PRUEF.laufend.has(d.id)) return '<div class="dok-pruefung laeuft" data-pruefung="laeuft" role="status"><span class="pruef-dreh" aria-hidden="true"></span>Wird gelesen und geprüft …'
+      + ((d.pages || []).length > AUTO_PRUEF_MAX && !PRUEF.verwerfen.has(d.id) ? ' <button class="knopf klein" type="button" data-pruef-abbrechen>■ Abbrechen</button>' : '') + '</div>';
     if (!p) return pruefbar(d) ? '<button class="dok-pruefung offen" data-pruef-nachholen data-pruefung="offen">○ Noch nicht geprüft · jetzt prüfen</button>' : '';
     if (p.stand === 'warnung') return '<button class="dok-pruefung warn" data-pruef data-pruefung="warnung">⚠ Verdächtiger Inhalt — ansehen</button>';
     if (p.stand === 'ungeprueft') return '<button class="dok-pruefung" data-pruef data-pruefung="ungeprueft">? Nicht ganz geprüft</button>';
@@ -1517,6 +1521,7 @@
     history.pushState({ ed: 1 }, '', '#dok');
     zeichneSeiten(); zeichneModus();
     scanTextPruefen(d, b).catch(e => { console.warn('Texterkennung', e); OCR_LAUF.id = null; ocrHinweis(); });   // gescannte Seiten: Text im Hintergrund erkennen
+    autoPruefen(d);   // Prüfung auf versteckte Anweisungen: bis 60 Seiten von selbst, danach (Klaus 2026-12-10)
     if (window.WFP && WFP.Bild) WFP.Bild.editor(d);
     if (BKA()) BKA().editor(d);
     if (fund && fund.bedeutung) {
@@ -1555,6 +1560,26 @@
      Textebene; jede fertige Seite wird sofort gemerkt (Fach „texte“, ocr.erkannt) – beim nächsten Öffnen läuft nichts neu,
      nach einer Unterbrechung nur der Rest. Die Seite selbst bleibt unverändert. */
   const OCR_LAUF = { id: null, seite: 0, n: 0 };
+  /* Prüfung beim Öffnen (Klaus 2026-12-10, über die Hauptsitzung: „Ja“ – ersetzt für diesen Fall „Prüfen erst auf Knopfdruck“
+     vom 2026-10-14): bis AUTO_PRUEF_MAX Seiten läuft die Prüfung auf versteckte Anweisungen beim Öffnen von selbst, im
+     Hintergrund, NACH der Texterkennung (dieselbe Kette, nie gleichzeitig). Größere Dokumente fragen EINMAL („Großes Dokument –
+     jetzt prüfen?“, d.pruefGefragt). Das Ergebnis steht am Dokument (d.pruefung) — beim nächsten Öffnen läuft nichts neu.
+     Bei Scans liest der Prüfkern die Seiten selbst noch einmal, UNGEPUTZT (≤ 10 Seiten): „Seiten putzen“ kann blasse Schrift
+     wegwischen, genau dort stecken versteckte Anweisungen. Der Prüfkern bleibt byte-gleich und nimmt keinen fertigen Text an. */
+  const AUTO_PRUEF_MAX = 60;
+  async function autoPruefen(d) {
+    if (!window.WFP || !WFP.Eingang || ALLE.an) return;
+    const akt = () => S.docs.find(x => x.id === d.id) || d;
+    if (!pruefbar(akt())) return;
+    const n = (d.pages || []).length;
+    if (n <= AUTO_PRUEF_MAX) { _ocrKette = _ocrKette.then(async () => { if (pruefbar(akt())) { await pruefungNachholen([d.id]); await PRUEF.kette; } }).catch(() => {}); return; }
+    if (d.pruefGefragt) return;
+    d.pruefGefragt = jetzt(); try { const dd = await DB.get('docs', d.id); if (dd) { dd.pruefGefragt = d.pruefGefragt; await DB.put('docs', dd); } } catch (_) {}
+    if (S.doc && S.doc.id === d.id) S.doc.pruefGefragt = d.pruefGefragt;
+    const e = S.docs.find(x => x.id === d.id); if (e) e.pruefGefragt = d.pruefGefragt;
+    const ja = await frage('Großes Dokument – jetzt prüfen?', `<p data-pruef-frage>„${nm(d.name)}“ hat ${n} Seiten. Die Prüfung auf versteckte Anweisungen läuft im Hintergrund; du kannst weiterarbeiten und sie jederzeit abbrechen. „Später“: der Knopf „jetzt prüfen“ bleibt am Dokument.</p>`, 'Ja', 'Später');
+    if (ja) _ocrKette = _ocrKette.then(async () => { if (pruefbar(akt())) { await pruefungNachholen([d.id]); await PRUEF.kette; } }).catch(() => {});
+  }
   const OCR_LEER = 20;   // weniger Zeichen in der Textebene = gescannte Seite
   function ocrHinweis() {
     const el = $('edOcr'); if (!el) return;

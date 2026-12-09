@@ -22,6 +22,24 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🛡 Prüfung beim Öffnen: bis 60 Seiten von selbst (Klaus 2026-12-10)
+
+Klaus' ausdrückliches „Ja“ (über die Hauptsitzung, 2026-12-10 ~00:15) **ersetzt für diesen Fall die Regel „▶ Prüfen erst auf
+Knopfdruck“ vom 2026-10-14**: Die Prüfung auf versteckte Anweisungen läuft beim **Öffnen** eines Dokuments bis einschließlich
+`AUTO_PRUEF_MAX` **60 Seiten** von selbst im Hintergrund (`autoPruefen` in app.js). Beim Einlesen und beim Start der App läuft
+weiterhin nichts. Ab **61 Seiten** kommt EINMAL die Frage „Großes Dokument – jetzt prüfen?“ [Ja] [Später] (`d.pruefGefragt`). Bei
+„Ja“ läuft die Prüfung im Hintergrund mit **■ Abbrechen** (`PRUEF.verwerfen`). Der Prüfkern kennt kein Anhalten: Er läuft zu Ende,
+sein Ergebnis wird verworfen, und das Dokument bleibt „noch nicht geprüft“. „Seite x von n“ gibt es dabei nicht, weil der Prüfkern
+keinen Fortschritt meldet (benannt). Das Ergebnis steht wie bisher am Dokument (`d.pruefung`), beim nächsten Öffnen läuft nichts neu.
+Die Bedienung blockiert nie; eine Prüfung läuft zur Zeit, über dieselbe Kette wie die Texterkennung (`_ocrKette`).
+- **Warum bei Scans zweimal gelesen wird:** Die Texterkennung der Suche liest GEPUTZT (Seiten putzen hebt den Kontrast und kann blasse
+  Schrift wegwischen). Versteckte Anweisungen stecken oft genau in blasser Schrift. Der Prüfkern (`pruefer-anhang.js`, byte-gleich
+  aus dem Auslieferungsprüfer, nimmt keinen fertigen Text an) liest deshalb UNGEPUTZT selbst noch einmal, höchstens die ersten 10
+  Seiten, und zwar NACH der Erkennung, nie gleichzeitig, und nur beim ersten Öffnen.
+- Version **1.2.2**, Cache **v119**, `app.js?v=82`, `sprache-texte.js?v=56`. Probe `tests/autopruefung.mjs` · Gegenprobe
+  `node tests/gegenprobe_autopruefung.mjs` (5 Fälle). Angepasst: Proben, die „noch nicht geprüft“ im geöffneten Editor erwarteten.
+- ⚠ Am Tablet nicht gemessen; ein großes Buch (61+ Seiten) mit „Ja“ nicht am Gerät.
+
 ## 🔎 Gescannte PDFs: Texterkennung beim Öffnen (Klaus' Gerätetest 2026-12-10)
 
 Befund: Epson-Scan (nur Bild) im Editor, „Im Dokument suchen“ → „kein Treffer“ für ein großes Wort, „ohne Briefdatum“. Kein Fehler aus
@@ -1171,7 +1189,7 @@ Ausgabe auf Knopfdruck." `pruefer-formate.js` und `pruefer-anhang.js` sind neu b
 - ✅ **Gebaut am 2026-10-14** — siehe „🧽 Reinigung vor der KI" unten. Hier stand: *„Noch nicht gebaut (Klaus' Wort): Erst wenn etwas an eine KI geht, wird gereinigt …"*
 - ⚠ Am Tablet nicht gemessen.
 
-## ▶ Prüfen erst auf Knopfdruck (Klaus 2026-10-14)
+## ▶ Prüfen erst auf Knopfdruck (Klaus 2026-10-14) — ⚠ beim Öffnen ersetzt am 2026-12-10, siehe „🛡 Prüfung beim Öffnen“
 
 „Die Prüfung einer Datei soll manuell initiiert werden können … wenn ich zum Beispiel 400 Seiten eines Buches importieren
 möchte … Und so auch bei älteren Dateien, die schon importiert wurden."
