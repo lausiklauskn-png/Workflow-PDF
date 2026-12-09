@@ -1,4 +1,4 @@
-/* AUTOMATISCH ERZEUGT – nicht von Hand ändern. Quelle: lausiklauskn-png/Meine-Familienakte lib/stapel-kern/erkennung.ts @ cc240f368588748286a7519eb42465b9b7266550
+/* AUTOMATISCH ERZEUGT – nicht von Hand ändern. Quelle: lausiklauskn-png/Meine-Familienakte lib/stapel-kern/erkennung.ts @ 880a9dd8b6f328d18f922ad489e216815db91221
    (sha256 98e7a3966c3b71e178f2267cd3f97c12d6b3b196482a0051a569a4d7448825e5), nur Typen entfernt mit node:module stripTypeScriptTypes. Werkzeug: tools/stapel-kern-uebernehmen.mjs */
 /**
  * Stapel trennen (Klaus 09.12.2026, Bausitzung L, Fassung 2.28.111): ein gescannter Stapel (ein PDF, mehrere Briefe) wird in Briefe geteilt.

@@ -34,9 +34,9 @@ Ordner **„Eingang“**) oder Tipp auf den Ordner „Eingang“. Keine Dauerauf
   Übersetzen, Stapel), Prüfkern ausgelassen, PSM 3. ⚙️ → „Texterkennung“ Genau/Schnell (`wfp_texterkennung_v1`, wirkt sofort).
   Ab Werk **Schnell**: GitHub Pages setzt kein COOP/COEP → nicht isoliert, 1 Faden. index.html hat keine CSP (Blob-Worker/wasm frei).
   Modelle + onnxruntime (26,3 MB) liegen im Repo, NICHT im Installations-Vorrat (wie Tesseract); der Worker legt sie beim ersten Abruf ab.
-- **Stapel-Kern** `assets/stapel/erkennung.js`, `lesbar.js` = `lib/stapel-kern/*.ts` der Familienakte (Zweig `claude/l-stapel-trennen`
-  @ `cc240f36…`, Quelle byte-gleich in `tools/stapel-quelle/`), **nur per Werkzeug** (`node tools/stapel-kern-uebernehmen.mjs`,
-  node:module `stripTypeScriptTypes`, Pins `stapel-herkunft.json`). Endgültiger Pin nach L's Merge: Quelle neu kopieren, `QUELLE` im Werkzeug.
+- **Stapel-Kern** `assets/stapel/erkennung.js`, `lesbar.js` = `lib/stapel-kern/*.ts` der Familienakte (main @ `880a9dd8…`, #345;
+  Quelle byte-gleich in `tools/stapel-quelle/`), **nur per Werkzeug** (`node tools/stapel-kern-uebernehmen.mjs`,
+  node:module `stripTypeScriptTypes`, Pins `stapel-herkunft.json`).
 - **Trennblatt** `assets/stapel/trennblatt.pdf` (`node tools/trennblatt-erzeugen.mjs`): QR **„FA-TRENNBLATT-1“ nie ändern** (dieselbe
   Kennung wie die Familienakte), Aufschrift „Workflow PDF“.
 - `assets/stapel.js` (`WFP.Stapel`, Nähte über `init()`): eigene DB **`WorkflohPDFStapel1`** (Fächer `seiten`, `stapel`; jede gelesene

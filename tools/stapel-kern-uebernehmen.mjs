@@ -12,7 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WURZEL = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const QUELLE = { repo: 'lausiklauskn-png/Meine-Familienakte', zweig: 'claude/l-stapel-trennen', commit: 'cc240f368588748286a7519eb42465b9b7266550', pfad: 'lib/stapel-kern/', hinweis: 'Stand von Bausitzung L (PR #345) vor dem Merge; der endgültige Pin kommt nach dem Merge auf main.' };
+export const QUELLE = { repo: 'lausiklauskn-png/Meine-Familienakte', zweig: 'main', commit: '880a9dd8b6f328d18f922ad489e216815db91221', pfad: 'lib/stapel-kern/', hinweis: 'Endgültiger Pin nach Bausitzung L (#345, Fassung 2.28.111). index.ts (sha256 3a03db78…) braucht Akte-Module und ist nur Vorlage für assets/stapel.js.' };
 export const DATEIEN = ['erkennung', 'lesbar'];
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const KOPF = (n, qsha) => `/* AUTOMATISCH ERZEUGT – nicht von Hand ändern. Quelle: ${QUELLE.repo} ${QUELLE.pfad}${n}.ts @ ${QUELLE.commit}\n   (sha256 ${qsha}), nur Typen entfernt mit node:module stripTypeScriptTypes. Werkzeug: tools/stapel-kern-uebernehmen.mjs */\n`;
