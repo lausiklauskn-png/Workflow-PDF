@@ -379,7 +379,9 @@ try {
   await page.click('#edZurueck');
   await page.evaluate(() => { window.__ueFehlerAb = 0; });
 
-  const echt = konsole.filter(k => !/status of 429/.test(k));   // die 429 ist gestellt
+  // die 429 ist gestellt; „Estimating resolution as …“ ist eine Auskunft von Tesseract (stderr), seit der Lesekern mit
+  // Seitenaufteilung „automatisch“ (PSM 3) liest – kein Fehler der App
+  const echt = konsole.filter(k => !/status of 429/.test(k) && !/^Estimating resolution as \d+$/.test(k));
   ok('keine Fehler in der Konsole (außer der gestellten 429)', echt.length === 0, echt);
 } catch (e) {
   rot++; console.log('  ✗ ROT: Abbruch → ' + (e.stack || e));
