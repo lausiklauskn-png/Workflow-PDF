@@ -1593,8 +1593,9 @@
         const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
         const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
         await p.render({ canvasContext: x, viewport: vp }).promise;
-        // echte Auflösung mitgeben (sonst schätzt Tesseract sie und meldet das in der Konsole)
-        await w.setParameters({ user_defined_dpi: String(Math.round(72 * vp.scale)) });
+        // echte Auflösung mitgeben (sonst schätzt Tesseract sie); Tesseracts Diagnose-Ausgaben („Estimating resolution …“,
+        // „Detected N diacritics“) gehen nicht in die Konsole – sie sind Auskunft, kein Fehler
+        await w.setParameters({ user_defined_dpi: String(Math.round(72 * vp.scale)), debug_file: '/dev/null' });
         const r = await w.recognize(c, {}, { blocks: true, text: false });
         const items = [];
         for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) for (const wo of li.words || []) {
