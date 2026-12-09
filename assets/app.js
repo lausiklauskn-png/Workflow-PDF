@@ -3268,6 +3268,7 @@
       <div class="zeile" style="justify-content:flex-start"><button class="knopf" id="stSprache">🗣 Sprache und Hinweise …</button></div>
       <h3 style="margin:14px 0 0;font-size:1rem">Erkennung</h3>
       <label style="font-weight:400"><input type="checkbox" id="stLin"${EINST.linien !== false ? ' checked' : ''}> Linien, Rahmen und Kästchen im Seitenbild suchen (offline)</label>
+      ${window.WFPLesekern ? WFPLesekern.abschnittHtml() : ''}
       <h3 style="margin:14px 0 0;font-size:1rem">Speicher</h3>
       <p class="hinweis" id="stSpeicher">…</p>
       <div class="zeile" style="justify-content:flex-start"><button class="knopf" id="stSicherung">🔐 Bibliothek sichern und zurückholen …</button></div>
@@ -3288,6 +3289,7 @@
       zeige();
       d.querySelector('#stSprache').onclick = spracheWaehlen;
       d.querySelector('#stSicherung').onclick = () => { zu(); sicherungDialog(); };
+      if (window.WFPLesekern) WFPLesekern.binden(d);   // Texterkennung „Genau“/„Schnell“ (assets/lesekern-anschluss.js): wirkt sofort
       if (window.WFPNetz) WFPNetz.binden(d);   // „Im Netz antworten“ (assets/netz.js): schaltet sofort, nicht erst mit „Speichern“
       /* Installieren auch hier (Klaus 2026-10-18: „unter Einstellungen … so wie bei meinem Rezeptbuch“).
          Derselbe Weg wie der Knopf oben; als App ist der obere verborgen und dieser fehlt. */
