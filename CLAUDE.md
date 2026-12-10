@@ -4,6 +4,9 @@
 erwarte, muss auf dem Knopf stehen – nicht, was gerade ist.“ (Sein Beispiel: die Bedienung ist Deutsch, oben steht „DE“ – wieso auf
 Deutsch klicken, wenn es schon Deutsch ist?) Auf einem Knopf steht die **Handlung oder das Ziel**. Bei zwei Möglichkeiten zeigt er die
 andere; bei mehr als zwei heißt er wie die Wahl („🌐 Sprache“) und öffnet eine Liste, in der die aktive Wahl einen Haken trägt.
+Klaus' Beispiel Sperr-Knopf: App offen → **geschlossenes** Schloss und „Jetzt sperren“; App gesperrt → **offenes** Schloss und „Entsperren“
+— Symbol UND Text zeigen das Ziel. (Workflow PDF hat keine App-Sperre und keinen Sperr-Knopf; „⛔ Sperren“ im SBKIM-Modul 23 ist
+byte-gleich aus Sage und nennt schon die Handlung.)
 **Ausgenommen:** echte Schalter mit Ein/Aus-Optik (Kästchen, Schalter) und Auswahlgruppen, in denen die aktive Wahl markiert ist
 (z. B. Bearbeiten · Ausfüllen, Genau · Schnell). Diese Datei ist die Quelle für die Klone in WPP, FA, PA und Familienbüro — sie ziehen nach.
 
