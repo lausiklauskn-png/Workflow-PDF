@@ -2309,8 +2309,12 @@
         if (!offen) await DB.put('docs', d);
       } catch (e) { fehler.push(String(e.message || e)); }
     }
+    /* Erst zeichnen (Vorschlags-Band), DANN den Balken schließen, dann speichern: sonst stand nach dem Balken einen Augenblick
+       lang kein Band da — seit die Texterkennung beim Öffnen parallel läuft, lang genug für e2e.mjs (Befund M5, 2026-12-10). */
+    const offenesDok = S.doc && ids.includes(S.doc.id);
+    if (offenesDok) { S.modus = 'bearbeiten'; zeichneModus(); }
     fb.zu();
-    if (S.doc && ids.includes(S.doc.id)) { S.modus = 'bearbeiten'; await speichernJetzt(); zeichneModus(); } else ladeBibliothek();
+    if (offenesDok) await speichernJetzt(); else ladeBibliothek();
     if (fehler.length) dialog(`<h2>Hinweise zur Erkennung</h2><ul>${fehler.map(x => '<li>' + h(x) + '</li>').join('')}</ul><p class="hinweis">Was offline gefunden wurde, ist trotzdem eingetragen.</p><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
     toast(gesamt ? `🤖 ${gesamt} Feld${gesamt === 1 ? '' : 'er'} vorgeschlagen — bitte prüfen` : 'Keine neuen Felder gefunden. Felder lassen sich von Hand setzen.');
     if (gesamt) hops();
