@@ -29,6 +29,15 @@ ok('seite-putzen.js gleich dem Hauptpin der Quelle', da['seite-putzen.js'] === q
 for (const n of ['seite-putzen.js', 'paddle-leser.js', 'modelle/paddle-det-v4-mobil.onnx', 'modelle/paddle-latin-v5-mobil-rec.onnx', 'onnxruntime/ort.wasm.min.js', 'onnxruntime/ort-wasm-simd-threaded.wasm'])
   ok('vorhanden: ' + n, !!da[n]);
 
+console.log('— Prüfkern (Auslieferungsprüfer)');
+const ppin = JSON.parse(fs.readFileSync(path.join(WURZEL, 'pruefer-herkunft.json'), 'utf8'));
+ok('Quelle benannt: Auslieferung-Pruefer mit vollem Commit', ppin.quelle && ppin.quelle.repo === 'lausiklauskn-png/Auslieferung-Pruefer' && /^[0-9a-f]{40}$/.test(ppin.quelle.commit), ppin.quelle);
+const pfalsch = Object.entries(ppin.dateien).filter(([n, d]) => sha(fs.readFileSync(path.join(WURZEL, 'assets', n))) !== d.sha256).map(([n]) => n);
+ok('pruefer-anhang/-mail/-formate byte-gleich mit pruefer-herkunft.json', Object.keys(ppin.dateien).length === 3 && !pfalsch.length, pfalsch);
+const eing = fs.readFileSync(path.join(WURZEL, 'tests/eingang.mjs'), 'utf8');
+ok('dieselben Pins auch in tests/eingang.mjs', Object.entries(ppin.dateien).every(([n, d]) => eing.includes(`'${n}': '${d.sha256}'`)));
+ok('Prüfkern mit Seitengrenze als Einstellung (pruefe(name, bytes, opt), ocrSeitenMax)', /function pruefe\(name, bytes, opt\)/.test(fs.readFileSync(path.join(WURZEL, 'assets/pruefer-anhang.js'), 'utf8')) && /ocrSeitenMax/.test(fs.readFileSync(path.join(WURZEL, 'assets/pruefer-anhang.js'), 'utf8')));
+
 console.log('— Anschluss');
 const html = fs.readFileSync(path.join(WURZEL, 'index.html'), 'utf8');
 const pos = (s) => html.indexOf(s);

@@ -28,16 +28,23 @@ Klaus' ausdrückliches „Ja“ (über die Hauptsitzung, 2026-12-10 ~00:15) **er
 Knopfdruck“ vom 2026-10-14**: Die Prüfung auf versteckte Anweisungen läuft beim **Öffnen** eines Dokuments bis einschließlich
 `AUTO_PRUEF_MAX` **60 Seiten** von selbst im Hintergrund (`autoPruefen` in app.js). Beim Einlesen und beim Start der App läuft
 weiterhin nichts. Ab **61 Seiten** kommt EINMAL die Frage „Großes Dokument – jetzt prüfen?“ [Ja] [Später] (`d.pruefGefragt`). Bei
-„Ja“ läuft die Prüfung im Hintergrund mit **■ Abbrechen** (`PRUEF.verwerfen`). Der Prüfkern kennt kein Anhalten: Er läuft zu Ende,
-sein Ergebnis wird verworfen, und das Dokument bleibt „noch nicht geprüft“. „Seite x von n“ gibt es dabei nicht, weil der Prüfkern
-keinen Fortschritt meldet (benannt). Das Ergebnis steht wie bisher am Dokument (`d.pruefung`), beim nächsten Öffnen läuft nichts neu.
-Die Bedienung blockiert nie; eine Prüfung läuft zur Zeit, über dieselbe Kette wie die Texterkennung (`_ocrKette`).
+„Ja“ läuft die Prüfung im Hintergrund mit **„Seite x von n“** (`[data-pruef-stand]`) und **■ Abbrechen** (`PRUEF.verwerfen`).
+Abbrechen hält den Prüfkern vor der nächsten Seite an; das halbe Ergebnis wird verworfen, und das Dokument bleibt „noch nicht geprüft“.
+Das Ergebnis steht wie bisher am Dokument (`d.pruefung`), beim nächsten Öffnen läuft nichts neu. Die Bedienung blockiert nie; eine
+Prüfung läuft zur Zeit, über dieselbe Kette wie die Texterkennung (`_ocrKette`).
+- **Seitengrenze** (Prüfkern aus Auslieferung-Pruefer #67, `pruefe(name, bytes, opt)`, Pins in `tests/eingang.mjs` und
+  `pruefer-herkunft.json`): `pruefOpt` in app.js gibt bis 60 Seiten `ocrSeitenMax: 60`, darüber (nur auf „Ja“ oder Tipp)
+  `Infinity`, dazu `fortschritt` und `abbrechen`; `eingang.js` reicht `opt` unverändert durch. Vorher las der Kern fest nur die ersten
+  10 Scan-Seiten — eine Anweisung auf Seite 15 blieb ungelesen („? Nicht ganz geprüft“). ⚠ Grenze des Kerns: sehr blasses Grau
+  (#a8a8a8) erkennt die ungeputzte Erkennung nicht, Mittelgrau (#8c8c8c) schon.
 - **Warum bei Scans zweimal gelesen wird:** Die Texterkennung der Suche liest GEPUTZT (Seiten putzen hebt den Kontrast und kann blasse
   Schrift wegwischen). Versteckte Anweisungen stecken oft genau in blasser Schrift. Der Prüfkern (`pruefer-anhang.js`, byte-gleich
-  aus dem Auslieferungsprüfer, nimmt keinen fertigen Text an) liest deshalb UNGEPUTZT selbst noch einmal, höchstens die ersten 10
-  Seiten, und zwar NACH der Erkennung, nie gleichzeitig, und nur beim ersten Öffnen.
-- Version **1.2.2**, Cache **v119**, `app.js?v=82`, `sprache-texte.js?v=56`. Probe `tests/autopruefung.mjs` · Gegenprobe
-  `node tests/gegenprobe_autopruefung.mjs` (5 Fälle). Angepasst: Proben, die „noch nicht geprüft“ im geöffneten Editor erwarteten.
+  aus dem Auslieferungsprüfer, nimmt keinen fertigen Text an) liest deshalb UNGEPUTZT selbst noch einmal, NACH der Erkennung, nie
+  gleichzeitig, und nur beim ersten Öffnen.
+- Version **1.2.2**, Cache **v119**, `app.js?v=82`, `eingang.js?v=6`, `pruefer-anhang.js?v=5`, `sprache-texte.js?v=56` (4 neue Sätze
+  je EN/RU/AR). Probe `tests/autopruefung.mjs` (in `npm test`; Seite 15 von 20 gefunden) · Gegenprobe
+  `node tests/gegenprobe_autopruefung.mjs` (10 Fälle, `NUR_FALL="GRENZE:"`; alte Grenze 10 → Seite 15 nicht gefunden = rot).
+  Angepasst: Proben, die „noch nicht geprüft“ im geöffneten Editor erwarteten; `teile.mjs` (90 Seiten → „Später“).
 - ⚠ Am Tablet nicht gemessen; ein großes Buch (61+ Seiten) mit „Ja“ nicht am Gerät.
 
 ## 🔎 Gescannte PDFs: Texterkennung beim Öffnen (Klaus' Gerätetest 2026-12-10)

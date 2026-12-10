@@ -1123,15 +1123,24 @@
      Absender nachfragen). Eine Prüfung nach der anderen — zwei Texterkennungen zugleich
      brächten ein Tablet ins Schwitzen. */
   const EINGANG_QUELLEN = ['pdf', 'foto'];
-  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set() };
-  function eingangPruefen(id, name, bytes, originalWeg) {
+  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set(), stand: new Map() };
+  /* Wie viele Scan-Seiten der Prüfkern selbst liest (Klaus 2026-12-10, Prüfkern aus Auslieferungsprüfer #67): bis
+     AUTO_PRUEF_MAX Seiten alle (ocrSeitenMax 60), größere Dokumente nur auf „Ja“ bzw. Tipp — dann ALLE Seiten (Infinity),
+     mit „Seite x von n“ und „■ Abbrechen“. Vorher las der Kern fest nur die ersten 10 Scan-Seiten. */
+  const pruefOpt = (id, seiten) => ({
+    ocrSeitenMax: seiten > AUTO_PRUEF_MAX ? Infinity : AUTO_PRUEF_MAX,
+    fortschritt: (i, n) => { PRUEF.stand.set(id, { i, n }); markeErneuern(id); },
+    abbrechen: () => PRUEF.verwerfen.has(id)
+  });
+  function eingangPruefen(id, name, bytes, originalWeg, seiten) {
     if (!window.WFP || !WFP.Eingang) return;
     const b = new Uint8Array(bytes).slice(0);
     PRUEF.laufend.add(id);
     PRUEF.kette = PRUEF.kette.then(async () => {
-      const r = await WFP.Eingang.pruefen(name, b);
-      // „■ Abbrechen“ bei einem großen Dokument: der Prüfkern läuft zu Ende, sein Ergebnis wird verworfen (er kennt kein Anhalten)
-      if (PRUEF.verwerfen.has(id)) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }
+      const r = await WFP.Eingang.pruefen(name, b, pruefOpt(id, seiten || 0));
+      PRUEF.stand.delete(id);
+      // „■ Abbrechen“: der Prüfkern hält vor der nächsten Seite an; das halbe Ergebnis wird verworfen, das Dokument bleibt „noch nicht geprüft“
+      if (PRUEF.verwerfen.has(id) || r.abgebrochen) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }
       const d = await DB.get('docs', id);
       if (!d) { PRUEF.laufend.delete(id); PRUEF.fertig++; return; }   // inzwischen gelöscht
       d.pruefung = r; await DB.put('docs', d);
@@ -1148,7 +1157,7 @@
       // Der Befund bleibt an der Karte stehen („⚠ Verdächtiger Inhalt — ansehen").
       // Während „Alle prüfen" kein Fenster dazwischen: die Funde zählt die Leiste, jede Karte trägt ihre Marke.
       if (r.stand === 'warnung' && !ALLE.an && !document.querySelector('.dlg')) pruefDialog(id);
-    }).catch(e => { PRUEF.laufend.delete(id); markeErneuern(id); console.error(e); });
+    }).catch(e => { PRUEF.laufend.delete(id); PRUEF.stand.delete(id); markeErneuern(id); console.error(e); });
     markeErneuern(id);
   }
   /* Nur die Marke an DER einen Karte erneuern — nie die ganze Bibliothek neu zeichnen: mitten in
@@ -1189,7 +1198,7 @@
       const o = d ? await DB.get('files', id + ORIGINAL) : null;
       const b = !d ? null : o && o.bytes ? o.bytes : await DB.getFile(id);
       if (!b || !window.WFP || !WFP.Eingang) { PRUEF.laufend.delete(id); markeErneuern(id); continue; }
-      eingangPruefen(id, o && o.bytes ? o.name : d.name + '.pdf', b, !!o);
+      eingangPruefen(id, o && o.bytes ? o.name : d.name + '.pdf', b, !!o, (d.pages || []).length);
     }
   }
   /* „Alle prüfen" (Klaus 2026-10-22: „Dafür sollte es noch einen Knopf geben: alle Dokumente prüfen.
@@ -1293,7 +1302,9 @@
   }
   function pruefMarke(d) {
     const p = d.pruefung;
+    const st = PRUEF.stand.get(d.id);
     if (PRUEF.laufend.has(d.id)) return '<div class="dok-pruefung laeuft" data-pruefung="laeuft" role="status"><span class="pruef-dreh" aria-hidden="true"></span>Wird gelesen und geprüft …'
+      + (st && st.n ? ` <span data-pruef-stand>Seite ${st.i} von ${st.n}</span>` : '')
       + ((d.pages || []).length > AUTO_PRUEF_MAX && !PRUEF.verwerfen.has(d.id) ? ' <button class="knopf klein" type="button" data-pruef-abbrechen>■ Abbrechen</button>' : '') + '</div>';
     if (!p) return pruefbar(d) ? '<button class="dok-pruefung offen" data-pruef-nachholen data-pruefung="offen">○ Noch nicht geprüft · jetzt prüfen</button>' : '';
     if (p.stand === 'warnung') return '<button class="dok-pruefung warn" data-pruef data-pruefung="warnung">⚠ Verdächtiger Inhalt — ansehen</button>';
@@ -1564,8 +1575,9 @@
      vom 2026-10-14): bis AUTO_PRUEF_MAX Seiten läuft die Prüfung auf versteckte Anweisungen beim Öffnen von selbst, im
      Hintergrund, NACH der Texterkennung (dieselbe Kette, nie gleichzeitig). Größere Dokumente fragen EINMAL („Großes Dokument –
      jetzt prüfen?“, d.pruefGefragt). Das Ergebnis steht am Dokument (d.pruefung) — beim nächsten Öffnen läuft nichts neu.
-     Bei Scans liest der Prüfkern die Seiten selbst noch einmal, UNGEPUTZT (≤ 10 Seiten): „Seiten putzen“ kann blasse Schrift
-     wegwischen, genau dort stecken versteckte Anweisungen. Der Prüfkern bleibt byte-gleich und nimmt keinen fertigen Text an. */
+     Bei Scans liest der Prüfkern die Seiten selbst noch einmal, UNGEPUTZT (bis 60 Seiten alle, auf „Ja“ alle; pruefOpt):
+     „Seiten putzen“ kann blasse Schrift wegwischen, genau dort stecken versteckte Anweisungen. Der Prüfkern bleibt byte-gleich
+     und nimmt keinen fertigen Text an. */
   const AUTO_PRUEF_MAX = 60;
   async function autoPruefen(d) {
     if (!window.WFP || !WFP.Eingang || ALLE.an) return;
