@@ -1,14 +1,16 @@
 **🔬 Regel: Forschung nur in Kimhub (Klaus 2026-10-31: „einheitlich alles in Kimhub … in den einzelnen Repos soll keine Forschungseinträge sein“):** jeder Forschungseintrag (Sitzungs-Befunde, Messungen, Stunden-Auswertungen, Forschungsnotizen) kommt nach **Kimhub `forschung/messungen/`**; in diesem Repo werden keine Forschungseinträge geführt und keine Forschungsdateien angelegt. Öffentliche Forschungs**aufgaben** stehen in Sage-Protokol.
 
-**🔘 Grundregel: Auf dem Knopf steht das Ziel, nicht der Zustand (Klaus 10.12.2026):** „Was ich beim Klicken auf einen Knopf
-erwarte, muss auf dem Knopf stehen – nicht, was gerade ist.“ (Sein Beispiel: die Bedienung ist Deutsch, oben steht „DE“ – wieso auf
-Deutsch klicken, wenn es schon Deutsch ist?) Auf einem Knopf steht die **Handlung oder das Ziel**. Bei zwei Möglichkeiten zeigt er die
-andere; bei mehr als zwei heißt er wie die Wahl („🌐 Sprache“) und öffnet eine Liste, in der die aktive Wahl einen Haken trägt.
-Klaus' Beispiel Sperr-Knopf: App offen → **geschlossenes** Schloss und „Jetzt sperren“; App gesperrt → **offenes** Schloss und „Entsperren“
-— Symbol UND Text zeigen das Ziel. (Workflow PDF hat keine App-Sperre und keinen Sperr-Knopf; „⛔ Sperren“ im SBKIM-Modul 23 ist
-byte-gleich aus Sage und nennt schon die Handlung.)
-**Ausgenommen:** echte Schalter mit Ein/Aus-Optik (Kästchen, Schalter) und Auswahlgruppen, in denen die aktive Wahl markiert ist
-(z. B. Bearbeiten · Ausfüllen, Genau · Schnell). Diese Datei ist die Quelle für die Klone in WPP, FA, PA und Familienbüro — sie ziehen nach.
+**🔘 Grundregel: Symbol zeigt den Zustand, Text die Handlung (Klaus 10.12.2026):** „Was ich beim Klicken auf einen Knopf erwarte,
+muss auf dem Knopf stehen – nicht, was gerade ist.“ Präzisiert am selben Tag (ersetzt das erste Sperr-Beispiel):
+- **SYMBOLE zeigen den IST-Zustand** — das Auge liest ein Symbol als Zustand. Seite offen → offenes Schloss 🔓 und als Text die
+  Handlung: „🔓 Jetzt sperren“; Seite gesperrt → Startbild mit „Entsperren“.
+- **Der TEXT sagt, was der Klick bewirkt** (Handlung oder Ziel). Sprachknopf bei zwei Sprachen: Seite deutsch → „EN“, Seite englisch →
+  „DE“; die Seitensprache selbst braucht keine Anzeige, die sieht man. Bei mehr als zwei Sprachen heißt er „🌐 Sprache“ und öffnet eine
+  Liste, in der die aktive Sprache einen Haken trägt.
+- **Kein Symbol täuscht einen anderen Zustand vor** (z. B. geschlossenes Schloss bei offener Seite, ☑/✓ obwohl nichts aktiv ist).
+- **Bleiben, wie sie sind:** Schiebeschalter/Kästchen und Auswahlreihen mit hervorgehobener aktiver Wahl.
+- Workflow PDF hat **keine App-Sperre und keinen Sperr-Knopf**; „⛔ Sperren“ im SBKIM-Modul 23 (byte-gleich aus Sage) sperrt eine fremde
+  Kennung und nennt die Handlung. Diese Datei ist die Quelle für die Klone in WPP, FA, PA und Familienbüro — sie ziehen nach.
 
 # Workfloh PDF — Sitzungs-Anker
 
@@ -18,7 +20,8 @@ Bis 1.2.3 stand oben „DE“ (`#btnSprache`, der Zustand). Jetzt steht dort �
 اللغة); ein Tipp öffnet wie bisher die Auswahl (`spracheWaehlen`), dort trägt die aktive Sprache ✓ und `aria-current`. Vier Sprachen →
 „Sprache“, nicht „EN“. ⚠ Grenzfall, benannt: der Knopf ist ein runder Symbolknopf wie ⟳ · 🎬 · ? · ⚙️ — das Wort „Sprache“ steht als
 Name/Hinweis, nicht als sichtbarer Text (bei 320 px ist in der Kopfzeile kein Platz; `tests/bibliothek.mjs` misst jede Breite).
-- Durchgesehen, unverändert (Ausnahmen der Regel): Bearbeiten/Ausfüllen (Gruppe) · Genau/Schnell (Auswahl) · „Im Netz antworten“,
+- Geändert: Prüfmarke „? Nicht ganz geprüft“ → „? Nicht ganz geprüft · Prüfbericht“ (Symbol ? = Zustand, Text nennt jetzt das Ziel wie
+  „✓ Geprüft · Prüfbericht“). Durchgesehen, unverändert (Ausnahmen der Regel): Bearbeiten/Ausfüllen (Gruppe) · Genau/Schnell (Auswahl) · „Im Netz antworten“,
   „Hinweise beim Zeigen“, lesbare Kopie (Kästchen) · Bildbeschreibungs-Filter (Schalter, `aria-pressed`, Titel nennt die Handlung) ·
   Auswahl-Kästchen an der Karte · Video-Teile (Gruppe) · Scanner-Filter/Format/Ansicht/„Ins PDF kommt“ (Gruppen) · „✓ Stimmt“ im Stapel
   (Haken-Optik, `aria-pressed`) · Schnitt ✂️ (Name nennt die Handlung) · Lampen (Anzeige) · Briefkopf-Zeile (zeigt Daten, öffnet Ändern).

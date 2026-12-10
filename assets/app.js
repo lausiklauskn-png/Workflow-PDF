@@ -1308,7 +1308,7 @@
       + ((d.pages || []).length > AUTO_PRUEF_MAX && !PRUEF.verwerfen.has(d.id) ? ' <button class="knopf klein" type="button" data-pruef-abbrechen>■ Abbrechen</button>' : '') + '</div>';
     if (!p) return pruefbar(d) ? '<button class="dok-pruefung offen" data-pruef-nachholen data-pruefung="offen">○ Noch nicht geprüft · jetzt prüfen</button>' : '';
     if (p.stand === 'warnung') return '<button class="dok-pruefung warn" data-pruef data-pruefung="warnung">⚠ Verdächtiger Inhalt — ansehen</button>';
-    if (p.stand === 'ungeprueft') return '<button class="dok-pruefung" data-pruef data-pruefung="ungeprueft">? Nicht ganz geprüft</button>';
+    if (p.stand === 'ungeprueft') return '<button class="dok-pruefung" data-pruef data-pruefung="ungeprueft">? Nicht ganz geprüft · Prüfbericht</button>';
     // Herkunftsnachweis (C2PA, Klaus 2026-10-14): eine Angabe, keine Warnung — auch bei „sauber" erreichbar
     if (p.herkunft && p.herkunft.length) return '<button class="dok-pruefung info" data-pruef data-pruefung="herkunft">ℹ Herkunft · Prüfbericht</button>';
     /* Auch ohne Fund ein Weg zum Bericht (Klaus 2026-10-14: „man kann danach auch keine Analyse erkennen").

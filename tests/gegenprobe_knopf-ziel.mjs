@@ -20,6 +20,13 @@ const FAELLE = [
     [A, "<span class=\"sprach-haken\" data-sprach-haken aria-hidden=\"true\">${x.code === SP.lang ? '✓' : ''}</span>", "<span class=\"sprach-haken\" data-sprach-haken aria-hidden=\"true\"></span>"]] },
   { name: 'der Haken wandert beim Wechsel nicht mit', trifft: /wandert der Haken/, aend: [
     [A, "x.querySelector('[data-sprach-haken]').textContent = an ? '✓' : ''; if (an) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current');", '']] },
+  // Präzisierung (Klaus 2026-12-10): Symbol = Zustand, Text = Handlung, kein Symbol täuscht vor
+  { name: 'SYMBOL: Auswahl-Haken steht immer da, auch ohne Wahl', trifft: /kein Haken, solange nicht gewählt/, aend: [
+    [A, "aria-pressed=\"${WAHL.has(d.id)}\">${WAHL.has(d.id) ? '✓' : ''}</button>", "aria-pressed=\"${WAHL.has(d.id)}\">✓</button>"]] },
+  { name: 'TEXT: „? Nicht ganz geprüft“ nennt das Ziel nicht', trifft: /Nicht ganz geprüft · Prüfbericht/, aend: [
+    [A, 'data-pruefung="ungeprueft">? Nicht ganz geprüft · Prüfbericht</button>', 'data-pruefung="ungeprueft">? Nicht ganz geprüft</button>']] },
+  { name: 'SPERRE: geschlossenes Schloss bei offener Seite', trifft: /Sperr-Knopf|geschlossenes Schloss/, aend: [
+    [I, '<button class="ikon" id="btnHilfe" title="So geht\'s">?</button>', '<button class="ikon" id="btnSperre" title="Gesperrt">🔒</button><button class="ikon" id="btnHilfe" title="So geht\'s">?</button>']] },
 ];
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
 const zaehlt = (s, a) => s.split(a).length - 1;

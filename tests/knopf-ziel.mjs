@@ -59,6 +59,35 @@ try {
   ok('EN nach dem Neuladen: der Haken steht bei English', l.filter(x => x.haken === '✓' && x.aktuell).map(x => x.code).join() === 'en', l);
   await ctx.close();
 
+  console.log('— (2) Sperr-Knopf · (3) kein Symbol täuscht einen Zustand vor');
+  const c3 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p3 = await c3.newPage(); p3.on('pageerror', e => fehler.push(String(e)));
+  await p3.goto(URL0); await p3.waitForFunction(() => window.__wfpdf && window.PDFLib);
+  const sperre = await p3.evaluate(() => [...document.querySelectorAll('button, [role="button"]')].filter(b => !b.closest('[id^="sbkim-"],[class*="sbkim"]'))
+    .map(b => b.textContent + ' ' + (b.title || '') + ' ' + (b.getAttribute('aria-label') || '')).filter(t => /🔒|🔓|\bsperren\b|entsperren/i.test(t)));
+  ok('(2) Workflow PDF hat keinen Sperr-Knopf (sonst muss er 🔓 + „Jetzt sperren“ zeigen — dann diese Zeile ersetzen)', sperre.length === 0, sperre);
+  ok('(3) bei offener Seite steht nirgends ein geschlossenes Schloss 🔒', await p3.evaluate(() => !document.body.textContent.includes('🔒') && !document.querySelector('[data-strich="🔒"]')));
+  const id = await p3.evaluate(async () => {
+    const d = await PDFLib.PDFDocument.create(); d.addPage([300, 300]);
+    const neu = await window.__wfpdf.importDateien([new File([await d.save()], 'Knopfprobe.pdf', { type: 'application/pdf' })], null, { still: true });
+    return neu[0].id;
+  });
+  await p3.waitForSelector(`.dok[data-id="${id}"] [data-haken]`);
+  const haken = () => p3.evaluate(i => { const h = document.querySelector(`.dok[data-id="${i}"] [data-haken]`); return { text: h.textContent.trim(), gedrueckt: h.getAttribute('aria-pressed') }; }, id);
+  let hk = await haken();
+  ok('(3) Auswahl-Kästchen an der Karte: kein Haken, solange nicht gewählt', hk.text === '' && hk.gedrueckt === 'false', hk);
+  await p3.evaluate(i => window.__wfpdf.dlg.wahlUmschalten(i), id);
+  hk = await haken();
+  ok('(3) … und ✓ erst, wenn gewählt', hk.text === '✓' && hk.gedrueckt === 'true', hk);
+  await p3.evaluate(() => window.__wfpdf.dlg.wahlEnde());
+  const marke = await p3.evaluate(async i => {
+    const d = window.__wfpdf.S.docs.find(x => x.id === i); d.pruefung = { stand: 'ungeprueft', funde: [], hinweise: [], herkunft: [], angaben: [], zeit: new Date().toISOString() };
+    window.__wfpdf.suche.zeichneBibliothek(); await new Promise(r => setTimeout(r, 200));
+    const m = document.querySelector(`.dok[data-id="${i}"] [data-pruefung="ungeprueft"]`); return m ? m.textContent.trim() : null;
+  }, id);
+  ok('Text nennt das Ziel: „? Nicht ganz geprüft · Prüfbericht“ (Symbol = Zustand, Text = was der Tipp öffnet)', !!marke && /Prüfbericht/.test(marke) && /^\?/.test(marke), marke);
+  await c3.close();
+
   console.log('— Kopfzeile bei 320 px');
   const c2 = await browser.newContext({ viewport: { width: 320, height: 700 }, hasTouch: true });
   const p2 = await c2.newPage(); p2.on('pageerror', e => fehler.push(String(e)));
