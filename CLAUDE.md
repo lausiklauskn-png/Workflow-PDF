@@ -1,6 +1,37 @@
 **🔬 Regel: Forschung nur in Kimhub (Klaus 2026-10-31: „einheitlich alles in Kimhub … in den einzelnen Repos soll keine Forschungseinträge sein“):** jeder Forschungseintrag (Sitzungs-Befunde, Messungen, Stunden-Auswertungen, Forschungsnotizen) kommt nach **Kimhub `forschung/messungen/`**; in diesem Repo werden keine Forschungseinträge geführt und keine Forschungsdateien angelegt. Öffentliche Forschungs**aufgaben** stehen in Sage-Protokol.
 
+**🔘 Grundregel: Symbol zeigt den Zustand, Text die Handlung (Klaus 10.12.2026):** „Was ich beim Klicken auf einen Knopf erwarte,
+muss auf dem Knopf stehen – nicht, was gerade ist.“ Präzisiert am selben Tag (ersetzt das erste Sperr-Beispiel):
+- **SYMBOLE zeigen den IST-Zustand** — das Auge liest ein Symbol als Zustand. Seite offen → offenes Schloss 🔓 und als Text die
+  Handlung: „🔓 Jetzt sperren“; Seite gesperrt → Startbild mit „Entsperren“.
+- **Der TEXT sagt, was der Klick bewirkt** (Handlung oder Ziel). Sprachknopf bei **genau zwei** Sprachen: Text-Knopf mit dem Ziel —
+  Seite deutsch → „EN“, Seite englisch → „DE“; die Seitensprache selbst braucht keine Anzeige, die sieht man. Bei **drei und mehr**:
+  das Übersetzungs-Symbol (Google Material Symbols „translate“, Apache-2.0, als Inline-SVG, nie von Google-Servern geladen, Hinweis in
+  THIRD_PARTY.md) — **kein Globus 🌐** (Klaus liest ihn als „www“); ein Tipp öffnet die Liste, die aktive Sprache trägt einen Haken.
+- **Kein Symbol täuscht einen anderen Zustand vor** (z. B. geschlossenes Schloss bei offener Seite, ☑/✓ obwohl nichts aktiv ist).
+- **Bleiben, wie sie sind:** Schiebeschalter/Kästchen und Auswahlreihen mit hervorgehobener aktiver Wahl.
+- Workflow PDF hat **keine App-Sperre und keinen Sperr-Knopf**; „⛔ Sperren“ im SBKIM-Modul 23 (byte-gleich aus Sage) sperrt eine fremde
+  Kennung und nennt die Handlung. Diese Datei ist die Quelle für die Klone in WPP, FA, PA und Familienbüro — sie ziehen nach.
+
 # Workfloh PDF — Sitzungs-Anker
+
+## 🔘 Sprachknopf zeigt das Ziel (1.2.4, Klaus 2026-12-10)
+
+Bis 1.2.3 stand oben „DE“ (`#btnSprache`, der Zustand). Jetzt steht dort das Übersetzungs-Symbol (Material Symbols „translate“, 文/A,
+Inline-SVG `[data-ms-translate]`), Name und Hinweis „Sprache“ (übersetzt: Language · Язык · اللغة); ein Tipp öffnet wie bisher die
+Auswahl (`spracheWaehlen`), dort trägt die aktive Sprache ✓ und `aria-current`. Hätte die App genau zwei Sprachen, zeigte `spracheKnopf`
+das Ziel als Text und ein Tipp schaltete direkt um (in der Probe mit zwei Sprachen gemessen). ⚠ Grenzfälle, benannt: (1) der Knopf ist
+ein runder Symbolknopf wie ⟳ · 🎬 · ? · ⚙️ — „Sprache“ steht als Name/Hinweis, nicht als sichtbarer Text (bei 320 px kein Platz).
+(2) „translate“ zeigt 文 und A **ohne** Sprechblase; die Variante mit Sprechblase ist „g_translate“ = Logo von Google Übersetzer (Marke)
+— bewusst nicht genommen.
+- Geändert: Prüfmarke „? Nicht ganz geprüft“ → „? Nicht ganz geprüft · Prüfbericht“ (Symbol ? = Zustand, Text nennt jetzt das Ziel wie
+  „✓ Geprüft · Prüfbericht“). Durchgesehen, unverändert (Ausnahmen der Regel): Bearbeiten/Ausfüllen (Gruppe) · Genau/Schnell (Auswahl) · „Im Netz antworten“,
+  „Hinweise beim Zeigen“, lesbare Kopie (Kästchen) · Bildbeschreibungs-Filter (Schalter, `aria-pressed`, Titel nennt die Handlung) ·
+  Auswahl-Kästchen an der Karte · Video-Teile (Gruppe) · Scanner-Filter/Format/Ansicht/„Ins PDF kommt“ (Gruppen) · „✓ Stimmt“ im Stapel
+  (Haken-Optik, `aria-pressed`) · Schnitt ✂️ (Name nennt die Handlung) · Lampen (Anzeige) · Briefkopf-Zeile (zeigt Daten, öffnet Ändern).
+- Version **1.2.4**, Cache **v121**, `app.js?v=83`, `style.css?v=50`, `sprache-texte.js?v=57` („Sprache“ je EN/RU/AR). Probe
+  `tests/knopf-ziel.mjs` (in `npm test`, 11 grün) · Gegenprobe `node tests/gegenprobe_knopf-ziel.mjs` (4 Fälle, alter Stand rot).
+  ⚠ Tafel-Evolution, benannt: `tests/sprache.mjs` verlangte „Knopf oben nennt die Sprache“ / „Vorgabe … DE“ — jetzt das Ziel.
 
 ## Importabschluss für native Eingänge
 

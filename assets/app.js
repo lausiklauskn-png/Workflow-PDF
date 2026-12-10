@@ -1308,7 +1308,7 @@
       + ((d.pages || []).length > AUTO_PRUEF_MAX && !PRUEF.verwerfen.has(d.id) ? ' <button class="knopf klein" type="button" data-pruef-abbrechen>■ Abbrechen</button>' : '') + '</div>';
     if (!p) return pruefbar(d) ? '<button class="dok-pruefung offen" data-pruef-nachholen data-pruefung="offen">○ Noch nicht geprüft · jetzt prüfen</button>' : '';
     if (p.stand === 'warnung') return '<button class="dok-pruefung warn" data-pruef data-pruefung="warnung">⚠ Verdächtiger Inhalt — ansehen</button>';
-    if (p.stand === 'ungeprueft') return '<button class="dok-pruefung" data-pruef data-pruefung="ungeprueft">? Nicht ganz geprüft</button>';
+    if (p.stand === 'ungeprueft') return '<button class="dok-pruefung" data-pruef data-pruefung="ungeprueft">? Nicht ganz geprüft · Prüfbericht</button>';
     // Herkunftsnachweis (C2PA, Klaus 2026-10-14): eine Angabe, keine Warnung — auch bei „sauber" erreichbar
     if (p.herkunft && p.herkunft.length) return '<button class="dok-pruefung info" data-pruef data-pruefung="herkunft">ℹ Herkunft · Prüfbericht</button>';
     /* Auch ohne Fund ein Weg zum Bericht (Klaus 2026-10-14: „man kann danach auch keine Analyse erkennen").
@@ -3231,14 +3231,16 @@
      Übersetzt wird offline in assets/sprache.js. Hier nur die Wahl. */
   function spracheWaehlen() {
     const SP = WFP.Sprache;
+    // Genau zwei Sprachen: der Knopf zeigt das Ziel („EN“/„DE“) und schaltet direkt um (Klaus 2026-12-10)
+    if (SP.SPRACHEN.length === 2) { SP.setzen(SP.SPRACHEN.find(x => x.code !== SP.lang).code); return; }
     dialog(`<h2>🗣 Sprache der App</h2>
       <p class="hinweis">Knöpfe, Hinweise und Erklärungen erscheinen in der gewählten Sprache — ohne Internet. Deine Dokumente, Ordner und Feldnamen bleiben, wie sie sind.</p>
-      <div class="sprach-liste">${SP.SPRACHEN.map(x => `<button class="wahl${x.code === SP.lang ? ' on' : ''}" data-sp="${x.code}" lang="${x.code}"${x.rtl ? ' dir="rtl"' : ''}><b data-kein-ue>${h(x.name)}</b></button>`).join('')}</div>
+      <div class="sprach-liste">${SP.SPRACHEN.map(x => `<button class="wahl${x.code === SP.lang ? ' on' : ''}" data-sp="${x.code}" lang="${x.code}"${x.rtl ? ' dir="rtl"' : ''}${x.code === SP.lang ? ' aria-current="true"' : ''}><span class="sprach-haken" data-sprach-haken aria-hidden="true">${x.code === SP.lang ? '✓' : ''}</span><b data-kein-ue>${h(x.name)}</b></button>`).join('')}</div>
       <label class="haken"><input type="checkbox" data-tipps${SP.tipps ? ' checked' : ''}> Hinweise beim Zeigen auf Knöpfe (Tooltips) anzeigen</label>
       <div class="zeile"><button class="knopf rot" data-x>Fertig</button></div>`, (d, zu) => {
       d.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
         SP.setzen(b.dataset.sp);
-        d.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b));
+        d.querySelectorAll('[data-sp]').forEach(x => { const an = x === b; x.classList.toggle('on', an); x.querySelector('[data-sprach-haken]').textContent = an ? '✓' : ''; if (an) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
       });
       d.querySelector('[data-tipps]').onchange = e => SP.tippsSetzen(e.target.checked);
       d.querySelector('[data-x]').onclick = zu;
@@ -3259,7 +3261,19 @@
       text: (t, fertig) => { feld.value = t; if (fertig) { S.suche = t; zeichneBibliothek(); } },
       meldung: toast });
   }
-  function spracheKnopf() { const b = $('btnSprache'); if (b && WFP.Sprache) b.querySelector('span').textContent = WFP.Sprache.SPRACHEN.find(x => x.code === WFP.Sprache.lang).kurz; }
+  /* Der Knopf oben zeigt das ZIEL, nicht den Zustand (Klaus 2026-12-10: „Was ich beim Klicken auf einen Knopf erwarte, muss auf
+     dem Knopf stehen – nicht, was gerade ist.“). Genau zwei Sprachen: Text mit dem Ziel („EN“ bzw. „DE“), ein Tipp schaltet um.
+     Drei und mehr (hier vier): das Übersetzungs-Symbol (Material Symbols „translate“, Apache-2.0, inline im HTML – nichts von
+     Google-Servern), Name und Hinweis „Sprache“; ein Tipp öffnet die Liste, die aktive Sprache trägt einen Haken. Kein 🌐 – Klaus
+     liest den Globus als „www“. Bis 1.2.3 stand dort „DE“ – der Zustand. Name und Hinweis übersetzt sprache.js. */
+  const UEBERSETZEN_SYMBOL = document.getElementById('btnSprache') ? document.getElementById('btnSprache').innerHTML : '';
+  function spracheKnopf() {
+    const b = $('btnSprache'); if (!b || !WFP.Sprache) return;
+    const L = WFP.Sprache.SPRACHEN, akt = WFP.Sprache.lang;
+    b.dataset.aktiv = akt;
+    if (L.length === 2) { const ziel = L.find(x => x.code !== akt); b.innerHTML = `<span data-kein-ue>${h(ziel.kurz)}</span>`; b.dataset.ziel = ziel.code; }
+    else if (!b.querySelector('[data-ms-translate]')) { b.innerHTML = UEBERSETZEN_SYMBOL; delete b.dataset.ziel; }
+  }
   document.addEventListener('wfp-sprache', () => {
     spracheKnopf();
     // Die Felder auf der Seite sind geschützt und wurden beim Bauen übersetzt — neu bauen.
