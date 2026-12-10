@@ -1,7 +1,8 @@
 /* Knopf zeigt das Ziel, nicht den Zustand (Klaus 2026-12-10: „Was ich beim Klicken auf einen Knopf erwarte, muss auf dem Knopf
-   stehen – nicht, was gerade ist.“). Workflow PDF hat vier Sprachen (DE · EN · RU · AR) → der Sprachknopf oben heißt „Sprache“ (🌐)
-   und öffnet die Auswahl; dort trägt die aktive Sprache einen Haken.
-   - auf Deutsch UND auf Englisch: kein Sprachkürzel auf dem Knopf, Name/Hinweis „Sprache“ bzw. „Language“, sichtbar das 🌐
+   stehen – nicht, was gerade ist.“). Workflow PDF hat vier Sprachen (DE · EN · RU · AR) → der Sprachknopf oben zeigt das
+   Übersetzungs-Symbol (Material Symbols „translate“, Inline-SVG, kein 🌐), heißt „Sprache“ und öffnet die Auswahl mit Haken.
+   - auf Deutsch UND auf Englisch: kein Sprachkürzel auf dem Knopf, Name/Hinweis „Sprache“ bzw. „Language“, translate-SVG, kein 🌐
+   - mit genau zwei Sprachen (in der Probe gestellt): der Knopf zeigt das Ziel („EN“ bzw. „DE“) und schaltet direkt um
    - die Auswahl: genau die aktive Sprache hat ✓ und aria-current; nach dem Wechsel wandert der Haken mit
    - bei 320 px steht der Knopf in der Kopfzeile, ohne „Workfloh PDF“ abzuschneiden
    Gegenprobe: node tests/gegenprobe_knopf-ziel.mjs */
@@ -27,7 +28,10 @@ let browser;
 try { browser = await chromium.launch(exe ? { executablePath: exe } : {}); } catch (e) { console.log('  ⊘ nicht lauffähig: kein Browser (' + e.message.split('\n')[0] + ')'); srv.close(); process.exit(0); }
 const KUERZEL = /\b(DE|EN|RU|AR)\b/;
 const knopf = p => p.evaluate(() => { const b = document.getElementById('btnSprache'); const r = b.getBoundingClientRect();
-  return { text: b.textContent.trim(), sichtbar: b.innerText.trim(), aria: b.getAttribute('aria-label'), title: b.title, globus: !!b.querySelector('[data-strich="🌐"]') || b.textContent.includes('🌐'), breit: r.width, hoch: r.height }; });
+  const s = b.querySelector('svg[data-ms-translate]');
+  return { text: b.textContent.trim(), sichtbar: b.innerText.trim(), aria: b.getAttribute('aria-label'), title: b.title,
+    globus: !!b.querySelector('[data-strich="🌐"]') || b.textContent.includes('🌐'), translate: !!s && s.getAttribute('viewBox') === '0 -960 960 960' && /^m475-80 185-480h79L924-80/.test((s.querySelector('path') || {}).getAttribute ? s.querySelector('path').getAttribute('d') : ''),
+    fremd: [...b.querySelectorAll('img,use,link')].map(e => e.getAttribute('src') || e.getAttribute('href')).filter(Boolean), breit: r.width, hoch: r.height }; });
 const liste = p => p.evaluate(() => [...document.querySelectorAll('.dlg [data-sp]')].map(b => ({ code: b.dataset.sp, haken: (b.querySelector('[data-sprach-haken]') || {}).textContent || '', aktuell: b.getAttribute('aria-current') === 'true' })));
 const fehler = [];
 try {
@@ -37,7 +41,8 @@ try {
   console.log('— auf Deutsch');
   let k = await knopf(page);
   ok('DE: auf dem Knopf steht kein Sprachkürzel (nicht der Zustand)', !KUERZEL.test(k.text) && !KUERZEL.test(k.sichtbar), k);
-  ok('DE: der Knopf heißt „Sprache“ (Name und Hinweis) und zeigt den Globus', k.aria === 'Sprache' && k.title === 'Sprache' && k.globus, k);
+  ok('DE: der Knopf heißt „Sprache“ (Name und Hinweis) und zeigt das Übersetzungs-Symbol (translate-SVG)', k.aria === 'Sprache' && k.title === 'Sprache' && k.translate, k);
+  ok('DE: kein Globus 🌐 (Klaus liest ihn als „www“) und nichts von außen geladen (Inline-SVG)', !k.globus && !k.fremd.length, k);
   await page.click('#btnSprache'); await page.waitForSelector('.dlg [data-sp]');
   let l = await liste(page);
   ok('DE: die Auswahl zeigt alle vier Sprachen', l.map(x => x.code).join() === 'de,en,ru,ar', l);
@@ -50,7 +55,7 @@ try {
   console.log('— auf Englisch');
   k = await knopf(page);
   ok('EN: auf dem Knopf steht kein Sprachkürzel (weder EN noch DE)', !KUERZEL.test(k.text) && !KUERZEL.test(k.sichtbar), k);
-  ok('EN: der Knopf heißt „Language“ (Name und Hinweis übersetzt) und zeigt den Globus', k.aria === 'Language' && k.title === 'Language' && k.globus, k);
+  ok('EN: der Knopf heißt „Language“ (Name und Hinweis übersetzt), translate-SVG, kein 🌐', k.aria === 'Language' && k.title === 'Language' && k.translate && !k.globus, k);
   await page.reload(); await page.waitForFunction(() => window.__wfpdf && WFP.Sprache.lang === 'en');
   k = await knopf(page);
   ok('EN nach dem Neuladen: weiter „Language“, kein Kürzel', !KUERZEL.test(k.text) && k.aria === 'Language', k);
@@ -58,6 +63,23 @@ try {
   l = await liste(page);
   ok('EN nach dem Neuladen: der Haken steht bei English', l.filter(x => x.haken === '✓' && x.aktuell).map(x => x.code).join() === 'en', l);
   await ctx.close();
+
+  console.log('— genau zwei Sprachen (gestellt): der Knopf zeigt das Ziel');
+  const c4 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p4 = await c4.newPage(); p4.on('pageerror', e => fehler.push(String(e)));
+  await p4.goto(URL0); await p4.waitForFunction(() => window.__wfpdf && WFP.Sprache);
+  const zwei = await p4.evaluate(async () => {
+    const L = WFP.Sprache.SPRACHEN; L.splice(2);                       // nur Deutsch und Englisch
+    document.dispatchEvent(new CustomEvent('wfp-sprache', { detail: WFP.Sprache.lang }));
+    const b = document.getElementById('btnSprache'), lies = () => ({ text: b.textContent.trim(), svg: !!b.querySelector('svg'), lang: WFP.Sprache.lang, dlg: !!document.querySelector('.dlg [data-sp]') });
+    const vor = lies(); b.click(); await new Promise(r => setTimeout(r, 150)); const nach = lies();
+    b.click(); await new Promise(r => setTimeout(r, 150)); const zurueck = lies();
+    return { vor, nach, zurueck };
+  });
+  ok('2 Sprachen, Seite deutsch: der Knopf zeigt „EN“ (das Ziel), kein Symbol', zwei.vor.text === 'EN' && !zwei.vor.svg && zwei.vor.lang === 'de', zwei);
+  ok('2 Sprachen: ein Tipp schaltet direkt auf Englisch, danach steht „DE“ da (keine Liste)', zwei.nach.lang === 'en' && zwei.nach.text === 'DE' && !zwei.nach.dlg, zwei);
+  ok('2 Sprachen: noch ein Tipp – zurück auf Deutsch, „EN“', zwei.zurueck.lang === 'de' && zwei.zurueck.text === 'EN', zwei);
+  await c4.close();
 
   console.log('— (2) Sperr-Knopf · (3) kein Symbol täuscht einen Zustand vor');
   const c3 = await browser.newContext({ viewport: { width: 1280, height: 900 } });

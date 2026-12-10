@@ -9,13 +9,17 @@ import { fileURLToPath } from 'node:url';
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const A = 'assets/app.js', I = 'index.html';
 const ALTER_KNOPF = '<button class="ikon sprache-k" id="btnSprache" title="Sprache der App"><span data-kein-ue>DE</span></button>';
+const NEU_KNOPF = '<button class="ikon sprache-k" id="btnSprache" title="Sprache" aria-label="Sprache" aria-haspopup="dialog"><svg class="ic-uebersetzen" data-ms-translate viewBox="0 -960 960 960" width="1.25em" height="1.25em" fill="currentColor" aria-hidden="true" focusable="false"><path d="m475-80 185-480h79L924-80h-65l-45-117H584L539-80h-64ZM162-201l-42-42 201-201q-51-53-85.5-107.5T183-660h65q16 43 43.5 85t72.5 88q46-48 85-117.5T505-740H40v-60h290v-80h60v80h290v60H567q-17 78-61.5 159.5T406-443l102 104-24 63-121-125-201 200Zm443-51h188l-94-248-94 248Z"/></svg></button>';
 const ALTE_FUNKTION = "  function spracheKnopf() { const b = $('btnSprache'); if (b && WFP.Sprache) b.querySelector('span').textContent = WFP.Sprache.SPRACHEN.find(x => x.code === WFP.Sprache.lang).kurz; }";
 const FAELLE = [
   { name: 'alter Stand: der Knopf zeigt die aktive Sprache („DE“)', trifft: /Sprachkürzel|heißt „Sprache“|heißt „Language“/, aend: [
-    [I, '<button class="ikon sprache-k" id="btnSprache" title="Sprache" aria-label="Sprache" aria-haspopup="dialog">🌐</button>', ALTER_KNOPF],
-    [A, "  function spracheKnopf() { const b = $('btnSprache'); if (b) b.dataset.aktiv = (WFP.Sprache && WFP.Sprache.lang) || 'de'; }", ALTE_FUNKTION]] },
+    [I, NEU_KNOPF, ALTER_KNOPF],
+    [A, "    if (L.length === 2) { const ziel = L.find(x => x.code !== akt); b.innerHTML = `<span data-kein-ue>${h(ziel.kurz)}</span>`; b.dataset.ziel = ziel.code; }\n    else if (!b.querySelector('[data-ms-translate]')) { b.innerHTML = UEBERSETZEN_SYMBOL; delete b.dataset.ziel; }", "    b.innerHTML = `<span data-kein-ue>${L.find(x => x.code === akt).kurz}</span>`;"]] },
   { name: 'Knopf ohne Namen (aria-label fehlt)', trifft: /heißt „Sprache“|heißt „Language“/, aend: [
-    [I, ' aria-label="Sprache" aria-haspopup="dialog">🌐</button>', ' aria-haspopup="dialog">🌐</button>']] },
+    [I, ' aria-label="Sprache" aria-haspopup="dialog"><svg', ' aria-haspopup="dialog"><svg']] },
+  { name: 'SYMBOL: Globus 🌐 statt Übersetzungs-Symbol', trifft: /translate-SVG|kein Globus/, aend: [[I, NEU_KNOPF, '<button class="ikon sprache-k" id="btnSprache" title="Sprache" aria-label="Sprache" aria-haspopup="dialog">🌐</button>']] },
+  { name: 'ZWEI: bei zwei Sprachen zeigt der Knopf den Zustand statt des Ziels', trifft: /2 Sprachen/, aend: [
+    [A, "const ziel = L.find(x => x.code !== akt); b.innerHTML", "const ziel = L.find(x => x.code === akt); b.innerHTML"]] },
   { name: 'die Auswahl zeigt keinen Haken', trifft: /trägt den Haken|wandert der Haken|Haken steht/, aend: [
     [A, "<span class=\"sprach-haken\" data-sprach-haken aria-hidden=\"true\">${x.code === SP.lang ? '✓' : ''}</span>", "<span class=\"sprach-haken\" data-sprach-haken aria-hidden=\"true\"></span>"]] },
   { name: 'der Haken wandert beim Wechsel nicht mit', trifft: /wandert der Haken/, aend: [

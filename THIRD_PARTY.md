@@ -9,6 +9,15 @@
 Die Lizenzköpfe in den Dateien bleiben erhalten.
 Lizenztexte: <https://www.apache.org/licenses/LICENSE-2.0> · <https://opensource.org/license/mit/>
 
+## Symbol des Sprachknopfs (seit 1.2.4)
+
+| Datei | Bibliothek | Lizenz | Herkunft |
+|---|---|---|---|
+| `index.html` (`#btnSprache`, Inline-SVG `[data-ms-translate]`) | Material Symbols „translate“ (Outlined, Gewicht 400), Google | Apache License 2.0 | npm-Paket `@material-symbols/svg-400@0.50.0`, `outlined/translate.svg`, Pfad unverändert übernommen |
+
+Das Symbol steht als Inline-SVG in der Seite; es wird **nicht** von Google-Servern geladen (keine Schrift, kein CDN).
+Lizenztext: <https://www.apache.org/licenses/LICENSE-2.0>
+
 ## Übersetzung (seit 2026-09-25)
 
 | Datei | Bibliothek | Lizenz | Herkunft |
