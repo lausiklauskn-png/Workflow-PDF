@@ -27,7 +27,7 @@ console.log('Workfloh PDF — Prüfung beim Einlesen');
 
 /* 1 · der Kern, byte-1:1 */
 const PINS = {
-  'pruefer-anhang.js': '345c43d887d1cb4bf7a6d1dd3890395d30b6a2c230a19467205261246be5b0d2',
+  'pruefer-anhang.js': 'cb913b3fa688cea1a070e35e8c7b2608808048fe99a3442d4ccace7eee1d2c24',
   'pruefer-mail.js': 'cdf3ca7881bfa68763a2c0be7436d35a65bea4dbd03f606e02eaec5c613632d7',
   'pruefer-formate.js': 'c7206f163521fd3cf1b09845a7e547e912564838ff1bf899c2575366764d15cd'
 };

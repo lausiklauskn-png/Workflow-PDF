@@ -22,6 +22,18 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🔇 Prüfkern ohne Tesseract-Diagnose in der Konsole (1.2.3, 2026-12-10)
+
+Befund aus der CI von Workflow PDF Pro: seit der Prüfung beim Öffnen (1.2.2) schrieb der Tesseract-Worker des Prüfkerns manchmal
+Diagnosesätze als `console.error` („Image too small to scale!! (2x36 …)“, „Line cannot be recognized!!“) — e2e „keine Fehler in der
+Konsole“ war dort 2 von 5 Mal rot. Fix an der Quelle (Auslieferung-Pruefer main `9670c42c…` = #68): `createWorker(…, { debug_file: "/dev/null" })` als
+4. Argument, byte-gleich übernommen (Pins `tests/eingang.mjs`, `pruefer-herkunft.json`). Der eigene Worker der App setzt dasselbe seit 1.2.1.
+- Probe `tests/pruefkern-konsole.mjs` (in `npm test`): A zeichnet am Tesseract-Objekt auf, dass der Worker des Prüfkerns `debug_file`
+  `/dev/null` bekommt, bevor er liest (mit dem Kern aus 1.2.2 rot); B prüft einen Scan mit 2 px schmalen Strichen beim Öffnen → kein
+  Konsolenfehler. ⚠ Im Behälter ließ sich die Meldung mit dem alten Kern nicht hervorrufen (e2e 3 × grün) — B ist ein Wächter, A der Nachweis.
+  Gegenprobe `node tests/gegenprobe_pruefkern-konsole.mjs` (setzt den Kern aus 1.2.2 wieder ein).
+- Version **1.2.3**, Cache **v120**, `eingang.js?v=7`, `pruefer-anhang.js?v=6`; app.js unverändert (`?v=82`).
+
 ## 🛡 Prüfung beim Öffnen: bis 60 Seiten von selbst (Klaus 2026-12-10)
 
 Klaus' ausdrückliches „Ja“ (über die Hauptsitzung, 2026-12-10 ~00:15) **ersetzt für diesen Fall die Regel „▶ Prüfen erst auf
