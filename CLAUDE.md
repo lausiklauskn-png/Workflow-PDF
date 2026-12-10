@@ -32,7 +32,7 @@ weiterhin nichts. Ab **61 Seiten** kommt EINMAL die Frage „Großes Dokument �
 Abbrechen hält den Prüfkern vor der nächsten Seite an; das halbe Ergebnis wird verworfen, und das Dokument bleibt „noch nicht geprüft“.
 Das Ergebnis steht wie bisher am Dokument (`d.pruefung`), beim nächsten Öffnen läuft nichts neu. Die Bedienung blockiert nie; eine
 Prüfung läuft zur Zeit, über dieselbe Kette wie die Texterkennung (`_ocrKette`).
-- **Seitengrenze** (Prüfkern aus Auslieferung-Pruefer #67, `pruefe(name, bytes, opt)`, Pins in `tests/eingang.mjs` und
+- **Seitengrenze** (Prüfkern aus Auslieferung-Pruefer main `4a7080a9…` = #67, `pruefe(name, bytes, opt)`, Pins in `tests/eingang.mjs` und
   `pruefer-herkunft.json`): `pruefOpt` in app.js gibt bis 60 Seiten `ocrSeitenMax: 60`, darüber (nur auf „Ja“ oder Tipp)
   `Infinity`, dazu `fortschritt` und `abbrechen`; `eingang.js` reicht `opt` unverändert durch. Vorher las der Kern fest nur die ersten
   10 Scan-Seiten — eine Anweisung auf Seite 15 blieb ungelesen („? Nicht ganz geprüft“). ⚠ Grenze des Kerns: sehr blasses Grau
