@@ -73,6 +73,19 @@ try {
   ok(`PSM 3 statt PSM 6 an Probebild 2 (zwei Spalten): ${r.bilder[1].geputzt} % < ${r.bilder[1].roh} %`, r.bilder[1].geputzt < r.bilder[1].roh, r.bilder[1]);
   ok('mit Lesekern liest die App beide Probebilder brauchbar (< 15 % Zeichenfehler)', r.bilder.every(b => b.geputzt < 15), r.bilder);
 
+  console.log('— A2 Fassung 2: fast leere Seite wird nicht schwarz geputzt (Workflow-PDF-Pro #109)');
+  const leer = await page.evaluate(async () => {
+    // weißes Blatt mit einem kurzen Wort: dunkle Schrift weit unter 0,3 % der Fläche (erfunden)
+    const c = document.createElement('canvas'); c.width = 1240; c.height = 1754; const x = c.getContext('2d');
+    x.fillStyle = '#fbfaf6'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#222'; x.font = '24px sans-serif'; x.fillText('Seite 3', 560, 900);
+    const r = await window.WFPSeitePutzen.putzen(c, {});
+    const l = r.leinwand || r, d = l.getContext('2d').getImageData(0, 0, l.width, l.height).data;
+    let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3;
+    return { fassung: window.WFPSeitePutzen.FASSUNG, mittel: Math.round(s / (d.length / 4)) };
+  });
+  ok('Lesekern Fassung 2 ist geladen', leer.fassung === 2, leer);
+  ok(`fast leere Seite bleibt hell (mittlere Helligkeit ${leer.mittel} > 200, nicht schwarz)`, leer.mittel > 200, leer);
+
   console.log('— Prüfkern bleibt ungeputzt');
   const p = await page.evaluate(async () => {
     const vorher = window.WFPLesekern.stand.ausgelassen;

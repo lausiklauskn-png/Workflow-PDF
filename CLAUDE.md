@@ -41,6 +41,8 @@ Prüfung läuft zur Zeit, über dieselbe Kette wie die Texterkennung (`_ocrKette
   Schrift wegwischen). Versteckte Anweisungen stecken oft genau in blasser Schrift. Der Prüfkern (`pruefer-anhang.js`, byte-gleich
   aus dem Auslieferungsprüfer, nimmt keinen fertigen Text an) liest deshalb UNGEPUTZT selbst noch einmal, NACH der Erkennung, nie
   gleichzeitig, und nur beim ersten Öffnen.
+- **Lesekern Fassung 2** im selben Schritt (Workflow-PDF-Pro main `83eb1f56…`, #109, `seite-putzen.js?v=2`): eine fast leere Seite
+  (Schrift < 0,3 %) wird nicht mehr schwarz geputzt. Probe `tests/lesekern.mjs` A2 · Gegenprobe `NUR_FALL="Fassung 1 zurück"` in `gegenprobe_stapel.mjs`.
 - Version **1.2.2**, Cache **v119**, `app.js?v=82`, `eingang.js?v=6`, `pruefer-anhang.js?v=5`, `sprache-texte.js?v=56` (4 neue Sätze
   je EN/RU/AR). Probe `tests/autopruefung.mjs` (in `npm test`; Seite 15 von 20 gefunden) · Gegenprobe
   `node tests/gegenprobe_autopruefung.mjs` (10 Fälle, `NUR_FALL="GRENZE:"`; alte Grenze 10 → Seite 15 nicht gefunden = rot).
@@ -66,7 +68,7 @@ Reihenfolge (verbindlich): PDF herein → Seiten putzen → Texterkennung → St
 Termine) — alles im Hintergrund, Seite für Seite, Fortschritt in `#stapelLeiste`, man arbeitet weiter → Meldung „n Briefe bereit zum
 Prüfen“ → ERST DANN bestätigt der Mensch Schnitte und Einordnung → Ablegen. Start: Dateien in „✂️ Stapel prüfen“ wählen (landen im
 Ordner **„Eingang“**) oder Tipp auf den Ordner „Eingang“. Keine Daueraufsicht; nach dem Neuladen nur „▶ Fortsetzen“, nichts von selbst.
-- **Lesekern** `assets/lesekern/` = `native/lesekern/` aus Workflow-PDF-Pro @ `b21607e8…`, **byte-gleich, nie hier ändern**
+- **Lesekern** `assets/lesekern/` = `native/lesekern/` aus Workflow-PDF-Pro @ `83eb1f56…` (Fassung 2 seit 1.2.2: fast leere Seite wird nicht mehr schwarz geputzt, #109), **byte-gleich, nie hier ändern**
   (Werkzeug `tools/lesekern-uebernehmen.mjs <Pro-Pfad> <Commit>`, Pins `lesekern-herkunft.json` + `HERKUNFT.json` der Quelle).
   Anschluss `assets/lesekern-anschluss.js` (Vorlage `native/native-lesekern.js`): `fensterAnbinden` vor jedem Tesseract (Scanner,
   Übersetzen, Stapel), Prüfkern ausgelassen, PSM 3. ⚙️ → „Texterkennung“ Genau/Schnell (`wfp_texterkennung_v1`, wirkt sofort).

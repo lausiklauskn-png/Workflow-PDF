@@ -11,10 +11,11 @@ import { fileURLToPath } from 'node:url';
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ST = 'assets/stapel.js', AN = 'assets/lesekern-anschluss.js';
 const FAELLE = [
-  { name: 'HERKUNFT: ein Byte im Lesekern geändert', probe: 'herkunft', datei: 'assets/lesekern/seite-putzen.js', anker: 'var FASSUNG = 1;', ersatz: 'var FASSUNG = 1; ', trifft: /byte-gleich|Hauptpin/ },
+  { name: 'HERKUNFT: ein Byte im Lesekern geändert', probe: 'herkunft', datei: 'assets/lesekern/seite-putzen.js', anker: 'var FASSUNG = 2;', ersatz: 'var FASSUNG = 2; ', trifft: /byte-gleich|Hauptpin/ },
   { name: 'HERKUNFT: Stapel-Kern von Hand geändert', probe: 'herkunft', datei: 'assets/stapel/erkennung.js', anker: 'export const TRENNBLATT_SCHWELLE = 0.85;', ersatz: 'export const TRENNBLATT_SCHWELLE = 0.5;', trifft: /Ergebnis gleich dem Pin|neu erzeugt/ },
   { name: 'HERKUNFT: Quelle des Stapel-Kerns geändert', probe: 'herkunft', datei: 'tools/stapel-quelle/erkennung.ts', anker: 'export const SCHNITT_AB = 4;', ersatz: 'export const SCHNITT_AB = 3;', trifft: /Quelle unverändert/ },
   { name: 'LESEKERN: Putzen nie eingeschaltet', probe: 'lesekern', datei: AN, anker: '    an: an,\n', ersatz: '    an: function () { return false; },\n', trifft: /geputzt|Putzen wirkt|PSM 3/ },
+  { name: 'LESEKERN: Fassung 1 zurück – fast leere Seite wird schwarz', probe: 'lesekern', datei: 'assets/lesekern/seite-putzen.js', anker: 'while (lo < P.schwarzBis && (n2 += hist[lo]) < grenze) lo++;', ersatz: 'while (lo < 255 && (n2 += hist[lo]) < grenze) lo++;', trifft: /fast leere Seite/ },
   { name: 'LESEKERN: Prüfkern wird mitgeputzt', probe: 'lesekern', datei: AN, anker: "auslassen: function () { var j = vomPruefkern(); if (j) stand.ausgelassen++; return j; },", ersatz: 'auslassen: function () { return false; },', trifft: /pruefer-anhang/ },
   { name: 'LESEKERN: Wahl „Genau“ wird nicht gemerkt', probe: 'lesekern', datei: AN, anker: "function waehlen(w) { try { localStorage.setItem(LESER, w === 'genau' ? 'genau' : 'schnell'); } catch (_) {} }", ersatz: 'function waehlen(w) {}', trifft: /wirkt sofort|Neuladen/ },
   { name: 'STAPEL: Trennblatt wird nicht erkannt', probe: 'stapel', teil: 'B', datei: ST, anker: 'trennblatt: qr.gefunden,', ersatz: 'trennblatt: false,', trifft: /Trennblatt erkannt/ },
