@@ -648,3 +648,7 @@ div.dok-pruefung{cursor:default;font-weight:600;opacity:.8}
 /* Klaus 2026-11-28: Erklärtexte hinter ⓘ. Der ⓘ-Knopf in der Bedeutungs-Leiste so hoch wie der Knopf daneben; der Text darunter, wenn offen. */
 .bedeutung-leiste .bild-info{min-height:0;height:32px;width:32px;padding:3px}
 .bedeutung-leiste .bed-hilfe{flex:1 1 100%;font-size:.82rem}
+/* Sprachauswahl (1.2.4, Klaus 2026-12-10: Knopf zeigt das Ziel): die aktive Sprache trägt einen Haken vor dem Namen */
+.sprach-liste .wahl{display:flex;align-items:center;gap:8px}
+.sprach-liste .wahl b{display:inline}
+.sprach-haken{display:inline-block;width:1.2em;flex:0 0 1.2em;font-weight:800;color:var(--rot);text-align:center}

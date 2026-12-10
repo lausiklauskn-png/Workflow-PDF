@@ -3233,12 +3233,12 @@
     const SP = WFP.Sprache;
     dialog(`<h2>🗣 Sprache der App</h2>
       <p class="hinweis">Knöpfe, Hinweise und Erklärungen erscheinen in der gewählten Sprache — ohne Internet. Deine Dokumente, Ordner und Feldnamen bleiben, wie sie sind.</p>
-      <div class="sprach-liste">${SP.SPRACHEN.map(x => `<button class="wahl${x.code === SP.lang ? ' on' : ''}" data-sp="${x.code}" lang="${x.code}"${x.rtl ? ' dir="rtl"' : ''}><b data-kein-ue>${h(x.name)}</b></button>`).join('')}</div>
+      <div class="sprach-liste">${SP.SPRACHEN.map(x => `<button class="wahl${x.code === SP.lang ? ' on' : ''}" data-sp="${x.code}" lang="${x.code}"${x.rtl ? ' dir="rtl"' : ''}${x.code === SP.lang ? ' aria-current="true"' : ''}><span class="sprach-haken" data-sprach-haken aria-hidden="true">${x.code === SP.lang ? '✓' : ''}</span><b data-kein-ue>${h(x.name)}</b></button>`).join('')}</div>
       <label class="haken"><input type="checkbox" data-tipps${SP.tipps ? ' checked' : ''}> Hinweise beim Zeigen auf Knöpfe (Tooltips) anzeigen</label>
       <div class="zeile"><button class="knopf rot" data-x>Fertig</button></div>`, (d, zu) => {
       d.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
         SP.setzen(b.dataset.sp);
-        d.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b));
+        d.querySelectorAll('[data-sp]').forEach(x => { const an = x === b; x.classList.toggle('on', an); x.querySelector('[data-sprach-haken]').textContent = an ? '✓' : ''; if (an) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
       });
       d.querySelector('[data-tipps]').onchange = e => SP.tippsSetzen(e.target.checked);
       d.querySelector('[data-x]').onclick = zu;
@@ -3259,7 +3259,10 @@
       text: (t, fertig) => { feld.value = t; if (fertig) { S.suche = t; zeichneBibliothek(); } },
       meldung: toast });
   }
-  function spracheKnopf() { const b = $('btnSprache'); if (b && WFP.Sprache) b.querySelector('span').textContent = WFP.Sprache.SPRACHEN.find(x => x.code === WFP.Sprache.lang).kurz; }
+  /* Der Knopf oben zeigt das ZIEL, nicht den Zustand (Klaus 2026-12-10: „Was ich beim Klicken auf einen Knopf erwarte, muss auf
+     dem Knopf stehen – nicht, was gerade ist.“). Bei vier Sprachen ist das Ziel die Auswahl: 🌐 „Sprache“ öffnet die Liste, in der
+     die aktive Sprache einen Haken trägt. Bis 1.2.3 stand dort „DE“ – der Zustand. Name und Hinweis übersetzt sprache.js. */
+  function spracheKnopf() { const b = $('btnSprache'); if (b) b.dataset.aktiv = (WFP.Sprache && WFP.Sprache.lang) || 'de'; }
   document.addEventListener('wfp-sprache', () => {
     spracheKnopf();
     // Die Felder auf der Seite sind geschützt und wurden beim Bauen übersetzt — neu bauen.

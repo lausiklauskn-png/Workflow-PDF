@@ -1,6 +1,27 @@
 **🔬 Regel: Forschung nur in Kimhub (Klaus 2026-10-31: „einheitlich alles in Kimhub … in den einzelnen Repos soll keine Forschungseinträge sein“):** jeder Forschungseintrag (Sitzungs-Befunde, Messungen, Stunden-Auswertungen, Forschungsnotizen) kommt nach **Kimhub `forschung/messungen/`**; in diesem Repo werden keine Forschungseinträge geführt und keine Forschungsdateien angelegt. Öffentliche Forschungs**aufgaben** stehen in Sage-Protokol.
 
+**🔘 Grundregel: Auf dem Knopf steht das Ziel, nicht der Zustand (Klaus 10.12.2026):** „Was ich beim Klicken auf einen Knopf
+erwarte, muss auf dem Knopf stehen – nicht, was gerade ist.“ (Sein Beispiel: die Bedienung ist Deutsch, oben steht „DE“ – wieso auf
+Deutsch klicken, wenn es schon Deutsch ist?) Auf einem Knopf steht die **Handlung oder das Ziel**. Bei zwei Möglichkeiten zeigt er die
+andere; bei mehr als zwei heißt er wie die Wahl („🌐 Sprache“) und öffnet eine Liste, in der die aktive Wahl einen Haken trägt.
+**Ausgenommen:** echte Schalter mit Ein/Aus-Optik (Kästchen, Schalter) und Auswahlgruppen, in denen die aktive Wahl markiert ist
+(z. B. Bearbeiten · Ausfüllen, Genau · Schnell). Diese Datei ist die Quelle für die Klone in WPP, FA, PA und Familienbüro — sie ziehen nach.
+
 # Workfloh PDF — Sitzungs-Anker
+
+## 🔘 Sprachknopf zeigt das Ziel (1.2.4, Klaus 2026-12-10)
+
+Bis 1.2.3 stand oben „DE“ (`#btnSprache`, der Zustand). Jetzt steht dort 🌐, Name und Hinweis „Sprache“ (übersetzt: Language · Язык ·
+اللغة); ein Tipp öffnet wie bisher die Auswahl (`spracheWaehlen`), dort trägt die aktive Sprache ✓ und `aria-current`. Vier Sprachen →
+„Sprache“, nicht „EN“. ⚠ Grenzfall, benannt: der Knopf ist ein runder Symbolknopf wie ⟳ · 🎬 · ? · ⚙️ — das Wort „Sprache“ steht als
+Name/Hinweis, nicht als sichtbarer Text (bei 320 px ist in der Kopfzeile kein Platz; `tests/bibliothek.mjs` misst jede Breite).
+- Durchgesehen, unverändert (Ausnahmen der Regel): Bearbeiten/Ausfüllen (Gruppe) · Genau/Schnell (Auswahl) · „Im Netz antworten“,
+  „Hinweise beim Zeigen“, lesbare Kopie (Kästchen) · Bildbeschreibungs-Filter (Schalter, `aria-pressed`, Titel nennt die Handlung) ·
+  Auswahl-Kästchen an der Karte · Video-Teile (Gruppe) · Scanner-Filter/Format/Ansicht/„Ins PDF kommt“ (Gruppen) · „✓ Stimmt“ im Stapel
+  (Haken-Optik, `aria-pressed`) · Schnitt ✂️ (Name nennt die Handlung) · Lampen (Anzeige) · Briefkopf-Zeile (zeigt Daten, öffnet Ändern).
+- Version **1.2.4**, Cache **v121**, `app.js?v=83`, `style.css?v=50`, `sprache-texte.js?v=57` („Sprache“ je EN/RU/AR). Probe
+  `tests/knopf-ziel.mjs` (in `npm test`, 11 grün) · Gegenprobe `node tests/gegenprobe_knopf-ziel.mjs` (4 Fälle, alter Stand rot).
+  ⚠ Tafel-Evolution, benannt: `tests/sprache.mjs` verlangte „Knopf oben nennt die Sprache“ / „Vorgabe … DE“ — jetzt das Ziel.
 
 ## Importabschluss für native Eingänge
 

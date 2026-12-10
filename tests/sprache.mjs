@@ -232,7 +232,8 @@ try {
       ok(`${lang}: die Rundreise hat Texte nachgeschlagen (sonst misst sie nichts)`, await p.evaluate(() => Object.keys(WFP.SPRACH_TEXTE[WFP.Sprache.lang] || {}).length > 200));
       ok(`${lang}: kein sichtbarer Text ohne Übersetzung`, r.text.length === 0, r.text);
       ok(`${lang}: <html lang> und Richtung stimmen`, await p.evaluate(l => document.documentElement.lang === l && document.documentElement.dir === (l === 'ar' ? 'rtl' : 'ltr'), lang));
-      ok(`${lang}: Knopf oben nennt die Sprache`, (await p.textContent('#btnSprache')).trim() === lang.toUpperCase());
+      // Klaus 2026-12-10: der Knopf zeigt das Ziel (die Auswahl), nicht die aktive Sprache – Name übersetzt, kein Sprachkürzel
+      ok(`${lang}: Knopf oben nennt das Ziel „Sprache“ (übersetzt), nicht die aktive Sprache`, await p.evaluate(l => { const b = document.getElementById('btnSprache'); const ziel = WFP.SPRACH_TEXTE[l]['Sprache']; return !/\b(DE|EN|RU|AR)\b/.test(b.textContent) && b.getAttribute('aria-label') === ziel && b.title === ziel; }, lang));
       // Namen des Nutzers bleiben: der Ordner „Beispiele" und die Dokumentnamen
       await p.click('#flohKnopf'); await p.waitForSelector('#sc-bib.on');
       await p.waitForTimeout(100);
@@ -277,7 +278,7 @@ try {
     }
     // Deutsch ist die Vorgabe und bleibt unberührt
     const c = await browser.newContext(); const q = await c.newPage(); await q.goto(URL0); await q.waitForFunction(() => window.__wfpdf);
-    ok('Vorgabe ist Deutsch', await q.evaluate(() => WFP.Sprache.lang === 'de' && document.documentElement.lang === 'de' && document.getElementById('btnSprache').textContent.trim() === 'DE'));
+    ok('Vorgabe ist Deutsch', await q.evaluate(() => WFP.Sprache.lang === 'de' && document.documentElement.lang === 'de' && !/\b(DE|EN|RU|AR)\b/.test(document.getElementById('btnSprache').textContent) && document.getElementById('btnSprache').getAttribute('aria-label') === 'Sprache'));
     ok('Wörterbücher für EN, RU und AR vorhanden (erweiterbar)', await q.evaluate(() => ['en', 'ru', 'ar'].every(l => Object.keys(WFP.SPRACH_TEXTE[l] || {}).length > 200)));
     ok('das Wörterbuch hat keinen Schlüssel ohne Übersetzung in einer der drei Sprachen', await q.evaluate(() => { const T = WFP.SPRACH_TEXTE; const k = new Set(['en', 'ru', 'ar'].flatMap(l => Object.keys(T[l]))); return [...k].filter(x => ['en', 'ru', 'ar'].some(l => !(x in T[l]))); }).then(x => x.length === 0));
     await c.close();
