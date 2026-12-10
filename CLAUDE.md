@@ -26,7 +26,7 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 
 Befund aus der CI von Workflow PDF Pro: seit der Prüfung beim Öffnen (1.2.2) schrieb der Tesseract-Worker des Prüfkerns manchmal
 Diagnosesätze als `console.error` („Image too small to scale!! (2x36 …)“, „Line cannot be recognized!!“) — e2e „keine Fehler in der
-Konsole“ war dort 2 von 5 Mal rot. Fix an der Quelle (Auslieferung-Pruefer #68): `createWorker(…, { debug_file: "/dev/null" })` als
+Konsole“ war dort 2 von 5 Mal rot. Fix an der Quelle (Auslieferung-Pruefer main `9670c42c…` = #68): `createWorker(…, { debug_file: "/dev/null" })` als
 4. Argument, byte-gleich übernommen (Pins `tests/eingang.mjs`, `pruefer-herkunft.json`). Der eigene Worker der App setzt dasselbe seit 1.2.1.
 - Probe `tests/pruefkern-konsole.mjs` (in `npm test`): A zeichnet am Tesseract-Objekt auf, dass der Worker des Prüfkerns `debug_file`
   `/dev/null` bekommt, bevor er liest (mit dem Kern aus 1.2.2 rot); B prüft einen Scan mit 2 px schmalen Strichen beim Öffnen → kein
