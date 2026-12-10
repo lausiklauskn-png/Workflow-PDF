@@ -97,7 +97,11 @@ try {
 
   // B. Einlesen, Übersetzen-Dialog: der Kasten mit der Rechnung
   await page.setInputFiles('#inDatei', [path.join(TMP, 'Handbuch.pdf')]);
-  await page.waitForSelector('#sc-ed.on'); await page.click('#edZurueck');
+  await page.waitForSelector('#sc-ed.on');
+  // 90 Seiten: seit 2026-12-10 fragt das Öffnen einmal „Großes Dokument – jetzt prüfen?“ (tests/autopruefung.mjs) – hier „Später“
+  ok('Handbuch (90 Seiten): beim Öffnen die Frage „Großes Dokument – jetzt prüfen?“', await page.waitForSelector('.dlg [data-pruef-frage]', { timeout: 10000 }).then(() => true).catch(() => false));
+  await page.click('.dlg [data-n]');
+  await page.click('#edZurueck');
   await page.setInputFiles('#inDatei', [path.join(TMP, 'Kurz.pdf')]);
   await page.waitForSelector('#sc-ed.on'); await page.click('#edZurueck');
   await page.evaluate(() => { const w = window.__wfpdf; w.EINST.ueRueck = false; w.EINST.ueVon = 'de'; w.EINST.ueNach = 'ru'; delete w.EINST.ueMsSeite; w.einstSpeichern(); });

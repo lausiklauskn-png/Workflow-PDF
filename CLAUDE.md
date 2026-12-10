@@ -22,6 +22,33 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🛡 Prüfung beim Öffnen: bis 60 Seiten von selbst (Klaus 2026-12-10)
+
+Klaus' ausdrückliches „Ja“ (über die Hauptsitzung, 2026-12-10 ~00:15) **ersetzt für diesen Fall die Regel „▶ Prüfen erst auf
+Knopfdruck“ vom 2026-10-14**: Die Prüfung auf versteckte Anweisungen läuft beim **Öffnen** eines Dokuments bis einschließlich
+`AUTO_PRUEF_MAX` **60 Seiten** von selbst im Hintergrund (`autoPruefen` in app.js). Beim Einlesen und beim Start der App läuft
+weiterhin nichts. Ab **61 Seiten** kommt EINMAL die Frage „Großes Dokument – jetzt prüfen?“ [Ja] [Später] (`d.pruefGefragt`). Bei
+„Ja“ läuft die Prüfung im Hintergrund mit **„Seite x von n“** (`[data-pruef-stand]`) und **■ Abbrechen** (`PRUEF.verwerfen`).
+Abbrechen hält den Prüfkern vor der nächsten Seite an; das halbe Ergebnis wird verworfen, und das Dokument bleibt „noch nicht geprüft“.
+Das Ergebnis steht wie bisher am Dokument (`d.pruefung`), beim nächsten Öffnen läuft nichts neu. Die Bedienung blockiert nie; eine
+Prüfung läuft zur Zeit, über dieselbe Kette wie die Texterkennung (`_ocrKette`).
+- **Seitengrenze** (Prüfkern aus Auslieferung-Pruefer main `4a7080a9…` = #67, `pruefe(name, bytes, opt)`, Pins in `tests/eingang.mjs` und
+  `pruefer-herkunft.json`): `pruefOpt` in app.js gibt bis 60 Seiten `ocrSeitenMax: 60`, darüber (nur auf „Ja“ oder Tipp)
+  `Infinity`, dazu `fortschritt` und `abbrechen`; `eingang.js` reicht `opt` unverändert durch. Vorher las der Kern fest nur die ersten
+  10 Scan-Seiten — eine Anweisung auf Seite 15 blieb ungelesen („? Nicht ganz geprüft“). ⚠ Grenze des Kerns: sehr blasses Grau
+  (#a8a8a8) erkennt die ungeputzte Erkennung nicht, Mittelgrau (#8c8c8c) schon.
+- **Warum bei Scans zweimal gelesen wird:** Die Texterkennung der Suche liest GEPUTZT (Seiten putzen hebt den Kontrast und kann blasse
+  Schrift wegwischen). Versteckte Anweisungen stecken oft genau in blasser Schrift. Der Prüfkern (`pruefer-anhang.js`, byte-gleich
+  aus dem Auslieferungsprüfer, nimmt keinen fertigen Text an) liest deshalb UNGEPUTZT selbst noch einmal, NACH der Erkennung, nie
+  gleichzeitig, und nur beim ersten Öffnen.
+- **Lesekern Fassung 2** im selben Schritt (Workflow-PDF-Pro main `83eb1f56…`, #109, `seite-putzen.js?v=2`): eine fast leere Seite
+  (Schrift < 0,3 %) wird nicht mehr schwarz geputzt. Probe `tests/lesekern.mjs` A2 · Gegenprobe `NUR_FALL="Fassung 1 zurück"` in `gegenprobe_stapel.mjs`.
+- Version **1.2.2**, Cache **v119**, `app.js?v=82`, `eingang.js?v=6`, `pruefer-anhang.js?v=5`, `sprache-texte.js?v=56` (4 neue Sätze
+  je EN/RU/AR). Probe `tests/autopruefung.mjs` (in `npm test`; Seite 15 von 20 gefunden) · Gegenprobe
+  `node tests/gegenprobe_autopruefung.mjs` (10 Fälle, `NUR_FALL="GRENZE:"`; alte Grenze 10 → Seite 15 nicht gefunden = rot).
+  Angepasst: Proben, die „noch nicht geprüft“ im geöffneten Editor erwarteten; `teile.mjs` (90 Seiten → „Später“).
+- ⚠ Am Tablet nicht gemessen; ein großes Buch (61+ Seiten) mit „Ja“ nicht am Gerät.
+
 ## 🔎 Gescannte PDFs: Texterkennung beim Öffnen (Klaus' Gerätetest 2026-12-10)
 
 Befund: Epson-Scan (nur Bild) im Editor, „Im Dokument suchen“ → „kein Treffer“ für ein großes Wort, „ohne Briefdatum“. Kein Fehler aus
@@ -41,7 +68,7 @@ Reihenfolge (verbindlich): PDF herein → Seiten putzen → Texterkennung → St
 Termine) — alles im Hintergrund, Seite für Seite, Fortschritt in `#stapelLeiste`, man arbeitet weiter → Meldung „n Briefe bereit zum
 Prüfen“ → ERST DANN bestätigt der Mensch Schnitte und Einordnung → Ablegen. Start: Dateien in „✂️ Stapel prüfen“ wählen (landen im
 Ordner **„Eingang“**) oder Tipp auf den Ordner „Eingang“. Keine Daueraufsicht; nach dem Neuladen nur „▶ Fortsetzen“, nichts von selbst.
-- **Lesekern** `assets/lesekern/` = `native/lesekern/` aus Workflow-PDF-Pro @ `b21607e8…`, **byte-gleich, nie hier ändern**
+- **Lesekern** `assets/lesekern/` = `native/lesekern/` aus Workflow-PDF-Pro @ `83eb1f56…` (Fassung 2 seit 1.2.2: fast leere Seite wird nicht mehr schwarz geputzt, #109), **byte-gleich, nie hier ändern**
   (Werkzeug `tools/lesekern-uebernehmen.mjs <Pro-Pfad> <Commit>`, Pins `lesekern-herkunft.json` + `HERKUNFT.json` der Quelle).
   Anschluss `assets/lesekern-anschluss.js` (Vorlage `native/native-lesekern.js`): `fensterAnbinden` vor jedem Tesseract (Scanner,
   Übersetzen, Stapel), Prüfkern ausgelassen, PSM 3. ⚙️ → „Texterkennung“ Genau/Schnell (`wfp_texterkennung_v1`, wirkt sofort).
@@ -1171,7 +1198,7 @@ Ausgabe auf Knopfdruck." `pruefer-formate.js` und `pruefer-anhang.js` sind neu b
 - ✅ **Gebaut am 2026-10-14** — siehe „🧽 Reinigung vor der KI" unten. Hier stand: *„Noch nicht gebaut (Klaus' Wort): Erst wenn etwas an eine KI geht, wird gereinigt …"*
 - ⚠ Am Tablet nicht gemessen.
 
-## ▶ Prüfen erst auf Knopfdruck (Klaus 2026-10-14)
+## ▶ Prüfen erst auf Knopfdruck (Klaus 2026-10-14) — ⚠ beim Öffnen ersetzt am 2026-12-10, siehe „🛡 Prüfung beim Öffnen“
 
 „Die Prüfung einer Datei soll manuell initiiert werden können … wenn ich zum Beispiel 400 Seiten eines Buches importieren
 möchte … Und so auch bei älteren Dateien, die schon importiert wurden."
