@@ -22,6 +22,29 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧷 Kein Datenverlust beim Dokumentwechsel und beim Speichern im Hintergrund (1.2.5, 2026-12-21)
+
+- **Seite anhängen** rechnete mit `S.bytes` und schrieb nach mehreren `await` unter `S.doc.id`: wer inzwischen B geöffnet hatte, fand die
+  Datei von A unter B, B war verloren. Jetzt wird die Kennung am Anfang festgehalten (Dateiwahl: beim Tipp, Scan: beim Öffnen des Scanners),
+  nach dem Rechnen und unmittelbar vor `DB.putFile` geprüft; ein Anhang nach dem anderen (`_anhangKette`). Hat sich `S.bytes` geändert, wird
+  auf dem neuen Stand neu gerechnet. Bei Wechsel oder geschlossenem Dokument: nichts geschrieben, Meldung. **Ein Scan geht nie verloren** — er
+  wird dann ein eigenes Dokument im Ordner von A (auch wenn das Anhängen scheitert). Wechsel erst während des Schreibens: Datei und
+  Seitenzahl von A werden trotzdem beide gespeichert, `oeffneDok` wartet so lange (`_anhangSchreibt`).
+  ⚠ `#inAnhang` mit `change` und `fertigText: 'Seiten anhängen'` nicht umbenennen — die Pro-Hülle hängt daran.
+- **Getippt und sofort gewechselt:** `oeffneDok` speichert eine wartende Änderung (`_st`) zuerst; vorher traf der 350-ms-Wecker schon B.
+- **Nur die eigenen Felder schreiben:** `DB.aendern(store, id, fn)` liest, ändert und schreibt in EINER Transaktion; gelöschte Datensätze
+  werden nicht wieder angelegt, `fn` → `false` schreibt nichts, `fn` darf nicht warten. App-Code ruft **`WFP.dbAendern(DB, store, id, fn)`**:
+  kennt die Ablage `aendern` nicht (Tresor der Pro-App, `native/vault-gate.js`, feste Liste von neun Griffen), läuft es wie früher mit
+  `get` und `put` — ⚠ dort bleibt das kleine Fenster zwischen beiden offen, bis die Pro-Ablage `aendern` selbst anbietet.
+  Benutzt von Prüfung, „Großes Dokument“-Frage und Briefkopf (`merken` in `briefkopf-ansicht.js`). Der Wert kommt ZUERST in den
+  Arbeitsspeicher (`S.docs`, `S.doc`), sonst überschreibt ihn ein gleichzeitiges Speichern des Editors.
+- ⚠ Noch nach dem alten Muster (ganzer Datensatz nach langem Warten): `bildbeschreibung.js` `alleBeschreiben`, `stapel.js`, `erkenneViele`
+  und der Reinigungs-Vermerk beim Übersetzen in app.js.
+- Version **1.2.5**, Cache **v122** (1.2.4/v121 gehört zum offenen Entwurf #150), `app.js?v=84`, `db.js?v=7`, `briefkopf-ansicht.js?v=2`,
+  `sprache-texte.js?v=58` (5 neue Sätze je EN/RU/AR). Proben `tests/anhang-wechsel.mjs`, `tests/datensatz-aendern.mjs` (in `npm test`;
+  Reihenfolge mit Schranken erzwungen, beide auch mit einer Ablage wie in der Pro-App) · Gegenprobe `node tests/gegenprobe_datenverlust.mjs` (16 Fälle).
+- ⚠ Am Tablet nicht gemessen.
+
 ## 🔇 Prüfkern ohne Tesseract-Diagnose in der Konsole (1.2.3, 2026-12-10)
 
 Befund aus der CI von Workflow PDF Pro: seit der Prüfung beim Öffnen (1.2.2) schrieb der Tesseract-Worker des Prüfkerns manchmal

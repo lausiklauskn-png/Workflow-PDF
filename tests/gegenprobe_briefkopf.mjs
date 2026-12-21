@@ -28,7 +28,7 @@ const UI = [
   ['der Briefkopf wird nach dem Seitentext nicht gemerkt', 'assets/app.js', "    if (BKA()) { try { await BKA().setzen(id, seiten); } catch (_) {} } }", '  }'],
   ['der Thema-Filter wirkt nicht', 'assets/app.js', 'const themaFilter = d => !BKA() || BKA().passtThema(d, S.thema);', 'const themaFilter = d => true;'],
   ['„Briefdatum, Absender“ sortiert nicht', 'assets/app.js', "return liste.sort(WFP.Briefkopf.vergleich); }", "return liste.sort(namensVergleich); }"],
-  ['von Hand geändert wird nicht gespeichert', 'assets/briefkopf-ansicht.js', "      try { await N.DB.put('docs', d); } catch (_) {}\n      zu(); N.neu(); N.toast('Briefkopf gespeichert');", "      zu(); N.neu(); N.toast('Briefkopf gespeichert');"],
+  ['von Hand geändert wird nicht gespeichert', 'assets/briefkopf-ansicht.js', "      await merken(d.id, d.briefkopf, true);\n      zu(); N.neu(); N.toast('Briefkopf gespeichert');", "      zu(); N.neu(); N.toast('Briefkopf gespeichert');"],
 ];
 const ALLE = FAELLE.map(f => ['assets/briefkopf.js', ...f]).concat(UI.map(([n, d, a, e]) => [d, n, a, e]));
 let gefangen = 0, durch = 0, tot = 0;
