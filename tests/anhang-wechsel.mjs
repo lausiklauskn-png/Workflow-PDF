@@ -4,6 +4,7 @@
    gerade wartet), nie dem Zufall überlassen:
    1 Wechsel an jeder Wartestelle (Datei lesen, PDF laden, PDF bauen, PDF öffnen, Foto umwandeln) → nichts geschrieben, B byte-gleich, auch nach Neuladen
    2 Wechsel, während die Datei von A schon geschrieben wird → A vollständig (Datei und Seitenzahl), B unberührt
+     (auch: geschlossen und sofort wieder geöffnet)
    3 Dokument geschlossen · 4 Datei von A inzwischen geändert (neu gerechnet, beides drin) · 5 zweimal zugleich anhängen
    6 Weg über „Seiten fotografieren“: der Scan wird bei einem Wechsel ein eigenes Dokument im Ordner von A, nie verloren · 7 getippt und sofort gewechselt: der Eintrag in A bleibt
    8 dasselbe mit einer Ablage wie in der Pro-App (eingefroren, ohne DB.aendern)
@@ -124,6 +125,18 @@ try {
       return { erreicht, da, b: await P.summe(ids.b), sa: await P.stand(ids.a), sb: await P.stand(ids.b) };
     }, ids);
     ok(wo + 'Wechsel während des Schreibens: A ist ganz (Datei und Seitenzahl 2), B byte-gleich mit 2 Seiten', s2.erreicht && s2.da && s2.b === vorher.b && s2.sa.datei === 2 && s2.sa.seiten === 2 && /Anhang Zwei/.test(s2.sa.texte[1]) && s2.sb.seiten === 2, s2);
+
+    // 2b — geschlossen, während A geschrieben wird, und sofort wieder geöffnet (zwischen Datei und Seitenzahl)
+    const s2b = await page.evaluate(async pro => {
+      const P = __probe, S = __wfpdf.S, id = await P.neu('Akte-H.pdf', 'Dokument H', 1); await P.offen(id);
+      const g = P.schranke(WFP.DB, 'putFile'); P.ablegen([await P.datei('Anhang.pdf', 'Anhang H', 1)]); const erreicht = await P.bis(() => g.da);
+      document.getElementById('edZurueck').click(); const zu = await P.bis(() => !S.doc);
+      const g2 = pro ? null : P.schranke(WFP.DB, 'aendern'); g.los(); const zwischen = pro || await P.bis(() => g2.da);
+      __wfpdf.oeffneDok(id); await new Promise(r => setTimeout(r, 400)); if (g2) g2.los(); await P.bis(() => S.doc && S.doc.id === id && S.pdf && S.pdf.numPages === 2);
+      return { erreicht, zu, zwischen, offen: S.doc && S.doc.pages.length, a: await P.stand(id) };
+    }, pro);
+    ok(wo + 'geschlossen während des Schreibens: Datei und Seitenzahl sind beide 2', s2b.erreicht && s2b.zu && s2b.zwischen && s2b.a.datei === 2 && s2b.a.seiten === 2, s2b);
+    ok(wo + 'sofort wieder geöffnet: der Editor zeigt beide Seiten', s2b.offen === 2, s2b);
 
     // 3 — geschlossen
     const s3 = await page.evaluate(async ids => {

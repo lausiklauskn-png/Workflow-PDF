@@ -42,7 +42,9 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
   und der Reinigungs-Vermerk beim Übersetzen in app.js.
 - Version **1.2.5**, Cache **v122** (1.2.4/v121 gehört zum offenen Entwurf #150), `app.js?v=84`, `db.js?v=7`, `briefkopf-ansicht.js?v=2`,
   `sprache-texte.js?v=58` (5 neue Sätze je EN/RU/AR). Proben `tests/anhang-wechsel.mjs`, `tests/datensatz-aendern.mjs` (in `npm test`;
-  Reihenfolge mit Schranken erzwungen, beide auch mit einer Ablage wie in der Pro-App) · Gegenprobe `node tests/gegenprobe_datenverlust.mjs` (16 Fälle).
+  Reihenfolge mit Schranken erzwungen, beide auch mit einer Ablage wie in der Pro-App) · Gegenprobe `node tests/gegenprobe_datenverlust.mjs` (17 Fälle:
+  17 gefangen · 0 · 0 · 0; zuerst 1 durchgerutscht: „Seitenzahl nach dem Wechsel“ war blind, weil `oeffneDok` schon wartet — messbar ist es
+  beim Schließen).
 - ⚠ Am Tablet nicht gemessen.
 
 ## 🔇 Prüfkern ohne Tesseract-Diagnose in der Konsole (1.2.3, 2026-12-10)
