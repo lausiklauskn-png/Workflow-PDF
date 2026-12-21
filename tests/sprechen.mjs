@@ -77,6 +77,9 @@ try {
       lupe: (() => { const s = document.getElementById('bibLos'), r = s.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === s || s.contains(e); })() };
   });
 
+  // Auf einen Zustand warten statt auf eine feste Zeit; danach wird genau DIESER Augenblick geprüft (nach ms der letzte Stand)
+  const lageBis = async (test, ms) => { const t0 = Date.now(); let x = await lage(); while (!test(x) && Date.now() - t0 < ms) { await page.waitForTimeout(40); x = await lage(); } return x; };
+
   let l = await lage();
   ok('vor dem Tippen: kein Balken zu sehen', l.da && !l.sichtbar, l);
   const hoehe0 = l.feldHoch;
@@ -105,8 +108,8 @@ try {
   ok('der Text wächst mit („Bäckerei Auftrag")', l.feld === 'Bäckerei Auftrag', l);
 
   await page.evaluate(() => { window.__sag([['Bäckerei Auftrag', true]]); window.__ereignis('speechend'); });
-  await page.waitForTimeout(700);
-  l = await lage();
+  // Pünktchen kommen 380 ms nach dem letzten Text, vier davon brauchen 440 ms: fest 700 ms gewartet lag genau auf der Kante.
+  l = await lageBis(x => x.letzte.every(c => c === 'pt'), 2200);
   ok('in der Pause kommen Pünktchen nach (die neuesten Stellen sind Pünktchen)', l.sichtbar && l.letzte.every(c => c === 'pt') && l.striche > 0, l);
   ok('… und die Aufnahme läuft in der Pause weiter (noch nicht fertig)', l.knopf && l.suche === '', l);
 

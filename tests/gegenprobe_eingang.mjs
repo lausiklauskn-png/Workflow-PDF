@@ -26,7 +26,7 @@ const FAELLE = [
   { name: 'der Hilfe-Knopf holt die Testdatei, liest sie aber nicht ein', datei: A, anker: "await importDateien([new File([await r.blob()], name, { type: typ })], 'Beispiele', { still: true, pruefen: true });", ersatz: 'await r.blob();', trifft: /Hilfe → 🧪/ },
   // Herkunftsnachweis (C2PA, Klaus 2026-10-14): eine Angabe, nie eine Warnung
   { name: 'HERKUNFT: der Nachweis landet in der Warnliste', datei: E, anker: "'BILD-LSB-VERDACHT', 'PDF-ANHANG', 'ANHANG-PROGRAMM', 'ANHANG-TARNUNG'];", ersatz: "'BILD-LSB-VERDACHT', 'PDF-ANHANG', 'ANHANG-PROGRAMM', 'ANHANG-TARNUNG', 'PDF-HERKUNFT', 'BILD-HERKUNFT'];", trifft: /Warnung|Warnliste/ },
-  { name: 'HERKUNFT: das Ergebnis trägt keine Herkunft mehr', datei: E, anker: 'markiert: m, art: r.art, zeit, herkunft, angaben };', ersatz: 'markiert: m, art: r.art, zeit, angaben };', trifft: /HERKUNFT|Herkunft/ },
+  { name: 'HERKUNFT: das Ergebnis trägt keine Herkunft mehr', datei: E, anker: 'markiert: m, art: r.art, zeit, herkunft, angaben,', ersatz: 'markiert: m, art: r.art, zeit, angaben,', trifft: /HERKUNFT|Herkunft/ },
   { name: 'HERKUNFT: die Daten (Programm, Unterzeichner) fallen weg', datei: E, anker: 'daten: Array.isArray(x.daten) ? x.daten.map(z => [String(z[0]), String(z[1])]) : null', ersatz: 'daten: null', trifft: /Programm|Unterzeichner/ },
   { name: 'HERKUNFT: bei „sauber" fehlt die Marke', datei: A, anker: "if (p.herkunft && p.herkunft.length) return '<button", ersatz: "if (false) return '<button", trifft: /Marke „ℹ Herkunft"/ },
   { name: 'HERKUNFT: die Details stehen schon aufgeklappt', datei: A, anker: '<details data-herkunft-details>', ersatz: '<details data-herkunft-details open>', trifft: /zugeklappt/ },
@@ -49,7 +49,7 @@ const FAELLE = [
   { name: 'ALLE: Abbrechen tut nichts', datei: A, anker: 'if (ALLE.stopp) break;', ersatz: ';', trifft: /Abbrechen|Noch offen/ },
   { name: 'ALLE: ein Fund öffnet mitten im Lauf ein Fenster', datei: A, anker: "r.stand === 'warnung' && !ALLE.an && ", ersatz: "r.stand === 'warnung' && ", trifft: /kein Fenster/ },
   { name: 'ALLE: die Leiste wird nach dem Einlesen nicht gezeichnet', datei: A, anker: '    wahlLeiste();\n    pruefLeiste();', ersatz: '    wahlLeiste();', trifft: /3 noch nicht geprüft/ },
-  { name: 'eingang.js fehlt im Offline-Vorrat', datei: 'sw.js', anker: "'./assets/eingang.js?v=5', ", ersatz: '', trifft: /Offline-Vorrat/ }
+  { name: 'eingang.js fehlt im Offline-Vorrat', datei: 'sw.js', anker: "'./assets/eingang.js?v=", ersatz: "'./assets/fehlt.js?v=", trifft: /Offline-Vorrat/ }
 ];
 
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
