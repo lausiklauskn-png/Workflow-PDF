@@ -1261,7 +1261,7 @@
       html = `<div class="pruef-alle-lauf" data-pruef-alle-lauf role="status"><span class="pruef-dreh" aria-hidden="true"></span><span>${ALLE.stopp ? 'Hält nach diesem Dokument an …' : `Prüfe Dokument ${Math.min(ALLE.fertig + 1, ALLE.gesamt)} von ${ALLE.gesamt} …`}</span></div>`
         + `<progress max="${ALLE.gesamt}" value="${ALLE.fertig}" data-pruef-alle-balken></progress>`
         + (ALLE.stopp ? '' : '<button class="knopf klein" type="button" data-pruef-alle-stopp>■ Abbrechen</button>');
-    } else if (ALLE.ende) {
+    } else if (ALLE.ende && !BED.einLauf) {   // läuft schon das Einordnen, zählt dessen Stand und sein „Abbrechen“
       const e = ALLE.ende;
       html = `<div class="pruef-alle-ende" data-pruef-alle-ende><span>✓ Fertig: ${e.geprueft} geprüft.</span>`
         + (e.warn ? ` <span class="warn" data-pruef-alle-warn>⚠ Mit Fund: ${e.warn}. Die Karte zeigt ihn.</span>` : '')

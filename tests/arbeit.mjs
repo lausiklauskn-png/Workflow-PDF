@@ -182,10 +182,11 @@ try {
   await page.setInputFiles('#inDatei', [{ name: 'C.pdf', mimeType: 'application/pdf', buffer: await pdfMit(['Drittes neues Blatt.']) }]);
   await page.waitForFunction(() => window.__wfpdf.S.docs.length === 7, null, { timeout: 60000 }); await zurBib(page);
   await page.click('#pruefAlle [data-einordnen]'); await dlgJa(page);
-  await page.waitForSelector('#pruefAlle [data-einordnen-stopp]', { timeout: 5000 });
-  await page.click('#pruefAlle [data-einordnen-stopp]');
+  // Finden und tippen in einem Zug: die Leiste zeichnet sich mit jedem Dokument neu, ein zweiter Griff traf auf einem langsamen Rechner ins Leere
+  await page.waitForFunction(() => { const b = document.querySelector('#pruefAlle [data-einordnen-stopp]'); if (!b || !b.checkVisibility()) return false; b.click(); return true; }, null, { timeout: 5000 });
   await page.waitForFunction(() => !window.__wfpdf.bedeutung.BED.einLauf, null, { timeout: 30000 });
   const b17 = await page.evaluate(() => ({ offen: window.__wfpdf.bedeutung.offeneEinordnen().length, zeile: (document.querySelector('#bedeutungLeiste [data-bed-offen]') || {}).textContent || '', frei: window.__wfpdf.bedeutung.BED.frei }));
+  ok('B17b steht noch „Fertig geprüft" da, lässt sich das Einordnen trotzdem abbrechen', await page.evaluate(() => { const { ALLE, pruefLeiste } = window.__wfpdf.eingang, B = window.__wfpdf.bedeutung.BED, alt = [ALLE.ende, B.einLauf, B.stopp]; ALLE.ende = { geprueft: 1 }; B.einLauf = Promise.resolve(); B.stopp = false; pruefLeiste(); const da = !!document.querySelector('#pruefAlle [data-einordnen-stopp]'); [ALLE.ende, B.einLauf, B.stopp] = alt; pruefLeiste(); return da; }));
   ok('B17 „Abbrechen" hält das Einordnen an: Dokumente bleiben offen, die Zeile sagt „Angehalten"', b17.offen >= 1 && /Angehalten/.test(b17.zeile) && !b17.frei, b17);
   await page.evaluate(() => { window.__stubBatchTakt = 0; });
 
