@@ -39,7 +39,7 @@ auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und fr�
   vergleicht und sagt dem Baustein `unberuehrt` oder `geaendert`. Ohne Fingerabdruck (eingelesen vor 1.2.9) sagt es keines von beiden.
 - **`gemeinsam`:** ein Bild, das keine behaltene Seite benutzt, steht in Ressourcen, die sich Seiten teilen; der Baustein nimmt es nicht weg, er sagt es. ⚠ **Einmal gespeichert ist das der
   Datei nicht mehr anzusehen, nur der Vermerk weiß es:** wer eine Datei lädt und neu speichert, prüft mit `await PdfRein.erledigt(d, bytes)` und gibt das Ergebnis an `vermerken`;
-  wer daraus ein neues Dokument baut, gibt `PdfRein.erben(d)` als `vorSpeichern` mit. Vorher verlor ein Teil den Vermerk beim Seite-Anhängen, und Übersetzung und lesbare Kopie blieben still.
+  wer daraus ein neues Dokument baut, gibt `PdfRein.erben(d)` als `vorSpeichern` mit. Vorher blieben Übersetzung und lesbare Kopie still. (Seite anhängen merkt es auch so: `copyPages` lässt den Baustein von sich aus nachsehen.)
 - **`angehaengt`, `unterschrieben`** stecken in der eingelesenen Datei selbst: gewarnt wird nur beim Original, bei jeder Weitergabe neu nachgesehen; stimmt es nicht mehr, geht die Marke von selbst.
   Bekannt: bei unterschriebenen Originalen kann das ein Fehlalarm sein (kommt mit Fassung 8).
 - **Verdeckter Text** (`WFP.verdeckterText(d, modus?)` → '' | 'uebersetzung' | 'deckfeld'): unter einer Übersetzung liegt der ganze Originaltext; unter einem

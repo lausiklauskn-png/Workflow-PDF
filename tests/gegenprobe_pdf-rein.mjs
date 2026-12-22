@@ -56,7 +56,7 @@ const FAELLE = [
   { name: 'MARKE: Esc lässt die Frage hängen', datei: A, a: 'if (!g.isConnected) { mo.disconnect(); res(false); }', e: '', trifft: /Esc = abgebrochen/ },
   { name: 'kein ⓘ am Arbeitsstand', datei: A, a: '<details class="hinweis" data-stand-info>', e: '<details class="hinweis">', trifft: /Arbeitsstand/ },
   { name: 'GEMEINSAM: das neue Teil bekommt keinen Vermerk', datei: N, a: "const grundVon = bytes => (da && R.grundVon(bytes)) || '';", e: "const grundVon = bytes => '';", trifft: /G: In Teile aufteilen|G: Stapel-Brief/ },
-  { name: 'GEMEINSAM: Seite anhängen nimmt den Vermerk weg', datei: N, a: "try { return (await R.bytes(bytes, L, { vorher: alt })).grund ? '' : alt; }", e: 'try { return alt; }', trifft: /G: Seite anhängen/ },
+  { name: 'GEMEINSAM: beim Nachsehen fehlt der alte Grund', datei: N, a: "try { return (await R.bytes(bytes, L, { vorher: alt })).grund ? '' : alt; }", e: 'try { return alt; }', trifft: /G: eine daraus gebaute Übersetzung/ },
   { name: 'GEMEINSAM: die lesbare Kopie sieht nur auf ihr eigenes Speichern', datei: 'assets/stapel.js', a: 'b.rest || WFP.PdfRein.grundVon(b.bytes) || ', e: '', trifft: /G: die lesbare Kopie/ },
   { name: 'GEMEINSAM: eine Übersetzung erbt den Vermerk nicht', datei: N, a: 'if (g && !neu.pdfRest && !await erledigt(d, bytes))', e: 'if (false)', trifft: /G: eine daraus gebaute Übersetzung/ },
   { name: 'GEMEINSAM: auch eine ganz neue Datei erbt ihn', datei: N, a: 'if (g && !neu.pdfRest && !await erledigt(d, bytes))', e: 'if (g)', trifft: /G: eine daraus gebaute Übersetzung/ },
