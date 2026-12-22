@@ -27,8 +27,8 @@ console.log('Workfloh PDF — Prüfung beim Einlesen');
 
 /* 1 · der Kern, byte-1:1 */
 const PINS = {
-  'pruefer-anhang.js': '127b44f254f710f7a4a2a3ffa466b9b88381956271215d0d217b162c4bec596e',
-  'pruefer-mail.js': 'cdf3ca7881bfa68763a2c0be7436d35a65bea4dbd03f606e02eaec5c613632d7',
+  'pruefer-anhang.js': 'cf43985bf3f953f2872aa9f7339823f3ae6f2b89b49dd39f1222a4583d2d8ea6',
+  'pruefer-mail.js': '49e97af54b8b05336eaed5250b759767dd26d0bb0e399a5bae3273353ed7b947',
   'pruefer-formate.js': 'c7206f163521fd3cf1b09845a7e547e912564838ff1bf899c2575366764d15cd'
 };
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');

@@ -24,11 +24,11 @@
 (function () {
   'use strict';
   const WFP = window.WFP = window.WFP || {};
-  const KERN = ['assets/pruefer-formate.js?v=2', 'assets/pruefer-mail.js?v=2', 'assets/pruefer-anhang.js?v=7'];
+  const KERN = ['assets/pruefer-formate.js?v=2', 'assets/pruefer-mail.js?v=3', 'assets/pruefer-anhang.js?v=8'];
   /* Stand der Prüfregeln, nach denen ein Befund heute entsteht (= REGELSTAND des Prüfkerns, tests/pruefung-erneuern.mjs hält beide
      gleich). Steht hier als Zahl, weil der Kern erst beim Prüfen geladen wird. Ein PDF-Befund mit einem anderen Stand wird beim Öffnen
      einmal erneuert (pruefungAlt in app.js): 1.2.7 nimmt damit den Fehlalarm bei senkrechten Randnummern zurück. */
-  const KERN_STAND = 2;
+  const KERN_STAND = 3;
   const WARN = ['KI-ANWEISUNG', 'PDF-KI-ANWEISUNG', 'BILD-KI-ANWEISUNG', 'PDF-VERSTECKTER-TEXT', 'VERSTECKTER-TEXT',
     'BILD-LSB-VERDACHT', 'PDF-ANHANG', 'ANHANG-PROGRAMM', 'ANHANG-TARNUNG'];
   const NAME = {

@@ -1431,7 +1431,7 @@
     vergleiche: vergleiche, GEGEN_SEITEN_MAX: GEGEN_SEITEN_MAX, GEGEN_MIN_VERSTECKT: GEGEN_MIN_VERSTECKT, versteckteWoerter: versteckteWoerter, wortKaesten: wortKaesten, nurZiffern: nurZiffern,
     /* Stand der Prüfregeln: erhöhen, wenn dieselbe Datei ein anderes Ergebnis bekommen kann. Apps, die Ergebnisse
        aufheben, erkennen daran ein altes. 2 = gedrehter Text und reine Ziffern (2026-12-22). */
-    REGELSTAND: 2,
+    REGELSTAND: 3,
     /* nur für die Proben: die Frist kürzen, um das Hängen zu messen */
     ocrFrist: function (ms) { if (ms > 0) OCR_FRIST = ms; return OCR_FRIST; } };
   welt.PrueferAnhang = API;
