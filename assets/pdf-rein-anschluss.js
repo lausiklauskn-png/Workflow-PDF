@@ -11,37 +11,49 @@
   const WFP = window.WFP = window.WFP || {}, R = window.WFPPdfRein, L = window.PDFLib;
   const WARNUNG = '⚠️ Dieses PDF ließ sich nicht aufräumen. Gelöschte Seiten oder Einträge könnten noch darin stecken — bitte nicht weitergeben.';
   const da = !!(R && L && R.speichernUmhuellen(L));
-  /* Welche eben geschriebenen Bytes sind nicht sauber, und warum? Der Grund kommt über melden (die Hülle darf es überschreiben: dann gilt „rest“). */
-  const UNSAUBER = new WeakMap(), GRUND = new WeakMap();
-  if (da) {
-    const P = L.PDFDocument.prototype, save = P.save;
-    P.save = async function () { GRUND.delete(this); const b = await save.apply(this, arguments); if (b && typeof b === 'object' && !R.istSauber(b) && !this.__wfpStill) UNSAUBER.set(b, GRUND.get(this) || 'rest'); return b; };
-    P.save.__wfpRein = save.__wfpRein; P.save.__kern = save.__kern;
-    const vorher = R.melden; R.melden = (grund, info) => { if (info && info.doc) GRUND.set(info.doc, grund); if (vorher) vorher(grund, info); };
-    if (!R.beiFehler) R.beiFehler = e => console.warn('PDF aufräumen', e);
+  if (da && !R.beiFehler) R.beiFehler = e => console.warn('PDF aufräumen', e);
+  /* Was wurde beim Speichern zu genau diesen Bytes gemeldet? '' = sauber oder nicht hier geschrieben */
+  const grundVon = bytes => (da && R.grundVon(bytes)) || '';
+  /* Trägt eine neu geschriebene Datei den früher gemeldeten Grund wirklich nicht mehr? „gemeinsam“ ist ihr allein nicht anzusehen, deshalb wird mit
+     dem alten Grund im Blick gesucht. Vor vermerken rufen und das Ergebnis mitgeben (vermerken selbst darf nicht warten). */
+  async function erledigt(d, bytes) {
+    const alt = d && d.pdfRest && d.pdfRest.grund; if (!alt || !da || !R.istSauber(bytes)) return '';
+    try { return (await R.bytes(bytes, L, { vorher: alt })).grund ? '' : alt; } catch (e) { console.warn('PDF aufräumen', e); return ''; }
   }
-  const grundVon = bytes => (bytes && typeof bytes === 'object' && UNSAUBER.get(bytes)) || '';
   /* Den Vermerk am Dokument nachziehen, wenn seine Datei neu geschrieben wird: true = er hat sich geändert */
-  function vermerken(d, bytes) {
+  function vermerken(d, bytes, weg) {
     const g = grundVon(bytes);
     if (g) { if (d.pdfRest && d.pdfRest.grund === g) return false; d.pdfRest = { grund: g, zeit: new Date().toISOString() }; return true; }
-    if (d.pdfRest && da && R.istSauber(bytes)) { delete d.pdfRest; return true; }
+    if (d.pdfRest && weg && d.pdfRest.grund === weg) { delete d.pdfRest; return true; }
     return false;
   }
+  /* Aus der Datei von d neu gebaut (Übersetzung): was dort nicht aufzuräumen war, steckt auch darin, der neuen Datei allein aber nicht anzusehen.
+     Als Haken vorSpeichern für neuesDok. */
+  const erben = d => async (neu, { bytes }) => { const g = bleibt(d); if (g && !neu.pdfRest && !await erledigt(d, bytes)) neu.pdfRest = { grund: g, zeit: new Date().toISOString() }; };
   /* Ein Bau, dessen Ergebnis weitergegeben wird: ist es nicht als sauber geschrieben bekannt, geht die Warnung mit */
   async function bauen(tun) {
     const erg = await tun();
     if (!da || !erg.bytes || !R.istSauber(erg.bytes)) { erg.hinweise = (erg.hinweise || []).concat(WARNUNG); erg.grund = grundVon(erg.bytes) || 'rest'; }
     return erg;
   }
-  // herausgenommen: aus dieser Datei wurden schon Seiten weggelassen (Teil, Brief aus einem Stapel)
-  async function original(bytes, seiten, herausgenommen) {
+  /* Fingerabdruck der eingelesenen Datei (d.einSumme): nur daran ist sicher zu erkennen, dass sie seitdem niemand geändert hat, auch die Hülle nicht */
+  async function summe(bytes) {
+    try { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x => x.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; }
+  }
+  /* „angehaengt“ und „unterschrieben“ stecken in der eingelesenen Datei selbst und werden bei jeder Weitergabe neu nachgesehen; eine neu gebaute Fassung
+     trägt sie nicht. Alles andere ist der Datei später nicht sicher anzusehen: dann gilt der Vermerk für jede Ausgabe. */
+  const NACHMESSBAR = ['angehaengt', 'unterschrieben'];
+  const bleibt = d => (d && d.pdfRest && !NACHMESSBAR.includes(d.pdfRest.grund) ? d.pdfRest.grund || 'rest' : '');
+  /* Die Datei eines Dokuments, unverändert weitergegeben. Aus einem Teil oder Brief wurden schon Seiten weggelassen (herausgenommen). */
+  async function original(d, bytes) {
     try {
       if (!da) throw new Error('der Baustein fehlt');
-      const r = await R.bytes(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), L, { seiten, herausgenommen: !!herausgenommen });
+      const u = d.einSumme ? d.einSumme === await summe(bytes) : null;   // null = eingelesen vor 1.2.9, nicht bekannt
+      const r = await R.bytes(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), L, { seiten: d.pages && d.pages.length, herausgenommen: !!(d.teilVon || d.stapelVon),
+        unberuehrt: u === true && !bleibt(d), geaendert: u === false, vorher: bleibt(d) || undefined });
       // grund = nicht (ganz) aufgeräumt; gewarnt wird, wenn dabei wirklich Reste zu vermuten sind
       return r.grund && r.verdacht ? { bytes: r.bytes, hinweise: [WARNUNG], grund: r.grund } : { bytes: r.bytes, hinweise: [] };
     } catch (e) { console.warn('PDF aufräumen', e); return { bytes, hinweise: [WARNUNG], grund: 'rest' }; }
   }
-  WFP.PdfRein = { da, bauen, original, vermerken, grundVon, WARNUNG };
+  WFP.PdfRein = { da, bauen, original, vermerken, erledigt, erben, bleibt, grundVon, summe, WARNUNG };
 })();

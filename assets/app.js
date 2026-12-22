@@ -1108,7 +1108,7 @@
     // Native Eingänge reservieren ihre Kennung vor dem Import. Der optionale Haken
     // setzt sie und den Herkunftsvermerk am normalen Dokument, bevor irgendetwas
     // davon gespeichert wird. Ein abgebrochener Haken schreibt keine Dokumentdaten.
-    WFP.PdfRein.vermerken(d, bytes);
+    WFP.PdfRein.vermerken(d, bytes); if (quelle === 'pdf') d.einSumme = await WFP.PdfRein.summe(bytes);
     if (typeof vorSpeichern === 'function') await vorSpeichern(d, { bytes, original });
     await DB.putFile(d.id, bytes); await DB.put('docs', d); await textAblegen(d.id, text);
     /* Geprüft wird nur auf Knopfdruck (Klaus 2026-10-14: „400 Seiten eines Buches … obwohl nicht
@@ -1126,7 +1126,7 @@
       pages: await seitenInfo(pdf), thumb: await vorschaubild(pdf), fields: await vorhandeneFelder(pdf) });
     const text = await seitenText(pdf);
     try { pdf.destroy(); } catch (_) {}
-    WFP.PdfRein.vermerken(d, bytes);
+    WFP.PdfRein.vermerken(d, bytes, await WFP.PdfRein.erledigt(alt, bytes));
     await DB.putFile(d.id, bytes); await DB.put('docs', d); await textAblegen(d.id, text);
     await DB.del('files', d.id + ORIGINAL);           // das alte Original gehört nicht mehr zu diesem Inhalt
     return d;
@@ -2376,7 +2376,7 @@
         for (const t of teile) { const q = await PDFDocument.load(t, { ignoreEncryption: true }); const kopien = await basis.copyPages(q, q.getPageIndices()); kopien.forEach(p => basis.addPage(p)); }
         const neu = await basis.save();
         const pdf = await pdfjsLib.getDocument({ data: neu.slice(0) }).promise;
-        const info = await seitenInfo(pdf);
+        const info = await seitenInfo(pdf), weg = await WFP.PdfRein.erledigt(S.doc, neu);
         // Ab hier bis zum Schreiben kein await mehr
         if (!anhangHier(id)) { pdf.destroy(); return await abgebrochen(); }
         if (S.bytes !== bytes) { pdf.destroy(); continue; }   // die Datei hat sich inzwischen geändert: auf dem neuen Stand noch einmal rechnen
@@ -2385,11 +2385,11 @@
         const schreiben = (async () => {
           await DB.putFile(id, neu); geschrieben = true;
           if (anhangHier(id)) {
-            S.doc.pages = mitNeuen(S.doc.pages); S.bytes = neu; for (const x of S.docs) if (x.id === id) WFP.PdfRein.vermerken(x, neu); if (WFP.PdfRein.vermerken(S.doc, neu)) edPruefungZeigen();
+            S.doc.pages = mitNeuen(S.doc.pages); S.bytes = neu; for (const x of S.docs) if (x.id === id) WFP.PdfRein.vermerken(x, neu, weg); if (WFP.PdfRein.vermerken(S.doc, neu, weg)) edPruefungZeigen();
             if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
             S.pdf = pdf; await speichernJetzt();
           } else {   // während des Schreibens gewechselt: die Seitenzahl gehört trotzdem zur Datei
-            pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); WFP.PdfRein.vermerken(d, neu); });
+            pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); WFP.PdfRein.vermerken(d, neu, weg); });
           }
         })();
         _anhangSchreibt = schreiben.catch(() => {});
@@ -2765,11 +2765,13 @@
     return { doc: neu, bytes: await z.save() };
   }
   /* Steht der Vermerk am Dokument (d.pdfRest), geht die Warnung mit jeder Ausgabe mit, auch wenn der letzte Bau nichts mehr fand — außer die Seiten
-     sind ganz neu als Bild gebaut. Scheitert das Aufräumen erst hier, wird es am Dokument vermerkt. */
+     sind ganz neu als Bild gebaut. Ein nachmessbarer Grund (PdfRein.bleibt) gilt nur für das Original;
+     findet sich dort nichts mehr, geht auch der Vermerk. Scheitert das Aufräumen erst hier, wird es am Dokument vermerkt. */
   async function ausgabeBytes(doc, bytes, m, opt) {
     const r = await ausgabeBauen(doc, bytes, m, opt), W = WFP.PdfRein.WARNUNG, neuGebaut = !!(opt && (opt.alsBilder || (doc.uebersetzung && opt.ohneOriginal)));
     r.hinweise = r.hinweise || [];
-    if (doc.pdfRest && !neuGebaut && !r.hinweise.includes(W)) r.hinweise.push(W);
+    if (WFP.PdfRein.bleibt(doc)) { if (!neuGebaut && !r.hinweise.includes(W)) r.hinweise.push(W); }
+    else if (doc.pdfRest && m === 'original' && !neuGebaut && !r.grund && doc.id) await restMerken(doc.id, '');
     if (r.grund && !doc.pdfRest && doc.id && S.docs.some(x => x.id === doc.id)) await restMerken(doc.id, r.grund);
     return r;
   }
@@ -2791,9 +2793,9 @@
       const b = await WFP.PdfRein.bauen(() => alsBilder(doc, bytes, m, opt.alsBilder)); doc = b.doc; bytes = b.bytes; vorher = b.hinweise || [];
     }
     const geteilt = !!(doc.teilVon || doc.stapelVon);
-    if (m === 'original') return WFP.PdfRein.original(bytes, doc.pages.length, geteilt);   // unverändert, nur ohne früher gelöschte Seiten
+    if (m === 'original') return WFP.PdfRein.original(doc, bytes);   // unverändert, nur ohne früher gelöschte Seiten
     // Ein Teil von vor 1.2.9 kann noch Seiten seines Ganzen tragen: erst gründlich nachsehen, dann bauen
-    if (geteilt && !(opt && opt.alsBilder)) { const o = await WFP.PdfRein.original(bytes, doc.pages.length, true); bytes = o.bytes; vorher.push(...o.hinweise); }
+    if (geteilt && !(opt && opt.alsBilder)) { const o = await WFP.PdfRein.original(doc, bytes); bytes = o.bytes; vorher.push(...o.hinweise); }
     // Kyrillische Einträge (oder ein Formular zum Ausfüllen auf Russisch) brauchen
     // eine Unicode-Schrift — die Standardschrift machte daraus „?".
     const kyr = !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') || doc.fields.some(f => typeof f.value === 'string' && /[^\u0000-\u024F\u2000-\u206F€]/.test(f.value));
@@ -3491,7 +3493,7 @@
         const nameNeu = d.name + ' [' + nach.toUpperCase() + (teil ? ', Teil ' + r.fertig + ' von ' + r.n : '') + ']';
         const out = await UE.pdfBauen(bytes, r.stand.seiten, schrift, { titel: nameNeu, nach });
         const zielO = await ergebnisOrdner(d, nach, nach.toUpperCase());
-        const neu = await neuesDok(nameNeu, out.bytes, 'uebersetzung', zielO.id);
+        const neu = await neuesDok(nameNeu, out.bytes, 'uebersetzung', zielO.id, null, false, WFP.PdfRein.erben(d));
         zeile.ordner = zielO.name; zeile.neuId = neu.id;
         neu.uebersetzung = { von, nach, quelle: d.id, weg, am: jetzt() };
         if (teil) {
@@ -3517,7 +3519,7 @@
           if (rs.seiten.some(s => s && !s.u)) { zeile.hinweise.push('Gegenprobe angehalten — ein neuer Lauf setzt sie fort.'); bericht.push(zeile); break; }
           const ro = await UE.pdfBauen(bytes, rs.seiten, schrift, { titel: d.name + ' [' + nach.toUpperCase() + '→' + von.toUpperCase() + ' Gegenprobe]', nach: von });
           const gpO = await ergebnisOrdner(d, 'gp:' + nach + '-' + von, 'Gegenprobe ' + nach.toUpperCase() + '→' + von.toUpperCase());
-          const gp = await neuesDok(d.name + ' [' + nach.toUpperCase() + '→' + von.toUpperCase() + ' Gegenprobe]', ro.bytes, 'uebersetzung', gpO.id);
+          const gp = await neuesDok(d.name + ' [' + nach.toUpperCase() + '→' + von.toUpperCase() + ' Gegenprobe]', ro.bytes, 'uebersetzung', gpO.id, null, false, WFP.PdfRein.erben(d));
           gp.uebersetzung = { von: nach, nach: von, quelle: d.id, weg, gegenprobe: true, am: jetzt() }; await DB.put('docs', gp);
           await DB.del('files', rid);
         }

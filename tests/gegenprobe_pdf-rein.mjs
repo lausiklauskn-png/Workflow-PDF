@@ -13,7 +13,7 @@ const FAELLE = [
   { name: 'index.html lädt den Baustein nicht', datei: 'index.html', a: '<script defer src="assets/pro-pdf-rein.js?v=', e: '<script defer data-weg="', trifft: /S: Stapel-Brief: Link/ },
   { name: 'der Baustein kappt keine Verweise auf fehlende Seiten', datei: B, a: 'if (!doc.isEncrypted) verweiseKappen(doc, L, bericht, streng);', e: '', trifft: /S: .*(Link|Formularfeld)/ },
   { name: 'der Baustein lässt verwaiste Objekte stehen', datei: B, a: 'ab.forEach(function (x) { ctx.delete(x[0]);', e: 'ab.forEach(function (x) {', trifft: /alte Feldinhalt|früher gelöschte Seite/ },
-  { name: 'das Original wird unbesehen weitergegeben', datei: A, a: 'return WFP.PdfRein.original(bytes, doc.pages.length, geteilt);', e: 'return { bytes, hinweise: [] };', trifft: /Teilen des Originals/ },
+  { name: 'das Original wird unbesehen weitergegeben', datei: A, a: 'return WFP.PdfRein.original(doc, bytes);', e: 'return { bytes, hinweise: [] };', trifft: /Teilen des Originals/ },
   { name: 'scheitert das Aufräumen, bleibt es still (mit Einträgen)', datei: N, a: 'if (!da || !erg.bytes || !R.istSauber(erg.bytes)) {', e: 'if (false) {', trifft: /scheitert das Aufräumen/ },
   { name: 'scheitert das Aufräumen, bleibt es still (Original)', datei: N, a: "return { bytes, hinweise: [WARNUNG], grund: 'rest' };", e: 'return { bytes, hinweise: [] };', trifft: /scheitert das Aufräumen/ },
   { name: 'Hinweise der Ausgabe kommen beim Teilen nicht an', datei: A, a: "if (r.hinweise.length) hinweise.push(...r.hinweise.map(x => '„' + d.name + '“: ' + x));", e: '', trifft: /scheitert das Aufräumen/ },
@@ -41,13 +41,13 @@ const FAELLE = [
   { name: 'MARKE: das Scheitern steht nicht am Dokument', datei: N, a: 'd.pdfRest = { grund: g, zeit: new Date().toISOString() }; return true;', e: 'return true;', trifft: /W: das Aufräumen scheitert beim Anhängen/ },
   { name: 'MARKE: im Editor nicht zu sehen', datei: A, a: "w.innerHTML = d ? pruefMarke(d) + restMarke(d) : '';", e: "w.innerHTML = d ? pruefMarke(d) : '';", trifft: /W: das Aufräumen scheitert|überdeckt/ },
   { name: 'MARKE: an der Karte nicht zu sehen', datei: A, a: '${pruefMarke(d)}${restMarke(d)}', e: '${pruefMarke(d)}', trifft: /an der Karte/ },
-  { name: 'MARKE: Teilen vergisst den Vermerk', datei: A, a: 'if (doc.pdfRest && !neuGebaut && !r.hinweise.includes(W)) r.hinweise.push(W);', e: '', trifft: /vor dem Teilen steht es da/ },
+  { name: 'MARKE: Teilen vergisst den Vermerk', datei: A, a: 'if (!neuGebaut && !r.hinweise.includes(W)) r.hinweise.push(W);', e: '', trifft: /vor dem Teilen steht es da/ },
   { name: 'MARKE: Herunterladen fragt nicht vorher', datei: A, a: 'const rest = await restFrage(hinweise); if (!rest) return;', e: 'const rest = true;', trifft: /„PDF ausgeben“: erst die Frage/ },
   { name: 'MARKE: der Ordner fragt nicht vorher', datei: A, a: 'const rest = await restFrage(hinweise); if (!rest) { fb.zu(); return; }', e: 'const rest = true;', trifft: /Ordner als ZIP/ },
   { name: 'MARKE: am Arbeitsstand steht nichts', datei: A, a: "${S.doc.pdfRest ? '<p class=\"hinweis\" data-rest-hinweis>", e: "${false ? '<p class=\"hinweis\" data-rest-hinweis>", trifft: /Arbeitsstand steht es/ },
   { name: 'MARKE: in der Sicherung steht nichts', datei: A, a: '${S.docs.some(x => x.pdfRest) ? `', e: '${false ? `', trifft: /Bibliothek sichern/ },
-  { name: 'MARKE: der Vermerk geht nie wieder weg', datei: N, a: 'if (d.pdfRest && da && R.istSauber(bytes)) { delete d.pdfRest; return true; }', e: '', trifft: /nimmt den Vermerk weg/ },
-  { name: 'MARKE: die lesbare Kopie wird trotzdem geschrieben', datei: 'assets/stapel.js', a: 'if (WFP.PdfRein && WFP.PdfRein.grundVon(bytes)) throw', e: 'if (false) throw', trifft: /lesbare Kopie, die sich nicht/ },
+  { name: 'MARKE: der Vermerk geht nie wieder weg', datei: N, a: 'if (d.pdfRest && weg && d.pdfRest.grund === weg) { delete d.pdfRest; return true; }', e: '', trifft: /nimmt den Vermerk weg/ },
+  { name: 'MARKE: die lesbare Kopie wird trotzdem geschrieben', datei: 'assets/stapel.js', a: 'if (WFP.PdfRein && (b.rest || WFP.PdfRein.grundVon(b.bytes) || WFP.PdfRein.grundVon(bytes))) throw', e: 'if (false) throw', trifft: /lesbare Kopie, die sich nicht/ },
   { name: 'MARKE: alte Teile werden nicht gründlich angesehen', datei: A, a: 'const geteilt = !!(doc.teilVon || doc.stapelVon);', e: 'const geteilt = false;', trifft: /ein alter Teil/ },
   { name: 'MARKE: „Als Bilder“ lässt das Alte darunter', datei: A, a: 'ganz = !!(alle || doc.uebersetzung);', e: 'ganz = !!doc.uebersetzung;', trifft: /als Bilder|ausgabeAlsBilder/ },
   { name: 'MARKE: „Als Bilder“ im Ordner wirkt nicht', datei: A, a: "if (rest === 'bilder') await bauen(new Set(mitRest));", e: '', trifft: /Ordner als ZIP, als Bilder/ },
@@ -55,9 +55,19 @@ const FAELLE = [
   { name: 'MARKE: nach „Als Bilder“ wird weiter gewarnt', datei: A, a: 'neuGebaut = !!(opt && (opt.alsBilder ||', e: 'neuGebaut = !!(opt && (false ||', trifft: /ohne Warnung; WFP|Teilen als Bilder/ },
   { name: 'MARKE: Esc lässt die Frage hängen', datei: A, a: 'if (!g.isConnected) { mo.disconnect(); res(false); }', e: '', trifft: /Esc = abgebrochen/ },
   { name: 'kein ⓘ am Arbeitsstand', datei: A, a: '<details class="hinweis" data-stand-info>', e: '<details class="hinweis">', trifft: /Arbeitsstand/ },
+  { name: 'GEMEINSAM: das neue Teil bekommt keinen Vermerk', datei: N, a: "const grundVon = bytes => (da && R.grundVon(bytes)) || '';", e: "const grundVon = bytes => '';", trifft: /G: In Teile aufteilen|G: Stapel-Brief/ },
+  { name: 'GEMEINSAM: Seite anhängen nimmt den Vermerk weg', datei: N, a: "try { return (await R.bytes(bytes, L, { vorher: alt })).grund ? '' : alt; }", e: 'try { return alt; }', trifft: /G: Seite anhängen/ },
+  { name: 'GEMEINSAM: die lesbare Kopie sieht nur auf ihr eigenes Speichern', datei: 'assets/stapel.js', a: 'b.rest || WFP.PdfRein.grundVon(b.bytes) || ', e: '', trifft: /G: die lesbare Kopie/ },
+  { name: 'GEMEINSAM: eine Übersetzung erbt den Vermerk nicht', datei: N, a: 'if (g && !neu.pdfRest && !await erledigt(d, bytes))', e: 'if (false)', trifft: /G: eine daraus gebaute Übersetzung/ },
+  { name: 'GEMEINSAM: auch eine ganz neue Datei erbt ihn', datei: N, a: 'if (g && !neu.pdfRest && !await erledigt(d, bytes))', e: 'if (g)', trifft: /G: eine daraus gebaute Übersetzung/ },
+  { name: 'UNBERÜHRT: der Baustein erfährt nicht, dass nichts geändert wurde', datei: N, a: 'unberuehrt: u === true && !bleibt(d), ', e: '', trifft: /unverändertes Original \(technisch\)|als unberührt gemeldet/ },
+  { name: 'UNBERÜHRT: eine geänderte Datei gilt als unberührt', datei: N, a: 'd.einSumme === await summe(bytes)', e: 'true', trifft: /als unberührt gemeldet/ },
+  { name: 'UNBERÜHRT: beim Einlesen wird kein Fingerabdruck gemerkt', datei: A, a: "if (quelle === 'pdf') d.einSumme = await WFP.PdfRein.summe(bytes);", e: '', trifft: /unverändertes Original \(technisch\)|als unberührt gemeldet/ },
+  { name: 'ANGEHÄNGT: auch die neu gebaute Fassung warnt', datei: N, a: "const NACHMESSBAR = ['angehaengt', 'unterschrieben'];", e: 'const NACHMESSBAR = [];', trifft: /G: angehängte Änderungen/ },
+  { name: 'ANGEHÄNGT: die Marke bleibt für immer', datei: A, a: "else if (doc.pdfRest && m === 'original' && !neuGebaut && !r.grund && doc.id) await restMerken(doc.id, '');", e: '', trifft: /geht die Marke von selbst/ },
 ];
 // Welche Abschnitte der Probe ein Fall braucht (die ganze Probe dauert Minuten); die Ausgangslage läuft ganz
-const teil = f => /^DECK/.test(f.name) ? 'D' : /^MARKE/.test(f.name) ? 'W' : /Baustein|Original wird unbesehen/.test(f.name) ? 'SA' : 'U';
+const teil = f => /^(GEMEINSAM|ANGEHÄNGT)/.test(f.name) ? 'G' : /^UNBERÜHRT/.test(f.name) ? 'GA' : /^DECK/.test(f.name) ? 'D' : /^MARKE/.test(f.name) ? 'W' : /Baustein|Original wird unbesehen/.test(f.name) ? 'SA' : 'U';
 const zahl = f => fs.readFileSync(path.join(WURZEL, f.datei), 'utf8').split(f.a).length - 1;
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
 if (process.env.NUR_ANKER) {

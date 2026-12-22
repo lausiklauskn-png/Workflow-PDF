@@ -104,13 +104,46 @@ const WEGE = {
   'lesbare Kopie des Briefs': d => page.evaluate(async id => { window.showDirectoryPicker = undefined; const alt = WFP.Zip.zip; WFP.Zip.zip = () => new Uint8Array(1); try { await window.__kopien([{ bytes: await window.__zerlegen(await WFP.DB.getFile(id), [0], {}), name: 'Brief.pdf', zeilen: [null], angaben: { titel: 'Brief', stichwoerter: [], scan: new Date() } }]); } finally { WFP.Zip.zip = alt; } return window.__b64(window.__wfpdfKopien[0].bytes); }, d.id)
 };
 await teil('S', async () => {
-  for (const [art, was] of Object.entries(ARTEN)) {
+  for (const [art, was] of Object.entries(ARTEN)) { if (art === 'ressourcen') continue;   // eigener Abschnitt G
     const d = await page.evaluate(a => window.__ablegen(a), art), o = lesen(d.original);
     ok(`S: ${was}: Kontrolle, im Original stehen Wort und Bild`, o.hat(WORT) && o.bild(d.geheim) && o.hat(BLEIBT) && o.bild(d.gut));
     for (const [weg, f] of Object.entries(WEGE)) { const erg = await f(d), n = /1 und 3/.test(weg) ? 2 : 1, r = sauber(`S: ${weg}: ${was}: Seite 2 steckt nicht mehr in der Datei`, erg, d, n);
       const heil = await page.evaluate(async b => { const u = Uint8Array.from(atob(b), c => c.charCodeAt(0)), pdf = await pdfjsLib.getDocument({ data: u }).promise, p = await pdf.getPage(1), t = (await p.getTextContent()).items.map(i => i.str).join(' '), an = await p.getAnnotations(); const c = document.createElement('canvas'), vp = p.getViewport({ scale: 1, rotation: 0 }); c.width = vp.width; c.height = vp.height; const x = c.getContext('2d'); await p.render({ canvasContext: x, viewport: vp, annotationMode: 0 }).promise; const px = x.getImageData(65, 842 - 425, 1, 1).data; return { n: pdf.numPages, t, url: an.some(a => /beispiel\.example/.test(a.url || a.unsafeUrl || '')), blau: px[2] > 150 && px[0] < 90 }; }, erg);
       ok(`B: ${weg}: ${was}: das Behaltene ist heil (Text, Bild, Link nach außen)`, heil.n === n && /APFELBAUM/.test(heil.t) && heil.blau && heil.url && r.bild(d.gut), heil); }
   }
+});
+/* Gemeinsames Verzeichnis: ein Bild, das keine behaltene Seite benutzt, steht in Ressourcen, die sich die Seiten teilen. Der Baustein nimmt es (noch) nicht
+   weg, sondern sagt es: jeder Weg warnt, und „Als Bilder ausgeben“ gibt wirklich nichts mit. Wird das Kürzen freigegeben, gehört die Art zurück nach S. */
+await teil('G', async () => {
+  const d = await page.evaluate(() => window.__ablegen('ressourcen', 'Gemeinsam')), o = lesen(d.original); ok('G: Kontrolle, im Original stehen Wort und Bild', o.hat(WORT) && o.bild(d.geheim) && o.bild(d.gut));
+  const g = await page.evaluate(async id => {
+    const R = WFP.PdfRein, S = window.__wfpdf.S, by = await WFP.DB.getFile(id), dd = S.docs.find(x => x.id === id), t = await window.__teileAnlegen(dd, { teile: [{ nr: 1, von: 1, bis: 1, seiten: 1, mb: 1 }, { nr: 2, von: 2, bis: 3, seiten: 2, mb: 1 }] }), aus = {};
+    aus.teil = (await WFP.DB.get('docs', t[0].id)).pdfRest || null; aus.teilId = t[0].id; aus.teilDatei = window.__b64(await WFP.DB.getFile(t[0].id));
+    const b1 = await window.__zerlegen(by, [0], {}), b2 = await window.__zerlegen(by, [0, 2], { 0: 90 }); aus.brief = [R.grundVon(b1), R.grundVon(b2)];
+    window.showDirectoryPicker = undefined; const alt = WFP.Zip.zip; WFP.Zip.zip = () => new Uint8Array(1); const angaben = { titel: 'Brief', stichwoerter: [], scan: new Date() };
+    const k = await window.__kopien([{ bytes: b1, name: 'Brief.pdf', zeilen: [null], angaben }]), k2 = await window.__kopien([{ bytes: await WFP.DB.getFile(t[0].id), rest: R.bleibt(await WFP.DB.get('docs', t[0].id)), name: 'Brief.pdf', zeilen: [null], angaben }]); WFP.Zip.zip = alt; aus.kopie = [k.namen.length, k.fehler, k2.namen.length];
+    await window.__wfpdf.S; const x = await WFP.DB.get('docs', t[0].id), b = await WFP.DB.getFile(x.id); for (const m of ['fest', 'original']) { const r = await WFP.ausgabeOhneOriginal(x, b, m), i = await WFP.ausgabeAlsBilder(x, b, m); aus[m] = [r.hinweise, i.hinweise, window.__b64(i.bytes)]; }
+    return aus;
+  }, d.id);
+  ok('G: In Teile aufteilen: das Teil trägt dauerhaft den Vermerk', g.teil && g.teil.grund === 'gemeinsam', g.teil);
+  ok('G: Kontrolle, das fremde Bild steckt wirklich noch im Teil (deshalb die Warnung), das Wort nicht', lesen(g.teilDatei).bild(d.geheim) && !lesen(g.teilDatei).hat(WORT));
+  ok('G: Stapel-Brief, auch Seite 1 und 3: als nicht sauber gemeldet', g.brief.join() === 'gemeinsam,gemeinsam', g.brief);
+  ok('G: die lesbare Kopie wird nicht geschrieben und sagt warum', g.kopie[0] === 0 && /aufräumen/.test(g.kopie[1].join()), g.kopie); ok('G: … auch nicht, wenn der Brief schon in der Bibliothek liegt', g.kopie[2] === 0, g.kopie[2]);
+  for (const m of ['fest', 'original']) { ok(`G: ${m}: die Warnung geht mit`, /ließ sich nicht aufräumen/.test(g[m][0].join()), g[m][0]); const r = lesen(g[m][2]); ok(`G: ${m}: „Als Bilder ausgeben“ ist sauber und ohne Warnung`, !g[m][1].length && !r.bild(d.geheim) && !r.hat(WORT) && r.seiten === 1, { h: g[m][1], bild: r.bild(d.geheim) }); }
+  // Seite anhängen: gespeichert ist danach sauber, das fremde Bild steckt aber weiter darin → der Vermerk bleibt
+  const an = await page.evaluate(async id => { const S = window.__wfpdf.S, q = await PDFLib.PDFDocument.create(); q.addPage([595, 842]); await window.__wfpdf.oeffneDok(id); const n = S.doc.pages.length, dt = new DataTransfer(); dt.items.add(new File([await q.save()], 'A.pdf', { type: 'application/pdf' })); const i = document.getElementById('inAnhang'); i.files = dt.files; i.dispatchEvent(new Event('change')); for (let k = 0; k < 200 && S.doc.pages.length === n; k++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 600)); document.getElementById('edZurueck').click(); const db = await WFP.DB.get('docs', id); return { n: db.pages.length, rest: db.pdfRest || null, datei: window.__b64(await WFP.DB.getFile(id)) }; }, g.teilId);
+  ok('G: Seite anhängen nimmt den Vermerk nicht weg, solange das fremde Bild darin steckt', an.n === 2 && lesen(an.datei).bild(d.geheim) && an.rest && an.rest.grund === 'gemeinsam', { n: an.n, rest: an.rest });
+  /* Was die Datei schon beim Einlesen trug (angehängte Änderungen eines anderen Programms, Unterschrift): nur das Original warnt, und nur solange es stimmt */
+  const u = await page.evaluate(async () => { const d = await window.__ablegen('ohne', 'Angehaengt'), hol = async () => { const x = await WFP.DB.get('docs', d.id); return x; }, by = await WFP.DB.getFile(d.id), alt = WFPPdfRein.bytes, opt = [], aus = {}; WFPPdfRein.bytes = async (b, L, o) => { opt.push(o); return { bytes: b, geaendert: false, grund: 'angehaengt', verdacht: true }; };
+    aus.original = (await WFP.ausgabeOhneOriginal(await hol(), by, 'original')).hinweise.length; aus.marke = ((await hol()).pdfRest || {}).grund; aus.opt = opt[0];
+    WFPPdfRein.bytes = async (b, L, o) => { opt.push(o); return { bytes: b, geaendert: false, grund: '', verdacht: false }; }; aus.fest = (await WFP.ausgabeOhneOriginal(await hol(), by, 'fest')).hinweise.length; aus.bleibt = ((await hol()).pdfRest || {}).grund; aus.danach = (await WFP.ausgabeOhneOriginal(await hol(), by, 'original')).hinweise.length; aus.weg = !(await hol()).pdfRest;
+    const p = await PDFLib.PDFDocument.load(by.slice(0)); p.setTitle('anders'); opt.length = 0; await WFP.ausgabeOhneOriginal(await hol(), await p.save(), 'original'); aus.anders = opt[0]; WFPPdfRein.bytes = alt; return aus; });
+  ok('G: angehängte Änderungen: das Original warnt und trägt die Marke, eine neu gebaute Fassung nicht', u.original === 1 && u.marke === 'angehaengt' && u.fest === 0 && u.bleibt === 'angehaengt', u);
+  ok('G: … findet sich beim Original nichts mehr, geht die Marke von selbst', u.danach === 0 && u.weg, u);
+  ok('G: eine nie geänderte Datei wird als unberührt gemeldet, eine geänderte nicht', u.opt.unberuehrt === true && !u.opt.geaendert && u.anders.unberuehrt === false && u.anders.geaendert === true, [u.opt, u.anders]);
+  // Eine Übersetzung entsteht aus derselben Datei und erbt den Vermerk
+  const e = await page.evaluate(async id => { const S = window.__wfpdf.S, d = await WFP.DB.get('docs', id), by = await WFP.DB.getFile(id), p = await PDFLib.PDFDocument.load(by.slice(0)), b = await p.save(), neu = {}, sauber = {}; await WFP.PdfRein.erben(d)(neu, { bytes: b }); const q = await PDFLib.PDFDocument.create(); q.addPage(); await WFP.PdfRein.erben(d)(sauber, { bytes: await q.save() }); return { still: WFP.PdfRein.grundVon(b), neu: neu.pdfRest, sauber: sauber.pdfRest || null }; }, g.teilId);
+  ok('G: eine daraus gebaute Übersetzung erbt den Vermerk, eine ganz neue Datei nicht', e.still === '' && e.neu && e.neu.grund === 'gemeinsam' && !e.sauber, e);
 });
 await teil('A', async () => {
   const aus = (art, modus) => page.evaluate(async ({ art, modus }) => { const d = await window.__ablegen(art, art + ' ' + modus), dok = await WFP.DB.get('docs', d.id); if (art === 'altwert') dok.fields.forEach(f => { f.value = modus === 'vorlage' ? f.value : 'Birne'; }); const r = await WFP.Export.exportieren(dok, await WFP.DB.getFile(d.id), modus); return Object.assign(d, { aus: window.__b64(r.bytes), felder: dok.fields.length }); }, { art, modus });

@@ -371,7 +371,7 @@
         let bytes = await L.lesbareKopie(b.bytes, b.angaben, b.zeilen, window.PDFLib);
         const p = await window.PDFLib.PDFDocument.load(bytes); p.setProducer('Workfloh PDF'); p.setCreator('Workfloh PDF · lesbare Kopie'); bytes = await p.save({ useObjectStreams: false });
         // Die Kopie ist zum Weitergeben da: lässt sie sich nicht aufräumen, wird sie nicht geschrieben
-        if (WFP.PdfRein && WFP.PdfRein.grundVon(bytes)) throw new Error('sie ließ sich nicht aufräumen, gelöschte Seiten könnten noch darin stecken – nicht geschrieben');
+        if (WFP.PdfRein && (b.rest || WFP.PdfRein.grundVon(b.bytes) || WFP.PdfRein.grundVon(bytes))) throw new Error('sie ließ sich nicht aufräumen, gelöschte Seiten könnten noch darin stecken – nicht geschrieben');
         const name = L.eindeutigerName(b.name, belegt); belegt.add(name);
         if (ordner) { const fh = await ordner.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(bytes); await w.close(); }
         dateien.push({ name, bytes }); namen.push(name);
@@ -699,7 +699,7 @@
             if (c.seiten.some(s => p.a.seiten[s].ocr)) await N.textAblegen(d.id, c.seiten.map(s => (p.a.seiten[s].zeilen || []).map(z => [z.text, r2(z.x || 0), r2(z.y), r2(z.w || 50), r2(z.h || 2)])));
           }
           p.abgelegt[c.key] = d.id; erg.docs.push(d); erg.termine += termine.length;
-          if (kw.an) vorrat.push({ bytes: ganz ? bytes : await N.DB.getFile(d.id), name: L_name(kopieName(c)), zeilen: c.seiten.map(s => p.a.seiten[s].ocr ? p.a.seiten[s].zeilen : null),
+          if (kw.an) vorrat.push({ rest: WFP.PdfRein && WFP.PdfRein.bleibt(d), bytes: ganz ? bytes : await N.DB.getFile(d.id), name: L_name(kopieName(c)), zeilen: c.seiten.map(s => p.a.seiten[s].ocr ? p.a.seiten[s].zeilen : null),
             angaben: { titel: c.titel, absender: c.absender, datum: c.datum || null, bereich: c.ordner, stichwoerter: termine.map(t => 'Termin ' + deutsch(t.datum)), scan: new Date(p.d.createdAt || Date.now()) } });
           Z.fertig++; malen(Z, K);
         }
