@@ -25,7 +25,7 @@ const FAELLE = [
   { name: 'ein Tipp daneben klappt nicht zu', datei: I, anker: '      setze(false);\n', ersatz: '', trifft: /Tipp daneben/ },
   { name: 'der Gerätename wird nicht eingehängt', datei: I, anker: '      geraetenameFeldEinhaengen();\n', ersatz: '', trifft: /Gerätenamen/ },
   { name: 'die LEBT-Lampe geht nie an', datei: I, anker: 'lampe("lamp-alive", "on")', ersatz: 'lampe("lamp-alive", "")', trifft: /LEBT-Lampe/ },
-  { name: 'Modul 03 lädt wieder von selbst', datei: I, anker: '    ["",       "vendor/sbkim/04_match.js?v=1"],', ersatz: '    ["",       "vendor/sbkim/03_embedding.js?v=2"],\n    ["",       "vendor/sbkim/04_match.js?v=1"],', trifft: /Modul 03/ },
+  { name: 'Modul 03 lädt wieder von selbst', datei: I, anker: '    ["",       "vendor/sbkim/04_match.js?v=2"],', ersatz: '    ["",       "vendor/sbkim/03_embedding.js?v=2"],\n    ["",       "vendor/sbkim/04_match.js?v=2"],', trifft: /Modul 03/ },
   { name: 'das Siegel hat keine Maße (0×0)', datei: C, anker: '#sbkim-siegel-badge{width:28px;height:28px;', ersatz: '#sbkim-siegel-badge{', trifft: /28×28/ }
 ];
 

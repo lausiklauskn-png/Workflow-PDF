@@ -411,7 +411,7 @@
     // Sprachmodell vom eigenen Server (Klaus 2026-10-13); antwortet er nicht, nimmt Modul 03 Hugging Face
     if (!window.SBKIM_MODEL_ROOT) window.SBKIM_MODEL_ROOT = 'https://family-projekt.de/models/';
     if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=2');
-    if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=1');
+    if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=2');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
   }
   // ⓘ-Hilfen: anfangs ZU (Klaus 2026-11-28), die Wahl wird je Stelle gemerkt. Eigener Schlüssel v2 — unter v1 war die Vorgabe „offen“.

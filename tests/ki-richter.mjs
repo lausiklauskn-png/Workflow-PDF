@@ -1,6 +1,8 @@
 /* KI-Richter im Mycel-Fenster (1.2.9, Datenschutz): keine Frage und kein Titel geht an eine KI — alles erfunden, jeder Abruf nach draußen ist abgefangen.
    Gestellt sind nur der Raum und die Antwort eines anderen Knotens; Modul 04 und das Fenster sind echt.
-   A  der Schalter ist nicht zu sehen  B  auch eingeschaltet, mit Schlüssel, geht nichts hinaus  C  Antwortweg für andere Knoten (Modul 15)
+   A  der Schalter ist nicht zu sehen und lässt sich an der Quelle nicht einschalten, mit genau einem Grund (seit 1.2.13)
+   B  fällt die Sperre der Quelle weg: auch eingeschaltet, mit Schlüssel, geht nichts hinaus  C  Antwortweg für andere Knoten (Modul 15)
+   E  umgekehrt ohne unseren Riegel: die Quelle sperrt ohne Maske und ohne Namensliste, mit beidem geht nur Verdecktes hinaus
    D  derselbe Riegel, wenn die Suche nach Bedeutung Modul 04 lädt; der Vergleich selbst läuft weiter
    WURZEL=<Ordner> prüft einen anderen Stand · Gegenprobe: node tests/gegenprobe_ki-richter.mjs */
 import http from 'node:http';
@@ -36,10 +38,14 @@ ok('A: im Mycel-Fenster ist kein KI-Richter zu sehen', schalter.panel && !schalt
 await page.evaluate(FRAGE => { const q = document.getElementById('sbkim-rdv-q'); q.value = FRAGE; q.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('#sbkim-rdv-panel button')].find(b => /Antwort holen|Get answer|Fetch/.test(b.textContent)).click(); }, FRAGE);
 await page.waitForFunction(T => (document.getElementById('sbkim-rdv-out') || {}).textContent.includes(T), TITEL);
 ok('A: Fragen und Antworten gehen ohne ihn', true);
-// Wie früher eingeschaltet: Schalter an, Schlüssel drin, Anbieter gewechselt
+const quelle = await page.evaluate(async () => { const s = [...document.querySelectorAll('#sbkim-rdv-panel button')].find(b => /KI-Richter|AI judge/.test(b.textContent)); s.click(); await new Promise(r => setTimeout(r, 200)); const zeile = s.parentElement.textContent; return { aus: window.SAGE_KI_RICHTER_AUS, grund: window.SbkimMatch.kiRichterSperre && window.SbkimMatch.kiRichterSperre(), titel: s.title, gruende: (zeile.match(/Gesperrt|Locked|abgeschaltet|switched off|ausgeschaltet/g) || []).length, antwort: /Gesperrt|gesperrt|ausgeschaltet|abgeschaltet/.test(document.getElementById('sbkim-rdv-out').textContent), an: !!s.parentElement.querySelector('select').options.length }; });
+ok('A: schon die Quelle sperrt ihn: der Schalter geht nicht an', quelle.aus === true && quelle.grund === 'von dieser App abgeschaltet' && !quelle.an, quelle);
+ok('A: … mit genau einem Grund, nichts doppelt, und kein Wort davon in der Antwort', quelle.gruende === 2 && /^(Gesperrt|Locked): /.test(quelle.titel) && !quelle.antwort, quelle);
+// Die Sperre der Quelle fällt weg (Maske und Namen da, Schalter der App vergessen): dann hält der zweite Riegel. Wie früher: Schalter an, Schlüssel drin, Anbieter gewechselt
+await page.evaluate(() => { window.SAGE_KI_RICHTER_AUS = false; window.SbkimPseudonym = { pseudonymize: (t, o) => ({ text: t, map: o.map }), rehydrate: t => t }; window.SAGE_KI_MASKE_NAMEN = ['Erika Beispielfrau']; });
 const b = await page.evaluate(async () => { const p = document.getElementById('sbkim-rdv-panel'), s = [...p.querySelectorAll('button')].find(b => /KI-Richter|AI judge/.test(b.textContent)); if (!s) return null; s.click(); const row = s.parentElement, k = row.querySelector('input'), w = row.querySelector('select'); k.value = 'erfundener-schluessel-0815'; k.dispatchEvent(new Event('input', { bubbles: true })); const n = []; for (const o of [...w.options]) { w.value = o.value; w.dispatchEvent(new Event('change', { bubbles: true })); n.push(o.value); await new Promise(r => setTimeout(r, 400)); } return { anbieter: n, text: document.getElementById('sbkim-rdv-out').textContent, schluessel: k.value }; });
 const ki = () => draussen.filter(u => /anthropic|openai|mistral|googleapis|openrouter|erfundene|Erfundene/.test(u));
-ok('B: eingeschaltet und mit Schlüssel: nichts geht an eine KI', !!b && b.anbieter.length > 1 && !ki().length, { anbieter: b && b.anbieter, draussen: ki() });
+ok('B: ohne die Sperre der Quelle, eingeschaltet und mit Schlüssel: nichts geht an eine KI', !!b && b.anbieter.length > 1 && !ki().length, { anbieter: b && b.anbieter, draussen: ki() });
 ok('B: die Antwort des Knotens steht weiter da, der eingetragene Schlüssel bleibt', !!b && b.text.includes(TITEL) && b.schluessel === 'erfundener-schluessel-0815', b);
 // Modul 04 unmittelbar und der Antwortweg für andere Knoten
 const c = await page.evaluate(async ({ FRAGE, TITEL }) => { const m = window.SbkimMatch, k = 'erfundener-schluessel-0815', v = new Float32Array(384); v[0] = 1; const aus = {};
@@ -49,9 +55,22 @@ const c = await page.evaluate(async ({ FRAGE, TITEL }) => { const m = window.Sbk
   return aus; }, { FRAGE, TITEL });
 ok('C: der Antwortweg für andere Knoten urteilt nicht über die KI, liefert aber dieselbe Rangfolge', c.hybrid === false && c.erklaeren === false && c.antwort.judged === false && JSON.stringify(c.antwort.namen) === JSON.stringify(c.lokal) && c.lokal.length === 1 && !ki().length, { c, draussen: ki() });
 // Die Suche nach Bedeutung lädt Modul 04 selbst, bevor der Knoten so weit ist
-const p2 = await seite(); const d = await p2.evaluate(async FRAGE => { await new Promise(r => { const s = document.createElement('script'); s.src = 'vendor/sbkim/04_match.js?v=1'; s.onload = r; document.head.appendChild(s); }); const m = window.SbkimMatch, a = new Float32Array(384), b = new Float32Array(384); a[0] = b[0] = 1; const r = await m.hybridMatch(FRAGE, [{ label: 'x', text: 'x' }], { apiKey: 'erfunden' }).then(r => r.available, () => 'Fehler'); let w; try { w = m.match(a, b); } catch (e) { w = String(e); } return { r, w: typeof w === 'number' ? w : w && (w.score || w.cosine || w) }; }, FRAGE);
+const p2 = await seite(); const d = await p2.evaluate(async FRAGE => { await new Promise(r => { const s = document.createElement('script'); s.src = 'vendor/sbkim/04_match.js?v=2'; s.onload = r; document.head.appendChild(s); }); const m = window.SbkimMatch, a = new Float32Array(384), b = new Float32Array(384); a[0] = b[0] = 1; const r = await m.hybridMatch(FRAGE, [{ label: 'x', text: 'x' }], { apiKey: 'erfunden' }).then(r => r.available, () => 'Fehler'); let w; try { w = m.match(a, b); } catch (e) { w = String(e); } return { r, w: typeof w === 'number' ? w : w && (w.score || w.cosine || w) }; }, FRAGE);
 ok('D: auch wenn die Suche nach Bedeutung Modul 04 lädt, ist der Richter gesperrt', d.r === false && !ki().length, { d, draussen: ki() });
 ok('D: … und der Vergleich nach Bedeutung rechnet', d.w === 1 || (typeof d.w === 'number' && d.w > 0.99), d.w);
+// Ohne unseren Riegel: die Quelle allein. Die Maske ist ein Stellvertreter für Modul 25
+await ctxOhne(); async function ctxOhne() {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, serviceWorkers: 'block' }), p = await ctx.newPage(); p.setDefaultTimeout(20000); const hinaus = [];
+  await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { hinaus.push(r.request().url() + ' ' + (r.request().postData() || '')); r.fulfill({ status: 500, body: '{}', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }); }); await p.route(/richter-sperre\.js/, r => r.abort());
+  await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.waitForFunction(() => window.WFP_KNOTEN_BEREIT === true, null, { timeout: 40000 });
+  const e = await p.evaluate(async () => { const m = window.SbkimMatch, aus = {}, frag = async () => { const r = await m.hybridMatch('Bescheid für Erika Beispielfrau', [{ label: 'Brief an Beispielfrau', text: 'Brief an Beispielfrau', cosine: 0.9 }], { apiKey: 'erfundener-schluessel-0815', provider: 'claude' }).catch(x => ({ available: 'Fehler', reason: x.message })); return [r.available, r.reason]; };
+    aus.riegelWeg = window.SAGE_KI_RICHTER_AUS === undefined && !m.__richterAus; aus.ohneMaske = await frag();
+    window.SbkimPseudonym = { pseudonymize: (t, o) => { const map = Object.assign({}, o.map); for (const v of [...o.values].sort((a, b) => b.length - a.length)) if (t.includes(v)) { let k = Object.keys(map).find(x => map[x] === v); if (!k) { k = '⟦NAME-' + (Object.keys(map).length + 1) + '⟧'; map[k] = v; } t = t.split(v).join(k); } return { text: t, map }; }, rehydrate: (t, m) => Object.keys(m).reduce((s, k) => s.split(k).join(m[k]), t) };
+    aus.ohneNamen = await frag(); window.SAGE_KI_MASKE_NAMEN = []; aus.leereListe = await frag(); return aus; });
+  const vorher = hinaus.filter(u => /anthropic|erfunden|Beispielfrau/.test(u)); ok('E: Kontrolle, unser Riegel ist hier wirklich weg', e.riegelWeg, e); ok('E: ohne Maske, ohne Namensliste und mit leerer Liste sperrt die Quelle, nichts geht hinaus', [e.ohneMaske, e.ohneNamen, e.leereListe].every(x => x[0] === false && /gesperrt/.test(x[1])) && /Maske/.test(e.ohneMaske[1]) && /Namensliste/.test(e.ohneNamen[1]) && !vorher.length, { e, vorher });
+  await p.evaluate(async () => { window.SAGE_KI_MASKE_NAMEN = ['Erika Beispielfrau']; await window.SbkimMatch.hybridMatch('Bescheid für Erika Beispielfrau', [{ label: 'Brief an Beispielfrau', text: 'Brief an Beispielfrau', cosine: 0.9 }], { apiKey: 'erfundener-schluessel-0815', provider: 'claude' }).catch(() => 0); });
+  const nachher = hinaus.filter(u => /anthropic/.test(u)); ok('E: Kontrolle, mit Maske und Namen geht etwas hinaus, aber kein Name', nachher.length > 0 && !nachher.some(u => /Erika|Beispielfrau/.test(u)), nachher.map(u => u.slice(0, 300)));
+}
 ok('keine Skriptfehler', !fehler.length, fehler);
 await browser.close(); srv.close();
 console.log(`\n${gruen} grün · ${rot} ROT`);
