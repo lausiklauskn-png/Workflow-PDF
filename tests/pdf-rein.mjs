@@ -175,7 +175,20 @@ await teil('D', async () => {
   const da = () => page.evaluate(() => ({ hinweis: (document.querySelector('.dlg [data-verdeckt]') || {}).textContent || '', geteilt: !!window.__geteilt, toast: document.getElementById('toast').classList.contains('an') ? document.getElementById('toast').textContent : '' }));
   const holen = () => page.evaluate(async () => { for (let i = 0; i < 400 && !window.__geteilt; i++) await new Promise(r => setTimeout(r, 50)); const f = window.__geteilt; window.__geteilt = null; return f && window.__b64(new Uint8Array(await f.arrayBuffer())); });
   // Dunkle und rote Punkte im Bild SELBST (nicht auf der gezeichneten Seite: dort läge die Deckfläche darüber)
-  const imBild = (b, seite) => page.evaluate(async ({ b, seite }) => { const L = PDFLib, z = await L.PDFDocument.load(Uint8Array.from(atob(b), c => c.charCodeAt(0))), xo = z.getPage(seite).node.Resources().lookup(L.PDFName.of('XObject')); if (!xo) return null; const im = xo.lookup(xo.keys()[0]); if (String(im.dict.get(L.PDFName.of('Subtype'))) !== '/Image') return null; return window.__punkte(new Blob([im.contents], { type: 'image/jpeg' })); }, { b, seite });
+  // Seit 1.2.12 ist eine Bildseite ein Graubild, darüber farbige Streifen: alle Bilder der Seite an ihre Stelle gelegt, sonst nichts (kein Text, keine Deckfläche)
+  const imBild = (b, seite) => page.evaluate(async ({ b, seite }) => {
+    const L = PDFLib, N = x => L.PDFName.of(x), z = await L.PDFDocument.load(Uint8Array.from(atob(b), c => c.charCodeAt(0))), s = z.getPage(seite), xo = s.node.Resources().lookup(N('XObject')); if (!xo) return null;
+    const co = s.node.Contents(), strom = o => new TextDecoder().decode(L.decodePDFRawStream(o).decode()), inhalt = co instanceof L.PDFArray ? co.asArray().map(x => strom(z.context.lookup(x))).join('\n') : strom(co);
+    const W = Math.round(s.getWidth() * 200 / 72), H = Math.round(s.getHeight() * 200 / 72), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); let n = 0;
+    const holen = async im => { const w = im.dict.lookup(N('Width')).asNumber(), h = im.dict.lookup(N('Height')).asNumber(); if (String(im.dict.get(N('Filter'))) === '/DCTDecode') return createImageBitmap(new Blob([im.contents], { type: 'image/jpeg' }));
+      const bit = im.dict.lookup(N('BitsPerComponent')).asNumber(), u = L.decodePDFRawStream(im).decode(), zl = Math.ceil(w * bit / 8), d = new ImageData(w, h); for (let v = 0; v < h; v++) for (let q = 0; q < w; q++) { const t = bit === 8 ? u[v * zl + q] : 17 * (u[v * zl + (q >> 1)] >> (q & 1 ? 0 : 4) & 15), k = (v * w + q) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = t; d.data[k + 3] = 255; } return createImageBitmap(d); };
+    let m = new DOMMatrix([200 / 72, 0, 0, -200 / 72, 0, H]); const stapel = [], werte = [];
+    for (const t of inhalt.split(/\s+/)) {
+      if (t === 'q') stapel.push(m); else if (t === 'Q') m = stapel.pop() || m; else if (t === 'cm') m = m.multiply(new DOMMatrix(werte.slice(-6).map(Number)));
+      else if (t === 'Do') { const im = xo.lookup(N(werte[werte.length - 1].slice(1))); if (im && String(im.dict.get(N('Subtype'))) === '/Image') { n++; x.setTransform(m.multiply(new DOMMatrix([1, 0, 0, -1, 0, 1]))); x.drawImage(await holen(im), 0, 0, 1, 1); x.setTransform(1, 0, 0, 1, 0, 0); } } werte.push(t);
+    }
+    return n ? window.__punkte(await new Promise(r => c.toBlob(r, 'image/png'))) : null;
+  }, { b, seite });
   await page.evaluate(() => { window.__punkte = async blob => { const i = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const n = (l, o, w, h, f) => { const d = x.getImageData(l * c.width, o * c.height, w * c.width, h * c.height).data; let k = 0; for (let j = 0; j < d.length; j += 4) if (f(d[j], d[j + 1], d[j + 2])) k++; return k; };
     return { feld: n(.09, .5, .4, .032, (r, g, b) => r + g + b < 700), kopf: n(.09, .06, .4, .06, (r, g, b) => r + g + b < 300), stempel: n(400 / 595, 202 / 842, 60 / 595, 40 / 842, (r, g, b) => r > 180 && g < 90 && b < 90) }; }; });
 
