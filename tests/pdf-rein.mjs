@@ -6,6 +6,7 @@
    S  Schneiden: „In Teile aufteilen“ (teileAnlegen), Stapel-Brief (zerlegen), lesbare Kopie davon
    B  das Behaltene bleibt heil: Seitenzahl, Text, Bild, Link nach außen, Formularfeld
    A  Ausgeben: fest, ausfüllbar, Vorlage, Teilen des Originals, Zusammenfügen, Seite anhängen
+   D  Felder mit Deckfarbe: ein geänderter gedruckter Eintrag steckt nicht mehr darunter — auch nicht in den Bildpunkten
    U  Übersetzung: ruhiger Hinweis auf den verdeckten Originaltext, Fassung ohne ihn; ⓘ am Arbeitsstand
    WURZEL=<Ordner> prüft einen anderen Stand. Gegenprobe: node tests/gegenprobe_pdf-rein.mjs */
 import http from 'node:http';
@@ -74,6 +75,11 @@ const bauen = () => {
       await doc.flush(); doc.removePage(1); }
     if (art === 'altwert') { const t = doc.getForm().createTextField('Bemerkung'); t.setText('ZEBRAKUCHEN'); t.addToPage(p[0], { x: 60, y: 200, width: 200, height: 20 }); doc.removePage(1); }
     if (art === 'ganz') { p[1].node.delete(N('Annots')); const t = doc.getForm().createTextField('Vorname'); t.setText('Mara'); t.addToPage(p[0], { x: 60, y: 200, width: 200, height: 20 }); }
+    if (art === 'deck') { // Vorlese-Struktur mit dem gedruckten Text, ein Stempel auf Seite 2, ein Link von Seite 1 dorthin
+      const wurzel = ctx.nextRef(), el = ctx.register(ctx.obj({ Type: 'StructElem', S: 'P', P: wurzel, Pg: p[1].ref, ActualText: PDFString.of('ZEBRAKUCHEN') })); ctx.assign(wurzel, ctx.obj({ Type: 'StructTreeRoot', K: [el] })); doc.catalog.set(N('StructTreeRoot'), wurzel);
+      const bild = ctx.register(ctx.stream('1 0 0 rg 0 0 60 40 re f', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 60, 40] }));
+      p[1].node.set(N('Annots'), ctx.obj([ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Stamp', F: 4, Rect: [400, 600, 460, 640], AP: { N: bild } }))]));
+      p[0].node.set(N('Annots'), ctx.obj([...annots, annot({ Subtype: 'Link', Dest: [p[1].ref, 'Fit'] })])); }
     const bytes = await doc.save(); return { original: b64(bytes), geheim: b64(geheim), gut: b64(gut) };
   };
   window.__ablegen = async (art, name) => { const d = await window.__holen(art), u = Uint8Array.from(atob(d.original), c => c.charCodeAt(0)); const [n] = await window.__wfpdf.importDateien([new File([u], (name || art) + '.pdf', { type: 'application/pdf' })], null, { still: true }); return Object.assign({ id: n.id }, d); };
@@ -121,6 +127,57 @@ await teil('A', async () => {
   const g = await aus('ganz', 'ausfuellbar'), gr = lesen(g.aus), gf = await page.evaluate(async b => { const p = await PDFLib.PDFDocument.load(Uint8Array.from(atob(b), c => c.charCodeAt(0))); return [p.getPageCount(), p.getForm().getFields().map(f => f.getText && f.getText())]; }, g.aus);
   ok('A: ein gewöhnliches Dokument bleibt vollständig (3 Seiten, Bilder, Feld)', gr.hat(WORT) && gr.bild(g.geheim) && gr.bild(g.gut) && gr.seiten === 3 && gf[0] === 3 && gf[1].includes('Mara'), { gf, seiten: gr.seiten });
 });
+await teil('D', async () => {
+  /* Seite 2 trägt gedruckt ZEBRAKUCHEN (x 60, y 400); ein Feld liegt darüber und deckt ihn zu */
+  const FELD = { id: 'd1', page: 1, type: 'text', label: 'Name', x: 9, y: 50, w: 40, h: 3.2, decken: '#ffffff', gedruckt: WORT, value: WORT, geprueft: true };
+  const anlegen = (name, feld) => page.evaluate(async ({ name, f }) => { const d = await window.__ablegen('deck', name); await WFP.dokSetzen(window.__wfpdf.S, WFP.DB, d.id, x => { x.fields = [Object.assign({}, f)]; }); window.__geteilt = null; navigator.canShare = () => true; navigator.share = async x => { window.__geteilt = x.files[0]; }; return d; }, { name, f: Object.assign({}, FELD, feld) });
+  const teilen = id => page.evaluate(id => window.__wfpdf.dlg.teilenDocs([id]), id);
+  const da = () => page.evaluate(() => ({ hinweis: (document.querySelector('.dlg [data-verdeckt]') || {}).textContent || '', geteilt: !!window.__geteilt, toast: document.getElementById('toast').classList.contains('an') ? document.getElementById('toast').textContent : '' }));
+  const holen = () => page.evaluate(async () => { for (let i = 0; i < 400 && !window.__geteilt; i++) await new Promise(r => setTimeout(r, 50)); const f = window.__geteilt; window.__geteilt = null; return f && window.__b64(new Uint8Array(await f.arrayBuffer())); });
+  // Dunkle und rote Punkte im Bild SELBST (nicht auf der gezeichneten Seite: dort läge die Deckfläche darüber)
+  const imBild = (b, seite) => page.evaluate(async ({ b, seite }) => { const L = PDFLib, z = await L.PDFDocument.load(Uint8Array.from(atob(b), c => c.charCodeAt(0))), xo = z.getPage(seite).node.Resources().lookup(L.PDFName.of('XObject')); if (!xo) return null; const im = xo.lookup(xo.keys()[0]); if (String(im.dict.get(L.PDFName.of('Subtype'))) !== '/Image') return null; return window.__punkte(new Blob([im.contents], { type: 'image/jpeg' })); }, { b, seite });
+  await page.evaluate(() => { window.__punkte = async blob => { const i = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const n = (l, o, w, h, f) => { const d = x.getImageData(l * c.width, o * c.height, w * c.width, h * c.height).data; let k = 0; for (let j = 0; j < d.length; j += 4) if (f(d[j], d[j + 1], d[j + 2])) k++; return k; };
+    return { feld: n(.09, .5, .4, .032, (r, g, b) => r + g + b < 700), kopf: n(.09, .06, .4, .06, (r, g, b) => r + g + b < 300), stempel: n(400 / 595, 202 / 842, 60 / 595, 40 / 842, (r, g, b) => r > 180 && g < 90 && b < 90) }; }; });
+
+  let d = await anlegen('Deck gleich', {}); await teilen(d.id); let z = await da();
+  ok('D: gedruckter Eintrag unverändert: kein Hinweis, Teilen geht sofort', !z.hinweis && z.geteilt && await page.evaluate(id => WFP.verdeckterText(window.__wfpdf.S.docs.find(x => x.id === id)) === '', d.id), z);
+  d = await anlegen('Deck', { value: 'BIRNENMUS' }); await teilen(d.id); z = await da();
+  ok('D: geänderter Eintrag: erst der Hinweis, noch nichts geteilt', /alte gedruckte Text/.test(z.hinweis) && !/Originaltext\./.test(z.hinweis) && !z.geteilt, z);
+  if (z.hinweis) {
+    await page.click('.dlg [data-ohne-original-teilen]'); const b = await holen(), r = lesen(b || ''), im = b && await imBild(b, 1);
+    ok('D: „Ohne den alten Text teilen“: der gedruckte Eintrag steht nicht mehr in der Datei, der neue schon', !!b && !r.hat(WORT) && r.hat('BIRNENMUS') && r.seiten === 3, { wort: r.hat(WORT), neu: r.hat('BIRNENMUS'), seiten: r.seiten });
+    ok('D: … auch nicht in den Bildpunkten unter dem Feld', !!im && im.feld === 0, im);
+    ok('D: … Überschrift und Stempel der Seite sind noch zu sehen', !!im && im.kopf > 100 && im.stempel > 500, im);
+    const l = b && await page.evaluate(async b => { const pdf = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b), c => c.charCodeAt(0)) }).promise, t = []; for (const n of [1, 3]) t.push((await (await pdf.getPage(n)).getTextContent()).items.map(i => i.str).join(' ')); const an = (await (await pdf.getPage(1)).getAnnotations()).filter(a => Array.isArray(a.dest)); return { t, ziel: an.length ? await pdf.getPageIndex(an[0].dest[0]) : null }; }, b);
+    ok('D: … nur die betroffene Seite wird zum Bild: die anderen behalten ihren Text, der Link auf Seite 2 stimmt', !!l && /Blatt 1/.test(l.t[0]) && /Blatt 3/.test(l.t[1]) && l.ziel === 1, l);
+    await teilen(d.id); z = await da(); const r2 = lesen(await holen() || '');
+    ok('D: beim nächsten Teilen fragt nichts mehr, die Wahl gilt weiter, der Hinweis steht klein da', !z.hinweis && z.geteilt && !r2.hat(WORT) && r2.hat('BIRNENMUS') && /verdeckten Text/.test(z.toast) && /Ändern/.test(z.toast), { z, wort: r2.hat(WORT) });
+    ok('D: die Wahl steht am gespeicherten Dokument', await page.evaluate(async id => (await WFP.DB.get('docs', id)).verdecktWahl, d.id) === 'ohne');
+    if (/Ändern/.test(z.toast)) { await page.evaluate(() => document.querySelector('#toast button').click()); await page.waitForSelector('.dlg [data-mit-original-teilen]', { timeout: 20000 }).catch(() => {}); const w = await page.evaluate(async () => { const k = document.querySelector('.dlg [data-mit-original-teilen]'); if (!k) return null; k.click(); for (let i = 0; i < 200 && !document.querySelector('.dlg [data-ohne-original-teilen]'); i++) await new Promise(r => setTimeout(r, 50)); const j = document.querySelector('.dlg [data-teilen-jetzt]'); if (!j || window.__geteilt) return null; j.click(); return true; }); const r3 = w && lesen(await holen() || '');
+      ok('D: „Ändern“ führt zurück zum gewöhnlichen PDF, und das bleibt gemerkt', !!r3 && r3.hat(WORT) && await page.evaluate(async id => (await WFP.DB.get('docs', id)).verdecktWahl, d.id) === 'mit', w); }
+  }
+  d = await anlegen('Deck leer', { value: '' }); await teilen(d.id); z = await da();
+  ok('D: geleerter Eintrag: das Original mit dem gedruckten Eintrag geht nicht still hinaus', /alte gedruckte Text/.test(z.hinweis) && !z.geteilt && await page.evaluate(() => window.__wfpdfTeilen.dateien[0].m) === 'fest', z);
+  await page.evaluate(() => document.querySelector('.dlg [data-x]')?.click());
+  const art = await page.evaluate(({ f, w }) => { const v = (x, m) => WFP.verdeckterText({ fields: [Object.assign({}, f, x)] }, m); return { leer: v({ value: '  ' + w + '\n' }), alt: v({ gedruckt: undefined }), kreuz: v({ type: 'check', value: true }), offen: v({ value: 'X' }, 'original'), vorlage: v({}, 'vorlage'), ue: WFP.verdeckterText({ uebersetzung: {}, fields: [] }) }; }, { f: FELD, w: WORT });
+  ok('D: WFP.verdeckterText: Leerzeichen zählen nicht, Felder von früher schon, Original und Kästchen nie, Vorlage immer', !art.leer && art.alt === 'deckfeld' && !art.kreuz && !art.offen && art.vorlage === 'deckfeld' && art.ue === 'uebersetzung', art);
+  const huelle = await page.evaluate(async id => { const x = window.__wfpdf.S.docs.find(x => x.id === id), aus = {}; for (const m of ['fest', 'ausfuellbar', 'vorlage']) aus[m] = window.__b64((await WFP.ausgabeOhneOriginal(x, await WFP.DB.getFile(id), m)).bytes); return aus; }, d.id);
+  for (const m of Object.keys(huelle)) { const im = await imBild(huelle[m], 1); ok(`D: WFP.ausgabeOhneOriginal (${m}): Text und Bildpunkte frei davon`, !lesen(huelle[m]).hat(WORT) && !!im && im.feld === 0, im); }
+  // Ausgabe-Dialog: unverändertes Feld → nur die leere Vorlage ist betroffen
+  d = await anlegen('Deck Vorlage', {}); await page.evaluate(async id => { await window.__wfpdf.oeffneDok(id); document.getElementById('edExport').click(); }, d.id); await page.waitForSelector('.dlg [data-m="vorlage"]');
+  ok('D: „PDF ausgeben“: der Hinweis nennt nur die leere Vorlage', /leeren Vorlage/.test((await da()).hinweis), await da());
+  if (await page.$('.dlg [data-ohne-original]')) { await page.check('.dlg [data-ohne-original]'); for (const [m, soll] of [['vorlage', false], ['fest', true]]) { const [dl] = await Promise.all([page.waitForEvent('download'), page.click(`.dlg [data-m="${m}"]`)]), r = lesen(fs.readFileSync(await dl.path()).toString('base64')); ok(`D: … mit Haken, ${m}: ${soll ? 'unverändert, Seite 2 bleibt Text' : 'der gedruckte Eintrag ist weg'}`, r.hat(WORT) === soll && r.seiten === 3, { wort: r.hat(WORT) }); await page.waitForFunction(m => !document.querySelector(`.dlg [data-m="${m}"]`).disabled, m); } }
+  await page.evaluate(() => document.querySelector('.dlg [data-x]').click());
+  // HTML zum Ausfüllen: die Seite ist ein Bild, der zugedeckte Eintrag darf nicht darin stehen
+  const htm = await page.evaluate(async ({ id, f }) => { const t = await WFP.HtmlExport.htmlFormular({ name: 'x', pages: window.__wfpdf.S.docs.find(x => x.id === id).pages, fields: [Object.assign({}, f, { value: 'BIRNENMUS' })] }, await WFP.DB.getFile(id)), b = [...t.matchAll(/data:image\/jpeg;base64,([^"]+)/g)][1][1]; return window.__punkte(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: 'image/jpeg' })); }, { id: d.id, f: FELD });
+  ok('D: HTML zum Ausfüllen: der zugedeckte Eintrag steht nicht im Seitenbild, der Rest schon', htm.feld === 0 && htm.kopf > 100, htm);
+  // Ordner ausgeben: der Hinweis folgt der gewählten Art
+  const o = await page.evaluate(async ({ id, f }) => { const S = window.__wfpdf.S, ord = { id: 'o-deck', name: 'Deckordner' }; await WFP.dokSetzen(S, WFP.DB, id, x => { x.folderId = ord.id; x.fields = [Object.assign({}, f, { value: 'BIRNENMUS' })]; delete x.verdecktWahl; }); await window.__wfpdf.dlg.ordnerAusgabe(ord); const g = document.querySelector('.dlg'), m = g.querySelector('[data-m]'), aus = {}; for (const v of ['fest', 'original', 'vorlage']) { m.value = v; m.dispatchEvent(new Event('change')); aus[v] = !!g.querySelector('[data-verdeckt]'); } g.querySelector('[data-x]').click(); return aus; }, { id: d.id, f: FELD });
+  ok('D: Ordner ausgeben: Hinweis bei festem PDF und Vorlage, nicht beim Original', o.fest && o.vorlage && !o.original, o);
+  // Felder erkennen merkt sich, was gedruckt stand
+  const er = await page.evaluate(async ({ f }) => { const d = await window.__ablegen('deck', 'Deck erkannt'), x = await WFP.DB.get('docs', d.id); x.fields = [Object.assign({}, f, { value: '', gedruckt: undefined, decken: undefined })]; await window.__wfpdf.erkenneDok(x, await WFP.DB.getFile(d.id), false, () => {}); const g = x.fields.find(y => y.id === 'd1'); return { value: g.value, gedruckt: g.gedruckt, decken: g.decken, art: WFP.verdeckterText(x) }; }, { f: FELD });
+  ok('D: „Felder erkennen“ merkt sich den gedruckten Eintrag', er.value === WORT && er.gedruckt === WORT && !!er.decken && er.art === '', er);
+});
 await teil('U', async () => {
   /* Übersetzung: das Original steht verdeckt darunter (gebaut wie in uebersetzung.js: Deckfläche, darüber der neue Text) */
   const u = await page.evaluate(async () => {
@@ -132,7 +189,9 @@ await teil('U', async () => {
   ok('U: Übersetzung teilen: erst der ruhige Hinweis, noch nichts geteilt', await page.evaluate(() => /Enthält verdeckt auch den Originaltext/.test(document.querySelector('.dlg').textContent) && !window.__geteilt && !!document.querySelector('.dlg [data-teilen-jetzt]')));
   const geteilt = () => page.evaluate(async () => { for (let i = 0; i < 300 && !window.__geteilt; i++) await new Promise(r => setTimeout(r, 50)); const f = window.__geteilt; window.__geteilt = null; return f && window.__b64(new Uint8Array(await f.arrayBuffer())); });
   await page.click('.dlg [data-teilen-jetzt]'); const mit = lesen(await geteilt()); ok('U: Kontrolle: die gewöhnliche Fassung trägt den Originaltext verdeckt', mit.hat(WORT) && mit.hat('DECKTEXT'));
-  await page.evaluate(id => window.__wfpdf.dlg.teilenDocs([id]), u.id); await page.click('.dlg [data-ohne-original-teilen]'); const b1 = await geteilt(), o1 = lesen(b1);
+  await page.evaluate(id => window.__wfpdf.dlg.teilenDocs([id]), u.id);
+  ok('U: danach ist die Wahl gemerkt: es wird gleich geteilt, der Hinweis steht klein da', lesen(await geteilt()).hat(WORT) && await page.evaluate(() => !document.querySelector('.dlg') && /Enthält verdeckt auch den Originaltext/.test(document.getElementById('toast').textContent)));
+  await page.evaluate(() => document.querySelector('#toast button').click()); await page.click('.dlg [data-ohne-original-teilen]'); const b1 = await geteilt(), o1 = lesen(b1);
   ok('U: „Ohne Originaltext teilen“: der Originaltext steht nicht mehr in der Datei, der Eintrag schon', !o1.hat(WORT) && !o1.hat('Erfundenes') && o1.seiten === 3 && o1.hat('BIRNENMUS'), { wort: o1.hat(WORT), seiten: o1.seiten, eintrag: o1.hat('BIRNENMUS') });
   const sicht = await page.evaluate(async b => { const pdf = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b), c => c.charCodeAt(0)) }).promise, aus = []; for (const [n, x, y, w, h] of [[1, 60, 754, 160, 20], [1, 60, 842 * .17 - 2, 200, 20], [2, 60, 398, 90, 16]]) { const p = await pdf.getPage(n), vp = p.getViewport({ scale: 1 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; const k = c.getContext('2d'); await p.render({ canvasContext: k, viewport: vp }).promise; const d = k.getImageData(x, vp.height - y - h, w, h).data; let t = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120) t++; aus.push(t); } return aus; }, b1);
   ok('U: … und zu sehen ist alles: Überschrift, Eintrag an seiner Stelle, übersetzter Text', sicht.every(n => n > 20), sicht);
@@ -140,14 +199,15 @@ await teil('U', async () => {
   const dreh = await page.evaluate(async b => { const p = await (await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b), c => c.charCodeAt(0)) }).promise).getPage(3), vp = p.getViewport({ scale: 1 }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const k = c.getContext('2d'); await p.render({ canvasContext: k, viewport: vp }).promise; const t = (x, y, w, h) => { const d = k.getImageData(x * c.width, y * c.height, w * c.width, h * c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120) n++; return n; }; return { quer: c.width > c.height, feld: t(.2, .295, .3, .06), alles: t(0, .15, .9, .85) }; }, b1);
   ok('U: … auch auf einer gedrehten Seite sitzt der Eintrag in seinem Feld', dreh.quer && dreh.feld > 40 && dreh.alles === dreh.feld, dreh);
   await page.evaluate(() => document.getElementById('edExport').click()); await page.waitForSelector('.dlg [data-verdeckt] [data-ohne-original]');
+  ok('U: im Ausgabe-Dialog steht der Haken so, wie zuletzt gewählt', await page.isChecked('.dlg [data-ohne-original]'));
   for (const [haken, soll] of [[false, true], [true, false]]) {
-    if (haken) await page.check('.dlg [data-ohne-original]'); const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.dlg [data-m="fest"]')]); const r = lesen(fs.readFileSync(await dl.path()).toString('base64'));
+    await page.setChecked('.dlg [data-ohne-original]', haken); const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.dlg [data-m="fest"]')]); const r = lesen(fs.readFileSync(await dl.path()).toString('base64'));
     ok(`U: „PDF ausgeben“ ${haken ? 'mit Haken: ohne Originaltext' : 'ohne Haken: wie bisher'}`, r.hat(WORT) === soll && r.hat('BIRNENMUS') && r.seiten === 3, { wort: r.hat(WORT), seiten: r.seiten }); await page.waitForFunction(() => !document.querySelector('.dlg [data-m="fest"]').disabled); }
   await page.evaluate(() => document.querySelector('.dlg [data-x]').click());
   const ganz = await page.evaluate(async () => { const d = await window.__ablegen('ohne', 'Gewoehnlich'); await window.__wfpdf.oeffneDok(d.id); document.getElementById('edExport').click(); await new Promise(r => setTimeout(r, 200)); const da = !!document.querySelector('.dlg [data-verdeckt]'); document.querySelector('.dlg [data-x]').click(); window.__geteilt = null; await window.__wfpdf.dlg.teilenDocs([d.id]); return [da, !!window.__geteilt]; });
   ok('U: ein gewöhnliches Dokument: kein Hinweis, Teilen geht sofort', !ganz[0] && ganz[1], ganz);
   // Aufräumen scheitert: ausgegeben wird trotzdem, aber nie ohne Warnung
-  const w = await page.evaluate(async () => { const d = await window.__ablegen('altwert', 'Scheitert'), R = window.WFPPdfRein, aus = []; window.__geteilt = null; window.__reinAlt = { wirft: true }; await window.__wfpdf.dlg.teilenDocs([d.id]); aus.push(!window.__geteilt && /ließ sich nicht aufräumen/.test((document.querySelector('.dlg') || {}).textContent || '')); document.querySelector('.dlg [data-x]')?.click(); window.__reinAlt = null;
+  const w = await page.evaluate(async () => { const d = await window.__ablegen('altwert', 'Scheitert'), R = window.WFPPdfRein, aus = []; window.__geteilt = null; const P = PDFLib.PDFDocument.prototype, sp = P.save, fl = P.flush; let wirft = false; P.save = function () { wirft = true; return sp.apply(this, arguments); }; P.flush = async function () { if (wirft) { wirft = false; throw new Error('Probe'); } return fl.apply(this, arguments); }; await window.__wfpdf.dlg.teilenDocs([d.id]); aus.push(!window.__geteilt && /ließ sich nicht aufräumen/.test((document.querySelector('.dlg') || {}).textContent || '')); document.querySelector('.dlg [data-x]')?.click(); P.save = sp; P.flush = fl;
     const e = await window.__ablegen('waise', 'Scheitert 2'), alt = R && R.bytes; if (R) R.bytes = async () => { throw new Error('Probe'); }; window.__geteilt = null; await window.__wfpdf.dlg.teilenDocs([e.id]); aus.push(!window.__geteilt && /ließ sich nicht aufräumen/.test((document.querySelector('.dlg') || {}).textContent || '')); document.querySelector('.dlg [data-x]')?.click(); if (R) R.bytes = alt; return aus; });
   ok('U: scheitert das Aufräumen, wird vor dem Teilen gewarnt (mit Einträgen und beim Original)', w[0] && w[1], w);
   // 💾 Arbeitsstand

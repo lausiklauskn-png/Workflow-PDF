@@ -2,10 +2,10 @@
   "_": "PDFs ohne Reste schreiben (Datenschutz), byte-gleich aus Workflow-PDF-Pro. Nie assets/pro-pdf-rein.js von Hand ändern; der Anschluss ist assets/pdf-rein-anschluss.js. Probe: tests/herkunft.mjs.",
   "quelle": {
     "repo": "lausiklauskn-png/Workflow-PDF-Pro",
-    "commit": "562b1663494d946640e089a873c72547bd9901ea",
+    "commit": "bda97c90e88e1840046d0949825922ba53d66c5a",
     "pfad": "native/pro-pdf-rein.js"
   },
   "ziel": "assets/pro-pdf-rein.js",
-  "sha256": "b1038c3e159abb3f27b17c2abd2dbeae4b6523c53281c6b130ce71431731507f",
-  "bytes": 11819
+  "sha256": "79157d7d1d8f30cb7945f80fad54be6d7aaaab8e47df7daedc030604483189b5",
+  "bytes": 30713
 }

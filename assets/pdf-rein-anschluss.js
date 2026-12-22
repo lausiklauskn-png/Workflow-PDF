@@ -14,11 +14,13 @@
   async function bauen(tun) {
     if (R) R.letzter = null;
     const erg = await tun();
-    if (!da || !R.letzter) erg.hinweise = (erg.hinweise || []).concat(WARNUNG);
+    if (!da || !R.letzter || R.letzter.rest) erg.hinweise = (erg.hinweise || []).concat(WARNUNG);
     return erg;
   }
   async function original(bytes, seiten) {
-    try { if (!da) throw new Error('der Baustein fehlt'); const r = await R.bytes(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), L, { seiten, gepackt: true }); return { bytes: r.bytes, hinweise: [] }; }
+    try { if (!da) throw new Error('der Baustein fehlt'); const r = await R.bytes(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), L, { seiten });
+      // grund = nicht aufgeräumt (unterschrieben, verschlüsselt, nicht lesbar, Gegenprüfung); gewarnt wird, wenn dabei wirklich Reste zu vermuten sind
+      return { bytes: r.bytes, hinweise: r.grund && r.verdacht ? [WARNUNG] : [] }; }
     catch (e) { console.warn('PDF aufräumen', e); return { bytes, hinweise: [WARNUNG] }; }
   }
   WFP.PdfRein = { da, bauen, original, WARNUNG };
