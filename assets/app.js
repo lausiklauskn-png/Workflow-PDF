@@ -1430,7 +1430,7 @@
     }
     await ladeBibliothek();
     if (fehler.length) dialog(`<h2>Arbeitsstand nicht eingelesen</h2><ul>${fehler.map(x => '<li>' + h(x) + '</li>').join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
-    if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) oeffneDok(neu[0].d.id); }
+    if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) await oeffneDok(neu[0].d.id); }
     else if (neu.length) toast('📂 ' + neu.length + ' Arbeitsstände eingelesen');
     return neu.map(item => item.d);
   }
@@ -1486,7 +1486,7 @@
     const msg = neu.length + ' Dokument' + (neu.length === 1 ? '' : 'e') + ' eingelesen' + (uebrig > 0 ? ' · ' + uebrig + ' andere Dateien übersprungen' : '');
     if (opt.still) { toast(msg); return neu; }
     if (neu.length > 1) toast(msg, { text: '🤖 Felder erkennen', tun: () => erkennenDialog(neu.map(d => d.id)) });
-    else if (neu.length === 1) { toast(msg); oeffneDok(neu[0].id); }
+    else if (neu.length === 1) { toast(msg); await oeffneDok(neu[0].id); }   // eingelesen heißt offen: bis dahin zeigt S.doc noch das bisherige Dokument
     return neu;
   }
 
@@ -1529,30 +1529,60 @@
   /* ---------- Editor ---------- */
   // Öffnen ist asynchron (PDF laden): wer inzwischen zurück tippt oder ein anderes
   // Dokument öffnet, darf nicht von einem verspäteten Öffnen überholt werden.
-  let _oeffnenNr = 0;
-  async function oeffneDok(id, fund) {
-    const nr = ++_oeffnenNr;
+  let _oeffnenNr = 0, _laedt = null, _danach = null;   // _laedt: dieses Dokument wird gerade geladen und ist noch nicht zu sehen
+  async function oeffneDok(id, fund, opt) {
+    /* Der letzte Aufruf gewinnt. Ausnahme { auffrischen: true }: das offene Dokument A soll nur seinen neuen Stand zeigen (Texterkennung, Seiten
+       geordnet). Lädt gerade B, darf das B nicht abbrechen; gespeichert ist der Stand von A schon. Nur wenn sich B nicht öffnen lässt, wird A
+       danach neu gezeichnet. Ohne die Angabe lässt sich ein Auffrischen nicht von einem gewollten Öffnen unterscheiden. */
+    if (opt && opt.auffrischen && _laedt && _laedt !== id) { if (S.doc && S.doc.id === id) _danach = id; return; }
+    const nr = ++_oeffnenNr; _laedt = id;
+    try { return await oeffneLauf(nr, id, fund); }
+    finally { if (nr === _oeffnenNr && _laedt) { const a = _danach; _laedt = _danach = null; if (a && S.doc && S.doc.id === a) await oeffneDok(a); } }
+  }
+  /* Hat jemand die Datei neu geschrieben, während das PDF gelesen wurde (unsichtbare Textschicht, Strich)? S.bytes trüge sonst weiter die alte
+     Fassung, und die nächste Änderung am PDF schriebe sie zurück. Nachgesehen wird erst NACH dem Umschalten: wer ab da schreibt, sieht S.doc
+     und setzt S.bytes selbst — dazwischen bleibt keine Lücke. */
+  async function dateiNachsehen(id, b) {
+    let x = null; try { x = await DB.getFile(id); } catch (_) {}
+    if (!x || !S.doc || S.doc.id !== id || S.bytes !== b || _laedt) return;
+    let gleich = x.length === b.length; for (let i = 0; gleich && i < b.length; i++) if (x[i] !== b[i]) gleich = false;
+    if (!gleich) await oeffneDok(id);
+  }
+  async function oeffneLauf(nr, id, fund) {
     S.funde = []; S.fundIdx = -1;
     // Aus der Bibliothek-Suche geöffnet: dieselben Wörter stehen im Suchfeld des Dokuments
     $('edSuche').value = fund ? String(S.suche || '') : ''; zeichneSuchZahl();
-    if (_st) await speichernJetzt();              // was eben getippt wurde, gehört noch zum bisherigen Dokument
+    await gespeichertSein();                      // was eben getippt wurde, gehört noch zum bisherigen Dokument
     if (_anhangSchreibt) await _anhangSchreibt;   // nie zwischen Datei und Seitenzahl eines Anhangs lesen
-    const d = await DB.get('docs', id); const b = await DB.getFile(id);
+    let d = await DB.get('docs', id); const b = await DB.getFile(id);
     if (nr !== _oeffnenNr) return;
     if (!d || !b) { toast('⚠️ Dokument nicht gefunden'); return; }
-    if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
-    if (_st) speichernJetzt();   // in der Zwischenzeit weitergetippt: noch unter dem bisherigen Dokument sichern
-    S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1;
-    S.modus = d.fields.length && !offeneVorschlaege(d) ? 'ausfuellen' : 'bearbeiten';
     let pdf;
     try { pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise; }
     catch (e) { if (nr === _oeffnenNr) toast('⚠️ PDF lässt sich nicht öffnen: ' + (e.message || e)); return; }
-    if (nr !== _oeffnenNr || S.doc !== d) { try { pdf.destroy(); } catch (_) {} return; }
+    /* Bis hierher ist das bisherige Dokument offen und beschreibbar: was währenddessen getippt wurde, landet bei ihm (1.2.8). Vorher
+       wechselte S.doc schon vor dem Lesen des PDFs, und die Zeichen aus dieser Zeit gingen verloren. Vor dem Umschalten wird gespeichert und
+       der Datensatz noch einmal gelesen — ab dann in einem Zug, ohne await. Getippt wird auch währenddessen: was nach dem Abdruck dazukam,
+       trägt nachtragen ein. NICHT warten, bis niemand mehr tippt: bei langsamer Ablage ginge das Dokument sonst nie auf. */
+    const seiten = d.pages.length, vor = S.doc && S.doc.id === id ? S.doc : null, stand = vor && abdruck(vor);
+    await gespeichertSein(); d = await DB.get('docs', id);
+    if (nr !== _oeffnenNr || !d) { try { pdf.destroy(); } catch (_) {} return; }
+    if (d.pages.length !== seiten) { try { pdf.destroy(); } catch (_) {} return oeffneDok(id, fund); }   // inzwischen Seiten angehängt: die Datei ist eine andere
+    const tipp = S.doc && S.doc.id === id ? tippStelle() : null, modus = S.modus, sel = S.sel, offen = _st;
+    if (offen && !vor) speichernJetzt();                        // ein anderes Dokument war offen: sein letzter Stand gehört zu ihm
+    const dazu = vor && S.doc === vor && nachtragen(d, vor, stand);
+    if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
+    S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1; _laedt = _danach = null;
+    S.modus = d.fields.length && !offeneVorschlaege(d) ? 'ausfuellen' : 'bearbeiten';
+    if (tipp) { S.modus = modus; S.sel = sel; }   // dasselbe Dokument, und es wird gerade getippt: das Feld muss es weiter geben
+    if (dazu || (offen && vor)) speichern();
     S.pdf = pdf;
     $('sc-bib').classList.remove('on'); $('sc-ed').classList.add('on');
-    $('edName').value = d.name; edPruefungZeigen(); $('kopfSub').setAttribute('data-kein-ue', ''); $('kopfSub').textContent = d.name;
-    history.pushState({ ed: 1 }, '', '#dok');
-    zeichneSeiten(); zeichneModus();
+    if (!tipp || tipp.wo !== 'edName') $('edName').value = d.name;
+    edPruefungZeigen(); $('kopfSub').setAttribute('data-kein-ue', ''); $('kopfSub').textContent = d.name;
+    history[location.hash === '#dok' ? 'replaceState' : 'pushState']({ ed: 1 }, '', '#dok');   // schon im Editor: kein zweiter Eintrag, sonst braucht „Zurück“ zwei Tipps
+    zeichneSeiten(true); zeichneModus(); tippZurueck(tipp);
+    dateiNachsehen(id, b).catch(e => console.warn('Datei nachsehen', e));
     scanTextPruefen(d, b).catch(e => { console.warn('Texterkennung', e); OCR_LAUF.id = null; ocrHinweis(); });   // gescannte Seiten: Text im Hintergrund erkennen
     autoPruefen(d);   // Prüfung auf versteckte Anweisungen: bis 60 Seiten von selbst, danach (Klaus 2026-12-10)
     if (window.WFP && WFP.Bild) WFP.Bild.editor(d);
@@ -1722,7 +1752,7 @@
     }
   }
   async function schliesseEditor(ohneHistory) {
-    _oeffnenNr++;
+    _oeffnenNr++; _laedt = _danach = null;
     await speichernJetzt();
     $('sc-ed').classList.remove('on'); $('sc-bib').classList.add('on');
     $('kopfSub').removeAttribute('data-kein-ue'); $('kopfSub').textContent = 'Formulare einlesen · Felder setzen · übersetzen · PDF ausgeben';
@@ -1731,18 +1761,49 @@
     if (!ohneHistory && location.hash === '#dok') history.back();
     ladeBibliothek();
   }
-  let _st = null;
+  let _st = null, _sp = Promise.resolve();   // _sp: das zuletzt begonnene Speichern
+  // Alles Geänderte liegt in der Datenbank, auch ein Speichern, das schon läuft (der Tresor der Pro-App verschlüsselt vor dem Schreiben)
+  async function gespeichertSein() { if (_st) speichernJetzt(); await _sp; }
+  /* Name und Felder eines Dokuments, um später zu sagen, was seitdem geändert wurde */
+  const abdruck = d => ({ name: d.name, felder: new Map((d.fields || []).map(f => [f.id, JSON.stringify(f)])) });
+  /* Was am offenen Dokument (von) seit dem Abdruck geändert wurde, in den eben gelesenen Datensatz (in d) eintragen. true = es gab etwas. */
+  function nachtragen(d, von, stand) {
+    let etwas = false; const da = new Set();
+    if (von.name !== stand.name) { d.name = von.name; etwas = true; }
+    for (const f of von.fields || []) { da.add(f.id); const s = JSON.stringify(f); if (stand.felder.get(f.id) === s) continue; etwas = true; const i = d.fields.findIndex(x => x.id === f.id); if (i >= 0) d.fields[i] = JSON.parse(s); else d.fields.push(JSON.parse(s)); }
+    for (const id of stand.felder.keys()) if (!da.has(id)) { d.fields = d.fields.filter(x => x.id !== id); etwas = true; }
+    return etwas;
+  }
   function speichern() { if (!S.doc) return; S.doc.updatedAt = jetzt(); clearTimeout(_st); _st = setTimeout(speichernJetzt, 350); }
-  async function speichernJetzt() { clearTimeout(_st); _st = null; if (S.doc) { const d = S.doc, st = d.updatedAt; try { await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } } }
+  /* Ein Speichern nach dem anderen (1.2.8): dauert das Schreiben Sekunden (Tresor), kam sonst ein früheres nach einem späteren an und legte
+     den älteren Stand obenauf. Wartet für dasselbe Dokument schon eines, genügt das: es schreibt den Stand von dann.
+     sofort: beim Verlassen der Seite nicht anstehen — die eigene Datenbank hält die Reihenfolge selbst ein, eine andere Ablage (ohne aendern) nicht.
+     Schlägt ein Speichern fehl oder hängt es länger als WFP.speicherFrist, wird das gesagt und das nächste läuft trotzdem. Kommt ein hängendes doch noch an,
+     nachdem Neueres geschrieben wurde, wird der heutige Stand noch einmal geschrieben: es darf nicht obenauf liegen bleiben. */
+  let _ende = null, _wartet = null; const SCHREIBNR = new Map();   // je Dokument: das wievielte Schreiben zuletzt begonnen hat
+  function speichernJetzt(sofort) { const lauf = speichernLauf(sofort); _sp = Promise.all([_sp, lauf]); return lauf; }
+  function speichernLauf(sofort) { clearTimeout(_st); _st = null; return S.doc ? dokSchreiben(S.doc, sofort) : Promise.resolve(); }
+  function dokSchreiben(d, sofort) {
+    const nach = sofort === true && typeof DB.aendern === 'function' ? null : _ende; if (nach && _wartet && _wartet.d === d) return _wartet.lauf;
+    const w = { d }, schreiben = async () => { if (_wartet === w) _wartet = null; const st = d.updatedAt;
+      const tun = (async () => { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r; w.nr = (SCHREIBNR.get(d.id) || 0) + 1; SCHREIBNR.set(d.id, w.nr); await DB.put('docs', d); notstandErledigt(d.id, st); })();
+      try {
+        if (await WFP.mitFrist(tun)) return;
+        toast('⚠️ Das Speichern dauert ungewöhnlich lange. Bitte die App offen lassen.'); notstandSichern(d);
+        tun.then(() => { if (w.nr !== SCHREIBNR.get(d.id)) return dokSchreiben(S.doc && S.doc.id === d.id ? S.doc : d); }).catch(e => console.warn('spätes Speichern', e));
+      } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + (e && e.message || e)); notstandSichern(d); }
+    };
+    if (nach) _wartet = w;
+    const lauf = w.lauf = (nach ? nach.then(schreiben) : schreiben()).finally(() => { if (_ende === lauf) _ende = null; });
+    return _ende = lauf;
+  }
   /* Notstand (Klaus 2026-11-03: „ich fange schon an einzugeben"): IndexedDB schreibt asynchron — wird die Seite gleich nach der
      letzten Änderung neu geladen oder geschlossen, kann der letzte Schreibvorgang verloren gehen (die Probe fand das). Beim
      Verstecken und Verlassen der Seite liegt deshalb zusätzlich ein synchroner Schnappschuss der Felder in localStorage; beim
      nächsten Start wird er eingespielt, wenn er neuer ist als das gespeicherte Dokument, und danach gelöscht. */
   const NOTSTAND_KEY = 'wfpdf_notstand_v1';
-  function notstandSchreiben() {
-    if (!S.doc) return;
-    try { localStorage.setItem(NOTSTAND_KEY, JSON.stringify({ id: S.doc.id, updatedAt: S.doc.updatedAt || '', name: S.doc.name, fields: S.doc.fields })); } catch (_) {}
-  }
+  function notstandSichern(d) { try { localStorage.setItem(NOTSTAND_KEY, JSON.stringify({ id: d.id, updatedAt: d.updatedAt || '', name: d.name, fields: d.fields })); } catch (_) {} }
+  function notstandSchreiben() { if (S.doc) notstandSichern(S.doc); }
   function notstandErledigt(id, stand) {
     try { const n = JSON.parse(localStorage.getItem(NOTSTAND_KEY) || 'null'); if (n && n.id === id && (n.updatedAt || '') <= (stand || '')) localStorage.removeItem(NOTSTAND_KEY); } catch (_) {}
   }
@@ -1756,9 +1817,44 @@
     } catch (_) {}
   }
 
+  /* Weitertippen über ein Neuzeichnen hinweg (1.2.8). Befund: Gerät gedreht oder Bildschirm geteilt, das Neuzeichnen warf das Feld weg, in das
+     getippt wurde („Mara Te“ statt „Mara Testfeld“). Zwei Wege:
+     • Ändert sich nur die Breite, bleiben die Seiten stehen und bekommen neue Maße (seitenAnpassen): das Eingabefeld ist dasselbe, die
+       Tastatur bleibt offen, ein angefangener Wortvorschlag läuft weiter.
+     • Muss neu gebaut werden, merkt sich tippStelle Feld und Schreibstelle, und tippZurueck setzt beides im selben Zug ins neue Feld.
+     Der Wert steht immer schon am Dokument (oninput). Tippt eine Hülle über eine eigene Brücke (Pro-App, .wpp-bruecke außerhalb der Seiten),
+     findet tippStelle nichts, und der Kern hält sich heraus: nichts wird doppelt geschrieben. */
+  function tippStelle() {
+    const a = document.activeElement; if (!a || !('value' in a) || !a.closest) return null;
+    const feld = a.closest('#seiten .feld');
+    if (!feld && a.id !== 'edName' && !(a.id && a.closest('#edFuss'))) return null;
+    let st = null; try { if (a.selectionStart != null) st = [a.selectionStart, a.selectionEnd, a.selectionDirection || 'none']; } catch (_) {}
+    return { el: a, feld: feld ? feld.dataset.id : null, wo: feld ? null : a.id, st };
+  }
+  function tippZurueck(t) {
+    if (!t || t.el.isConnected) return;
+    const a = document.activeElement; if (a && a !== document.body && a.isConnected) return;   // inzwischen tippt der Mensch (oder eine Hülle) woanders
+    const n = t.feld ? [...document.querySelectorAll('#seiten .feld')].filter(e => e.dataset.id === t.feld).map(e => e.querySelector('input,textarea'))[0] : $(t.wo);
+    if (!n) return;
+    n.focus({ preventScroll: true }); if (t.st) try { n.setSelectionRange(t.st[0], t.st[1], t.st[2]); } catch (_) {}
+  }
+  /* Dieselben Seiten in neuer Breite: nur Maße, Schrift und Blatt. true = erledigt. */
+  function seitenAnpassen(bw) {
+    const t = tippStelle(); if (!t || !t.feld || !S.beob) return false;
+    const alle = [...$('seiten').querySelectorAll('.seite')]; if (alle.length !== S.doc.pages.length) return false;
+    alle.forEach((el, i) => { const p = S.doc.pages[i]; el.style.width = bw + 'px'; el.style.height = Math.round(bw * p.h / p.w) + 'px'; });
+    alle.forEach(el => {
+      el.querySelectorAll('.feld').forEach(fe => { const f = S.doc.fields.find(x => x.id === fe.dataset.id), z = fe.querySelector('input,textarea,.wert'), a = fe.querySelector('.flink'); if (f && z) schriftAnpassen(f, z, fe); if (a && z) a.style.fontSize = z.style.fontSize; });
+      _gerendert.delete(el); el._neuesBlatt = true; S.beob.unobserve(el); S.beob.observe(el);   // meldet sichtbare Seiten noch einmal: sie werden neu gezeichnet
+    });
+    t.el.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
   let _rzBreite = 0;   // Breite beim letzten Zeichnen (siehe resize)
   function seitenBreite() { const fl = $('edFlaeche'); return Math.round(Math.min(fl.clientWidth - 24, 920) * S.zoom); }
-  function zeichneSeiten() {
+  function zeichneSeiten(neu) {
+    if (!neu && seitenAnpassen(seitenBreite())) { _rzBreite = seitenBreite(); return; }
+    const tipp = tippStelle(), rolle = $('edFlaeche').scrollTop;
     const box = $('seiten'); box.innerHTML = '';
     if (S.beob) S.beob.disconnect();
     S.beob = new IntersectionObserver(eintraege => { for (const e of eintraege) if (e.isIntersecting) seiteRendern(+e.target.dataset.i); }, { root: $('edFlaeche'), rootMargin: '800px 0px' });
@@ -1776,6 +1872,7 @@
       box.appendChild(el); S.beob.observe(el);
       zeichneFelder(i);
     });
+    if (tipp && !neu) { $('edFlaeche').scrollTop = rolle; tippZurueck(tipp); }
   }
   const _gerendert = new Map();
   async function seiteRendern(i) {
@@ -1785,8 +1882,10 @@
       const p = await S.pdf.getPage(i + 1); const v1 = p.getViewport({ scale: 1 });
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       const vp = p.getViewport({ scale: el.clientWidth / v1.width * dpr });
-      const c = el.querySelector('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      // Seite steht schon da (seitenAnpassen): das neue Blatt entsteht daneben und löst das alte erst fertig ab, sonst wird es kurz weiß
+      const alt = el.querySelector('canvas'), c = el._neuesBlatt ? document.createElement('canvas') : alt; c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      if (c !== alt && _gerendert.get(el) === key) { const da = el.querySelector('canvas'); if (da) da.replaceWith(c); }
     } catch (e) { _gerendert.delete(el); console.error(e); }
   }
   function zoom(f) { S.zoom = clamp(S.zoom * f, 0.5, 3); zeichneSeiten(); }
@@ -1801,10 +1900,12 @@
   }
   function zeichneFelder(i) {
     const lage = document.querySelector(`.seite[data-i="${i}"] .lage`); if (!lage) return;
+    const tipp = tippStelle();
     lage.innerHTML = '';
     for (const f of S.doc.fields) if (f.page === i) lage.appendChild(feldElement(f));
     zeichneFunde(i, lage);
     markiere();
+    tippZurueck(tipp);
   }
   /* Schriftgröße im Feld (Klaus 2026-11-03: „Schrift abgeschnitten … Schriftgröße mit einer Zahl direkt hinter
      dem Eingabefeld"). f.gr = Punkt der Seite (4–72); leer = passt sich an. Angepasst wird wie in der PDF-Ausgabe
@@ -3726,9 +3827,9 @@
     $('edSpeichern').onclick = speichernDialog;
     // Beim Schließen oder Wechseln der App sofort sichern — sonst ginge verloren,
     // was in den letzten 0,35 s getippt wurde (Befund Klaus 2026-09-25).
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { notstandSchreiben(); speichernJetzt(); } else neueFassungPruefen(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { notstandSchreiben(); speichernJetzt(true); } else neueFassungPruefen(); });
     setTimeout(neueFassungPruefen, 1500);
-    window.addEventListener('pagehide', () => { notstandSchreiben(); speichernJetzt(); });
+    window.addEventListener('pagehide', () => { notstandSchreiben(); speichernJetzt(true); });
     $('zMinus').onclick = () => zoom(1 / 1.2); $('zPlus').onclick = () => zoom(1.2);
     window.addEventListener('popstate', () => { if (S.doc && location.hash !== '#dok') schliesseEditor(true); });
     // Nur neu zeichnen, wenn sich die BREITE ändert. Die Bildschirmtastatur macht

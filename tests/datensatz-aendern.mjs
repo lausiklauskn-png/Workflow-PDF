@@ -35,7 +35,7 @@ const helfer = () => {
       return (await __wfpdf.importDateien([new File([await doc.save()], name, { type: 'application/pdf' })], null, { still: true }))[0].id;
     },
     bis: async (f, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise(r => setTimeout(r, 20)); } return false; },
-    // fertig geöffnet ist erst, wenn das NEUE PDF da ist: S.doc wechselt schon vorher
+    // fertig geöffnet ist erst, wenn das NEUE PDF da ist (dasselbe Dokument kann schon offen gewesen sein)
     offen: async id => { const vor = __wfpdf.S.pdf; __wfpdf.oeffneDok(id); return P.bis(() => __wfpdf.S.doc && __wfpdf.S.doc.id === id && __wfpdf.S.pdf && __wfpdf.S.pdf !== vor && document.getElementById('sc-ed').classList.contains('on')); },
     doc: id => WFP.DB.get('docs', id),
     // Sobald die Datenbank docs/<id> das nächste Mal ausliefert, läuft tun() — vor allem, was der Leser danach schreibt
@@ -102,7 +102,18 @@ try {
     ok(wo + 'Briefkopf: Name und Feldwert aus dem Editor bleiben', s4.name === 'Brief Vier umbenannt' && s4.wert[0] === 'Musterstadt', s4);
     ok(wo + 'Briefkopf: gelesen, gespeichert, am offenen Dokument und am Knopf zu sehen', s4.neu && s4.datum === '2026-09-03' && s4.offen && /03\.09\.2026/.test(s4.knopf), s4);
 
-    if (pro) { await ctx.close(); continue; }
+    if (pro) {
+      // der Rückfall steht zwischen get und put, da tippt jemand im Editor: gespeichert wird erst danach, das put nimmt nichts zurück
+      const s6 = await page.evaluate(async id => {
+        const P = __probe, D = WFP.DB, p = D.put; await P.offen(id); await P.bis(() => !__wfpdf.eingang.PRUEF.laufend.size && !WFP.dbRuhe?.());
+        let los; const auf = new Promise(r => { los = r; }), s = { da: false }; D.put = async function (st, x) { D.put = p; s.da = true; const k = structuredClone(x); await auf; return p.call(D, st, k); };
+        const lauf = WFP.dbAendern(D, 'docs', id, x => { x.probe = 'Hintergrund'; }); const erreicht = await P.bis(() => s.da);
+        const n = document.getElementById('edName'); n.value = 'Im Editor umbenannt'; n.dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 800)); los(); await lauf; await new Promise(r => setTimeout(r, 300));
+        return { erreicht, name: (await P.doc(id)).name };
+      }, s4.id);
+      ok(wo + 'getippt zwischen Lesen und Schreiben des Rückfalls: der Name bleibt', s6.erreicht && s6.name === 'Im Editor umbenannt', s6);
+      await ctx.close(); continue;
+    }
 
     const s2 = await page.evaluate(async () => {
       const P = __probe; P.halt = 'Brief-Zwei.pdf'; const id = await P.neu('Brief-Zwei.pdf', 1);
@@ -114,8 +125,9 @@ try {
 
     const s3b = await page.evaluate(async () => {
       const P = __probe, id = await P.neu('Buch-Zwei.pdf', 61);
-      // oeffneDok liest den Datensatz zuerst; erst das Lesen danach gehört zum Merken der Frage
-      const g = WFP.DB.getFile; let s = null; WFP.DB.getFile = async function (i) { const b = await g.apply(WFP.DB, arguments); if (i === id && !s) s = P.beimLesen(id, () => P.tippen(id, 'Buch umbenannt')); return b; };
+      // oeffneDok liest den Datensatz selbst (seit 1.2.8 zweimal); erst das Lesen, bei dem das Dokument offen ist, gehört zum Merken der Frage
+      const g = WFP.DB.getFile; let s = null; WFP.DB.getFile = async function (i) { const b = await g.apply(WFP.DB, arguments); if (i === id && !s) scharf(); return b; };
+      const scharf = () => { s = P.beimLesen(id, () => { if (__wfpdf.S.doc && __wfpdf.S.doc.id === id) return P.tippen(id, 'Buch umbenannt'); scharf(); }); };
       await P.offen(id); await P.bis(() => document.querySelector('[data-pruef-frage]')); WFP.DB.getFile = g; await (s && s.fertig); await new Promise(r => setTimeout(r, 200));
       const d = await P.doc(id); for (const x of document.querySelectorAll('.dlg-grund')) x.remove(); return { da: s && s.da, name: d.name, gefragt: !!d.pruefGefragt };
     });

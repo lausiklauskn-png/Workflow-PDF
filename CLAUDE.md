@@ -22,6 +22,38 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## ⌨ Weitertippen beim Drehen, Teilen und Neuöffnen (1.2.8, 2026-12-22)
+
+Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wird → „Mara Te“ statt „Mara Testfeld“: das Neuzeichnen warf das Eingabefeld weg.
+- **Drehen und Teilen:** tippt gerade jemand, bleiben die Seiten stehen und bekommen nur neue Maße (`seitenAnpassen`: Breite, Höhe, Schrift, Blatt). Das
+  Eingabefeld ist dasselbe, auch ein angefangener Wortvorschlag läuft weiter. Tippt niemand, entstehen die Seiten wie bisher neu. ⚠ Wer dem `.seite`
+  oder den Feldern etwas in Pixeln mitgibt, muss es in `seitenAnpassen` nachziehen. Das neue Blatt entsteht daneben und löst das alte erst fertig ab.
+- **Muss neu gebaut werden** (Seite angehängt, Felder im Hintergrund gesetzt, Neuöffnen): `tippStelle` merkt Feld und Schreibstelle, `tippZurueck` setzt beides
+  im selben Zug ins neue Feld. Gilt auch für den Namen im Kopf und „Inhalt“ im Fuß.
+- **`oeffneDok`** schaltet erst um, wenn das PDF gelesen, einmal gespeichert UND der Datensatz danach noch einmal gelesen ist, dann ohne `await` in einem Zug;
+  was währenddessen getippt wurde, trägt `nachtragen` ein. ⚠ Nie warten, bis nichts mehr ungespeichert ist: bei langsamer Ablage (Tresor) ging das Dokument beim
+  Weitertippen nie auf (deren Probe `test-db-schutz` H fand es).
+  Vorher wechselte `S.doc` schon vor dem Lesen des PDFs: was in dieser Zeit getippt wurde, war weg, beim Neuöffnen desselben Dokuments wie beim Wechsel zu einem
+  anderen. ⚠ `S.doc` ist während des Ladens also noch das bisherige Dokument (oder `null`). `gespeichertSein` wartet auch ein schon laufendes Speichern ab.
+- **Während B lädt, ist A noch offen.** Der letzte Aufruf von `oeffneDok` gewinnt. Wer A nur auffrischt, ruft `oeffneDok(id, null, { auffrischen: true })`: das
+  bricht B nicht ab (`_laedt`, `_danach`; nur wenn B sich nicht lesen lässt, wird A danach neu gezeichnet). ⚠ Ohne die Angabe zu raten war falsch: es verschluckte
+  ein gewolltes Öffnen, und der Copilot der Pro-App schrieb ins andere Dokument (deren Probe V fand es). Wird die Datei während des Lesens neu geschrieben (Textschicht, Strich), merkt es `dateiNachsehen` gleich nach dem Umschalten und
+  öffnet die neue Fassung; sonst trüge `S.bytes` die alte, und die nächste Änderung schriebe sie zurück. Kostet ein zweites Lesen (50 MB: 0,36 s, im
+  Hintergrund). Neuöffnen legt keinen weiteren Eintrag im Verlauf an.
+- **Ein Speichern nach dem anderen** (`speichernLauf`): dauert das Schreiben Sekunden, kam sonst ein früherer Stand nach einem späteren an und lag
+  obenauf (gemessen mit 2–6 s je Schreiben: 7 Zeichen, danach 1). Wartet für dasselbe Dokument schon eines, genügt das. Beim Verlassen der Seite steht
+  bei der eigenen Datenbank nichts an (`speichernJetzt(true)`); eine Ablage ohne `aendern` bleibt auch dann der Reihe nach.
+  Schlägt eines fehl oder hängt es länger als `WFP.speicherFrist` (30 s, gewählt), wird das gesagt, ein Schnappschuss liegt in localStorage, und das nächste
+  läuft. Kommt ein hängendes später doch noch an, wird der neueste Stand noch einmal geschrieben. ⚠ Nichts mehr ohne `WFP.mitFrist` in diese Reihe hängen.
+- **`importDateien` ist erst fertig, wenn das eingelesene Dokument offen ist.** Wer danach `S.doc` las, bekam sonst das bisherige (drei Proben der Pro-App fanden es).
+- **`dbAendern` ohne `DB.aendern`** (Rückfall mit `get` und `put`): der Editor wartet mit dem Speichern, solange einer läuft (`WFP.dbRuhe`). Damit ist das in 1.2.5
+  benannte Fenster für den Editor zu; gefunden, weil die CI einmal genau dort hineintraf.
+- **Pro-App:** ihre Tipp-Brücke (`WPPCursorMerken`, `.wpp-bruecke` außerhalb der Seiten) hält den Fokus selbst; `tippStelle` findet dann nichts, der Kern hält sich
+  heraus. Geprüft mit dem Bündel der Pro-App (Sammelstand 1.0.31) und diesem Kern: deren ganze Dokumentprobe (36 grün) und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
+  Deren Probe A pinnt die Zeilen von `zoom()` und `resize` im Kern — beide unverändert.
+- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 48; J mit 2–6 s je Schreiben und gedrosseltem Rechner, L mit Störungen) · Gegenprobe
+  `node tests/gegenprobe_weitertippen.mjs` (33 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
+
 ## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
 
 Gerätetest: ein digital erzeugter Behördenbrief meldete „Unsichtbarer Text im PDF“; es waren nur Ziffern einer Vorgangsnummer, die senkrecht
@@ -66,8 +98,8 @@ Die Stellen, die 1.2.5 nur benannt hatte: sie hielten ein Dokument über Sekunde
 - **Getippt und sofort gewechselt:** `oeffneDok` speichert eine wartende Änderung (`_st`) zuerst; vorher traf der 350-ms-Wecker schon B.
 - **Nur die eigenen Felder schreiben:** `DB.aendern(store, id, fn)` liest, ändert und schreibt in EINER Transaktion; gelöschte Datensätze
   werden nicht wieder angelegt, `fn` → `false` schreibt nichts, `fn` darf nicht warten. App-Code ruft **`WFP.dbAendern(DB, store, id, fn)`**:
-  kennt die Ablage `aendern` nicht (Tresor der Pro-App, `native/vault-gate.js`, feste Liste von neun Griffen), läuft es wie früher mit
-  `get` und `put` — ⚠ dort bleibt das kleine Fenster zwischen beiden offen, bis die Pro-Ablage `aendern` selbst anbietet.
+  kennt die Ablage `aendern` nicht (Tresor der Pro-App, `native/vault-gate.js`, feste Liste von neun Griffen), läuft es mit
+  `get` und `put`; das Fenster dazwischen ist seit 1.2.8 für den Editor zu (`WFP.dbRuhe`), siehe oben.
   Benutzt von Prüfung, „Großes Dokument“-Frage und Briefkopf (`merken` in `briefkopf-ansicht.js`). Der Wert kommt ZUERST in den
   Arbeitsspeicher (`S.docs`, `S.doc`), sonst überschreibt ihn ein gleichzeitiges Speichern des Editors.
 - ✅ Die übrigen Stellen mit dem alten Muster (Bildbeschreibung, Stapel, Felderkennung, Reinigungs-Vermerk) sind seit 1.2.6 umgestellt, siehe oben.
