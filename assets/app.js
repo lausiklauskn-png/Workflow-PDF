@@ -980,6 +980,7 @@
       ${mitRest.length ? BILDER_INFO : ''}
       <div class="zeile">${mitRest.length ? '<button class="knopf primaer" data-rest="bilder">Als Bilder ausgeben</button>' : ''}${teilbar ? `<button class="knopf${mitRest.length ? '' : ' primaer'}" data-teilen-jetzt>${mitRest.length ? 'Trotzdem weitergeben' : '📤 Jetzt teilen …'}</button>` : ''}<button class="knopf" data-dl>⬇ ${dateien.length > 1 ? 'Als ZIP herunterladen' : 'Herunterladen'}</button><button class="knopf" data-x>Schließen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
+      if (mitRest.length) groesseZeigen(d.querySelector('[data-bilder-groesse]'), dateien.filter(f => f.rest).map(f => ({ doc: (S.doc && S.doc.id === f.quelle ? S.doc : null) || S.docs.find(x => x.id === f.quelle), bytes: () => DB.getFile(f.quelle), m: f.m })).filter(e => e.doc));
       if (mitRest.length) d.querySelector('[data-rest="bilder"]').onclick = () => { zu(); teilenDocs(ids, Object.assign({}, opt, { bilder: mitRest })); };
       const w1 = d.querySelector('[data-ohne-original-teilen]'), w2 = d.querySelector('[data-mit-original-teilen]');
       if (w1) w1.onclick = () => { zu(); merken('ohne'); teilenDocs(ids, { ohneOriginal: true }); };
@@ -1099,6 +1100,7 @@
   // Stelle in n, an der die ersten b.length gefalteten Zeichen enden (Rest des Namens nach dem Titel)
   function lageNach(n, b) { let k = 0; for (let i = 0; i < n.length; i++) { k += ohneZeichen(n[i]).length; if (k >= b.length) return i + 1; } return n.length; }
   async function neuesDok(name, bytes, quelle, folderId, original, pruefen, vorSpeichern) {
+    WFP.dateiPasst(bytes); if (original) WFP.dateiPasst(original.bytes);
     const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
     try { const m = await pdf.getMetadata(); name = nameMitUmlauten(name, m && m.info && m.info.Title); } catch (_) { name = String(name || '').normalize('NFC'); }
     const d = { id: uid(), name, folderId: folderId || null, quelle, createdAt: jetzt(), updatedAt: jetzt(),
@@ -1110,17 +1112,24 @@
     // davon gespeichert wird. Ein abgebrochener Haken schreibt keine Dokumentdaten.
     WFP.PdfRein.vermerken(d, bytes); if (quelle === 'pdf') d.einSumme = await WFP.PdfRein.summe(bytes);
     if (typeof vorSpeichern === 'function') await vorSpeichern(d, { bytes, original });
-    await DB.putFile(d.id, bytes); await DB.put('docs', d); await textAblegen(d.id, text);
+    // Alles oder nichts: scheitert ein Schritt (Platz, Größe), bleibt keine Datei ohne Dokument und kein Dokument ohne Datei liegen
+    const schonDa = !!await DB.get('docs', d.id);   // vorab reservierte Kennung: nie die Datei eines vorhandenen Dokuments wegräumen
+    try {
+      await DB.putFile(d.id, bytes);
+      if (original && EINGANG_QUELLEN.includes(quelle)) await DB.put('files', { id: d.id + ORIGINAL, name: original.name, bytes: original.bytes });
+      await DB.put('docs', d);
+    } catch (e) { if (!schonDa) { try { await DB.del('files', d.id); } catch (_) {} } throw e; }
+    await textAblegen(d.id, text);
     /* Geprüft wird nur auf Knopfdruck (Klaus 2026-10-14: „400 Seiten eines Buches … obwohl nicht
        notwendig, weil die Datei schon mehrfach geprüft wurde"). ⚠ Tafel-Evolution: bis dahin lief die
        Prüfung bei jedem Einlesen. Das Originalfoto wird bis zur Prüfung aufgehoben — im PDF daraus
        fehlen Metadaten, Herkunftsnachweis und die Bildpunkte, die die Prüfung lesen soll. */
-    if (original && EINGANG_QUELLEN.includes(quelle)) await DB.put('files', { id: d.id + ORIGINAL, name: original.name, bytes: original.bytes });
     if (pruefen && EINGANG_QUELLEN.includes(quelle)) pruefungNachholen([d.id]);
     return d;
   }
   // Ein abgelegtes Dokument mit neuem Inhalt: Kennung, Ordner und Anlagedatum bleiben
   async function dokErsetzen(alt, name, bytes) {
+    WFP.dateiPasst(bytes);
     const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
     const d = Object.assign({}, alt, { name: name || alt.name, updatedAt: jetzt(), pruefung: undefined,
       pages: await seitenInfo(pdf), thumb: await vorschaubild(pdf), fields: await vorhandeneFelder(pdf) });
@@ -1434,13 +1443,15 @@
     const inhalt = JSON.stringify({ format: STAND_FORMAT, version: 1, gesichert: jetzt(), doc, pdf: zuB64(bytes) });
     return ausgabeDatei(inhalt, dateiName(doc.name) + '.workfloh.json', 'application/json', [doc.id]);
   }
+  // Name und Grund getrennt: der Grund ist ein eigener Satz und lässt sich übersetzen
+  const fehlerZeile = (name, satz) => `<li>${nm(name)}: <p class="hinweis">${h(satz)}</p></li>`;
   async function staendeEinlesen(dateien, opt = {}) {
     const neu = [], fehler = [];
     for (const f of dateien) {
       try {
         const j = JSON.parse(await f.text());
         if (!j || j.format !== STAND_FORMAT || !j.doc || !j.pdf || !Array.isArray(j.doc.fields)) throw new Error('keine Workfloh-PDF-Arbeitsdatei');
-        const d = j.doc, bytes = ausB64(j.pdf);
+        const d = j.doc, bytes = ausB64(j.pdf); WFP.dateiPasst(bytes);
         const vorhanden = await DB.get('docs', d.id);
         let hinweis = '';
         if (vorhanden && String(vorhanden.updatedAt || '') > String(d.updatedAt || '')) {
@@ -1452,10 +1463,10 @@
         if (typeof opt.vorSpeichern === 'function') await opt.vorSpeichern(d, { bytes, original: null });
         await DB.putFile(d.id, bytes); await DB.put('docs', d);
         neu.push({ d, hinweis });
-      } catch (e) { fehler.push(f.name + ': ' + (e.message || e)); }
+      } catch (e) { fehler.push(fehlerZeile(f.name, WFP.fehlerSatz(e))); }
     }
     await ladeBibliothek();
-    if (fehler.length) dialog(`<h2>Arbeitsstand nicht eingelesen</h2><ul>${fehler.map(x => '<li>' + h(x) + '</li>').join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
+    if (fehler.length) dialog(`<h2>Arbeitsstand nicht eingelesen</h2><ul>${fehler.join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
     if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) await oeffneDok(neu[0].d.id); }
     else if (neu.length) toast('📂 ' + neu.length + ' Arbeitsstände eingelesen');
     return neu.map(item => item.d);
@@ -1498,19 +1509,19 @@
     for (let i = 0; i < liste.length; i++) {
       const f = liste[i]; if (fb) fb.setze(i / liste.length, f.name);
       try {
-        let bytes, quelle = 'pdf', original = null;
+        let bytes, quelle = 'pdf', original = null; WFP.dateiPasst(f.size);   // vor dem Lesen, das kostet sonst mehrfach so viel Speicher
         if (istPdf(f)) bytes = new Uint8Array(await f.arrayBuffer());
         else { original = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }; const b = await bildNormalisieren(f); bytes = await EX.bilderZuPdf([b]); quelle = 'foto'; }
         neu.push(await neuesDok(f.name.replace(/\.[^.]+$/, ''), bytes, quelle, folderId, original, opt.pruefen, opt.vorSpeichern));
       } catch (e) {
         console.error(e);
-        fehler.push(f.name + ': ' + (/password/i.test(e && e.name + e.message) ? 'passwortgeschützt' : (e.message || e)));
+        fehler.push(fehlerZeile(f.name, /password/i.test(e && e.name + e.message) ? 'passwortgeschützt' : WFP.fehlerSatz(e)));
       }
     }
     if (fb) fb.zu();
     if (folderId) S.aktOrdner = folderId;
     await ladeBibliothek(); hops();
-    if (fehler.length) dialog(`<h2>Nicht alles ließ sich einlesen</h2><ul>${fehler.map(x => '<li>' + h(x) + '</li>').join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
+    if (fehler.length) dialog(`<h2>Nicht alles ließ sich einlesen</h2><ul>${fehler.join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
     const msg = neu.length + ' Dokument' + (neu.length === 1 ? '' : 'e') + ' eingelesen' + (uebrig > 0 ? ' · ' + uebrig + ' andere Dateien übersprungen' : '');
     if (opt.still) { toast(msg); return neu; }
     if (neu.length > 1) toast(msg, { text: '🤖 Felder erkennen', tun: () => erkennenDialog(neu.map(d => d.id)) });
@@ -2378,7 +2389,7 @@
         const bytes = S.bytes;
         const basis = await PDFDocument.load(bytes, { ignoreEncryption: true });
         for (const t of teile) { const q = await PDFDocument.load(t, { ignoreEncryption: true }); const kopien = await basis.copyPages(q, q.getPageIndices()); kopien.forEach(p => basis.addPage(p)); }
-        const neu = await basis.save();
+        const neu = await basis.save(); WFP.dateiPasst(neu);
         const pdf = await pdfjsLib.getDocument({ data: neu.slice(0) }).promise;
         const info = await seitenInfo(pdf), weg = await WFP.PdfRein.erledigt(S.doc, neu);
         // Ab hier bis zum Schreiben kein await mehr
@@ -2406,7 +2417,7 @@
       }
     } catch (e) {
       if (sonst && !geschrieben) { console.error(e); try { await sonst('fehler'); return; } catch (_) {} }
-      toast('⚠️ Anhängen fehlgeschlagen: ' + (e.message || e));
+      const satz = WFP.fehlerSatz(e); toast(satz === WFP.zuGross ? '⚠️ ' + satz : '⚠️ Anhängen fehlgeschlagen: ' + satz);
     }
   }
 
@@ -2739,32 +2750,73 @@
   /* Seiten als Bild. Die Formularfelder der Datei kommen vorher heraus (sie stehen im eigenen Feldmodell); Stempel und Notizen des Originals
      bleiben zu sehen. Übersetzung: alles neu, nichts vom Original bleibt. Deckfeld: nur die betroffenen Seiten, an Ort und Stelle —
      die übrigen behalten ihren Text, Lesezeichen und Links zeigen weiter richtig. */
+  async function seiteMalen(pdf, n, felder) {
+    const p = await pdf.getPage(n + 1), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: BILD_DPI / 72 }), c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await p.render({ canvasContext: x, viewport: vp, intent: 'print', annotationMode: 1 }).promise;
+    if (felder) EX.deckenMalen(x, felder, c.width, c.height);
+    const bild = Object.assign(await WFP.Seitenbild.packen(c), { n, seite: [v1.width, v1.height] }); c.width = c.height = 0; p.cleanup(); return bild;
+  }
+  /* „Als Bilder ausgeben“ (alle): Seiten, die nachweislich nichts Fremdes tragen, bleiben PDF-Seiten — nie bei einer Übersetzung, nie unter Deckfeldern */
+  async function bleibendeSeiten(doc, bytes) {
+    if (doc.uebersetzung) return new Set();
+    const gut = await WFP.PdfRein.saubereSeiten(doc, bytes);
+    return new Set([...gut].filter(n => n < doc.pages.length && !doc.fields.some(f => f.page === n && f.decken)));
+  }
+  /* Wie groß wird die Ausgabe als Bilder? Bis zu drei Seiten zur Probe, hochgerechnet. liste = [{ doc, bytes, m }], bytes auch als Funktion */
+  async function bilderGroesse(liste) {
+    let sum = 0;
+    for (const e of liste) {
+      const bytes = typeof e.bytes === 'function' ? await e.bytes() : e.bytes; if (!bytes) continue;
+      const bleibt = await bleibendeSeiten(e.doc, bytes), pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+      try {
+        const n = pdf.numPages, dran = []; for (let i = 0; i < n; i++) if (!bleibt.has(i)) dran.push(i);
+        const probe = [...new Set([dran[0], dran[dran.length >> 1], dran[dran.length - 1]])].filter(i => i != null); let s = 0; for (const i of probe) s += (await seiteMalen(pdf, i)).groesse;
+        sum += (probe.length ? s / probe.length * dran.length : 0) + bytes.length * bleibt.size / n;
+      } finally { pdf.destroy(); }
+    }
+    return sum;
+  }
+  async function groesseZeigen(el, liste) {
+    if (!el || !liste || !liste.length) return;
+    el.textContent = 'Größe wird berechnet …';
+    try { const g = await bilderGroesse(liste); if (el.isConnected) el.innerHTML = `Als Bilder wird die Ausgabe etwa <b>${mbText(g)}</b> groß.${g > 20 * 1048576 ? ' <span>Für eine E-Mail ist das meist zu viel.</span>' : ''}`; }
+    catch (e) { console.warn('Größe', e); if (el.isConnected) el.textContent = ''; }
+  }
   async function alsBilder(doc, bytes, m, alle) {
-    const L = window.PDFLib, N = s => L.PDFName.of(s), ganz = !!(alle || doc.uebersetzung);
+    const bleibt = alle ? await bleibendeSeiten(doc, bytes) : new Set();
+    if (!bleibt.size) return bilderBauen(doc, bytes, m, alle, bleibt);
+    const r = await bilderBauen(doc, bytes, m, alle, bleibt);
+    return WFP.PdfRein.grundVon(r.bytes) ? bilderBauen(doc, bytes, m, alle, new Set()) : r;   // zusammen doch nicht sauber: dann alles als Bild
+  }
+  async function bilderBauen(doc, bytes, m, alle, bleibt) {
+    const L = window.PDFLib, N = s => L.PDFName.of(s), ganz = !!(alle || doc.uebersetzung), roh = bytes;
     if (m !== 'original') { const q = await L.PDFDocument.load(bytes, { ignoreEncryption: true }), form = q.getForm(); for (const f of form.getFields()) { try { form.removeField(f); } catch (_) { /* bleibt zu sehen, exportieren meldet es */ } } bytes = await q.save(); }
-    const deckt = f => f.decken && f.type !== 'check', betroffen = n => ganz || doc.fields.some(f => f.page === n && (m === 'vorlage' ? deckt(f) : deckfeld(f)));
+    const deckt = f => f.decken && f.type !== 'check', betroffen = n => ganz ? !bleibt.has(n) : doc.fields.some(f => f.page === n && (m === 'vorlage' ? deckt(f) : deckfeld(f)));
     const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, bilder = [], pages = doc.pages.slice();
+    const viele = pdf.numPages > 8 && !document.querySelector('.fortschritt') ? fortschritt('Seiten werden zu Bildern') : null;
     try {
       for (let n = 0; n < pdf.numPages; n++) {
         if (!betroffen(n)) continue;
-        const p = await pdf.getPage(n + 1), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: BILD_DPI / 72 }), c = document.createElement('canvas');
-        c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-        await p.render({ canvasContext: x, viewport: vp, intent: 'print', annotationMode: 1 }).promise;
-        if (m !== 'original') EX.deckenMalen(x, doc.fields.filter(f => f.page === n), c.width, c.height);
-        bilder.push({ n, bytes: new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9))).arrayBuffer()), seite: [v1.width, v1.height] });
-        pages[n] = Object.assign({}, doc.pages[n], { w: v1.width, h: v1.height, t: [1, 0, 0, -1, 0, v1.height], rot: 0 });   // aufrecht, die Felder sitzen wie auf der angezeigten Seite
-        c.width = c.height = 0; p.cleanup();
+        if (viele) viele.setze(n / pdf.numPages, 'Seite ' + (n + 1) + ' von ' + pdf.numPages);
+        const b = await seiteMalen(pdf, n, m !== 'original' && doc.fields.filter(f => f.page === n)); bilder.push(b);
+        pages[n] = Object.assign({}, doc.pages[n], { w: b.seite[0], h: b.seite[1], t: [1, 0, 0, -1, 0, b.seite[1]], rot: 0 });   // aufrecht, die Felder sitzen wie auf der angezeigten Seite
       }
-    } finally { pdf.destroy(); }
+    } finally { pdf.destroy(); if (viele) viele.zu(); }
     const neu = Object.assign({}, doc, { pages });
-    if (ganz) return { doc: neu, bytes: await EX.bilderZuPdf(bilder) };
+    if (ganz) {   // ein neues PDF: nur Bilder und die nachweislich sauberen Seiten
+      const z = await L.PDFDocument.create(), q = bleibt.size ? await L.PDFDocument.load(roh, { ignoreEncryption: true, updateMetadata: false }) : null, nummern = [...bleibt].sort((a, b) => a - b);
+      const kopien = q ? await z.copyPages(q, nummern) : [], bildVon = new Map(bilder.map(b => [b.n, b]));
+      for (let n = 0; n < pages.length; n++) { const b = bildVon.get(n); if (b) await WFP.Seitenbild.zeichnen(z, z.addPage(b.seite), b, ...b.seite); else if (bleibt.has(n)) z.addPage(kopien[nummern.indexOf(n)]); }
+      z.setProducer('Workfloh PDF'); return { doc: neu, bytes: await z.save() };
+    }
     const z = await L.PDFDocument.load(bytes, { ignoreEncryption: true });
     ['StructTreeRoot', 'MarkInfo'].forEach(k => z.catalog.delete(N(k)));   // die Vorlese-Struktur wiederholt den alten Text
     for (const b of bilder) {
       const s = z.getPage(b.n), k = s.node; for (const [name] of k.entries()) if (name !== N('Type') && name !== N('Parent')) k.delete(name);
       for (const box of ['MediaBox', 'CropBox']) k.set(N(box), z.context.obj([0, 0, b.seite[0], b.seite[1]]));
       k.set(N('Rotate'), z.context.obj(0)); k.set(N('Resources'), z.context.obj({}));
-      s.drawImage(await z.embedJpg(b.bytes), { x: 0, y: 0, width: b.seite[0], height: b.seite[1] });
+      await WFP.Seitenbild.zeichnen(z, s, b, b.seite[0], b.seite[1]);
     }
     return { doc: neu, bytes: await z.save() };
   }
@@ -2780,13 +2832,14 @@
     return r;
   }
   /* Vor dem Weitergeben fragen, nicht hinterher melden. → 'bilder' (Seiten neu als Bild bauen: danach steckt nichts Altes mehr darin), true (trotzdem),
-     false (abbrechen). Ohne Warnung in den Hinweisen sofort true. Auch für die Pro-Hülle: WFP.pdfRestFrage. */
+     false (abbrechen). Ohne Warnung in den Hinweisen sofort true. Auch für die Pro-Hülle: WFP.pdfRestFrage.
+     liste (wahlweise) = [{ doc, bytes, m }]: dann steht im Fenster, wie groß die Ausgabe als Bilder etwa wird (WFP.bilderGroesse). */
   const restWarnt = hinweise => (hinweise || []).filter(x => x.includes(WFP.PdfRein.WARNUNG));
-  const BILDER_INFO = '<details class="hinweis" data-bilder-info><summary>ⓘ Als Bilder ausgeben</summary><p>Jede Seite wird neu als Bild gebaut, dann ist nichts Gelöschtes mehr darin. Gedruckter Text lässt sich danach nicht mehr markieren oder durchsuchen, Formularfelder des Originals nicht mehr ausfüllen. Das Original in der App bleibt unverändert.</p></details>';
-  const restFrage = hinweise => !restWarnt(hinweise).length ? Promise.resolve(true) : new Promise(res => {
+  const BILDER_INFO = '<details class="hinweis" data-bilder-info><summary>ⓘ Als Bilder ausgeben</summary><p>Die Seiten werden neu als Bild gebaut, dann ist nichts Gelöschtes mehr darin. Nur Seiten, die nachweislich sauber sind, bleiben, wie sie sind. Auf den Bildern lässt sich gedruckter Text nicht mehr markieren oder durchsuchen, Formularfelder des Originals sind nicht mehr auszufüllen. Das Original in der App bleibt unverändert.</p></details><p class="hinweis" data-bilder-groesse></p>';
+  const restFrage = (hinweise, liste) => !restWarnt(hinweise).length ? Promise.resolve(true) : new Promise(res => {
     const raus = w => { zu(); res(w); }, zu = dialog(`<h2>⚠ Nicht aufgeräumt</h2>${restWarnt(hinweise).map(x => '<p>' + h(x) + '</p>').join('')}${BILDER_INFO}
       <div class="zeile"><button class="knopf primaer" data-rest="bilder">Als Bilder ausgeben</button><button class="knopf" data-rest="trotzdem">Trotzdem weitergeben</button><button class="knopf" data-rest="nein">Abbrechen</button></div>`, d => {
-      d.querySelectorAll('[data-rest]').forEach(b => { b.onclick = () => raus(b.dataset.rest === 'bilder' ? 'bilder' : b.dataset.rest === 'trotzdem'); }); d.querySelector('[data-rest="bilder"]').focus();
+      d.querySelectorAll('[data-rest]').forEach(b => { b.onclick = () => raus(b.dataset.rest === 'bilder' ? 'bilder' : b.dataset.rest === 'trotzdem'); }); d.querySelector('[data-rest="bilder"]').focus(); groesseZeigen(d.querySelector('[data-bilder-groesse]'), liste);
       // Mit Esc oder daneben getippt geschlossen = abgebrochen
       const g = d.parentElement, mo = new MutationObserver(() => { if (!g.isConnected) { mo.disconnect(); res(false); } }); mo.observe($('modals'), { childList: true }); });
   });
@@ -2808,7 +2861,7 @@
     r.hinweise = [...new Set(vorher.concat(r.hinweise || []))]; return r;
   }
   Object.assign(WFP, { pdfRestMerken: restMerken, verdeckterText, verdecktSatz, verdecktMerken, ausgabeOhneOriginal: (d, bytes, m) => ausgabeBytes(d, bytes, m, { ohneOriginal: true }),
-    ausgabeAlsBilder: (d, bytes, m) => ausgabeBytes(d, bytes, m, { alsBilder: true }), pdfRestFrage: restFrage });
+    ausgabeAlsBilder: (d, bytes, m) => ausgabeBytes(d, bytes, m, { alsBilder: true }), pdfRestFrage: restFrage, bilderGroesse });
   /* Einen ganzen Ordner ausgeben (Klaus 2026-09-26: „dass der Ordner als Ganzes mit den
      integrierten PDFs freigegeben werden kann"). Reihenfolge = die gewählte Sortierung.
      Drei Wege: ZIP (ein Ordner, jede Datei einzeln), alle Dateien teilen, oder zu EINEM PDF
@@ -2854,7 +2907,7 @@
           };
           await bauen(mitRest);
           // Gefragt wird vor dem Zusammensetzen; nur die betroffenen Dokumente werden zu Bildern
-          const rest = await restFrage(hinweise); if (!rest) { fb.zu(); return; }
+          const rest = await restFrage(hinweise, docs.filter(x => mitRest.has(x.id)).map(x => ({ doc: x, bytes: () => DB.getFile(x.id), m }))); if (!rest) { fb.zu(); return; }
           if (rest === 'bilder') await bauen(new Set(mitRest));
           fb.setze(0.95, 'Datei wird gebaut …');
           let aus;
@@ -2912,7 +2965,7 @@
           }
           let { bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m, { ohneOriginal: ohne });
           if (haken && m !== 'druck' && verdeckterText(doc, m)) await verdecktMerken(doc.id, ohne ? 'ohne' : 'mit');
-          const rest = await restFrage(hinweise); if (!rest) return;
+          const rest = await restFrage(hinweise, [{ doc, bytes: sourceBytes, m: m === 'druck' ? 'fest' : m }]); if (!rest) return;
           if (rest === 'bilder') ({ bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m, { alsBilder: true }));
           const zusatz = { fest: '', ausfuellbar: ' (ausfuellbar)', vorlage: ' (Vorlage)', druck: '' }[m];
           if (m === 'druck') {

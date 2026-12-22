@@ -97,6 +97,12 @@
     return d;
   }
 
+  /* Der Browser speichert keinen Eintrag über 133 169 152 Byte (Chrome, gemessen). Eine Ablage mit eigener Grenze setzt WFP.maxDatei. Gefragt wird VOR
+     dem Schreiben, damit nichts halb liegen bleibt; meldet die Ablage selbst „zu groß“, macht fehlerSatz denselben Satz daraus. */
+  const ZU_GROSS = 'Die Datei ist zu groß für diese App, höchstens rund 130 MB. Teile sie vorher auf.';
+  function dateiPasst(bytes) { const n = typeof bytes === 'number' ? bytes : bytes ? bytes.byteLength || bytes.length || 0 : 0; if (n > window.WFP.maxDatei) throw Object.assign(new Error(ZU_GROSS), { zuGross: true }); }
+  const fehlerSatz = e => (e && (e.zuGross || /too large|maximum .*size/i.test(String(e.message || e)))) ? ZU_GROSS : (e && e.message) || String(e);
+
   const DB = {
     aendern,
     all: store => tx(store, 'readonly', st => st.getAll()),
@@ -110,7 +116,7 @@
     // Wer eine Datei löscht, löscht ihr aufgehobenes Originalfoto mit (app.js, Prüfung auf Knopfdruck)
     del: (store, id) => tx(store, 'readwrite', st => { st.delete(id); if (store === 'files' && !String(id).endsWith('~original')) st.delete(id + '~original'); })
       .then(r => (store === 'files' ? abgeleitetWeg(id).then(() => r) : r)),
-    async putFile(id, bytes) { await DB.put('files', { id, bytes }); await abgeleitetWeg(id); },
+    async putFile(id, bytes) { dateiPasst(bytes); await DB.put('files', { id, bytes }); await abgeleitetWeg(id); },
     async getFile(id) { const r = await DB.get('files', id); return r ? r.bytes : null; },
     async persist() {
       try { if (navigator.storage && navigator.storage.persist) return await navigator.storage.persist(); } catch (_) {}
@@ -119,6 +125,10 @@
   };
   window.WFP = window.WFP || {};
   window.WFP.DB = DB;
+  window.WFP.maxDatei = 130e6;
+  window.WFP.dateiPasst = dateiPasst;
+  window.WFP.fehlerSatz = fehlerSatz;
+  window.WFP.zuGross = ZU_GROSS;
   window.WFP.dbAendern = dbAendern;
   window.WFP.dbRuhe = dbRuhe;
   window.WFP.speicherFrist = 30000;
