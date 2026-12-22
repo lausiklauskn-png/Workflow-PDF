@@ -1777,13 +1777,22 @@
   function speichern() { if (!S.doc) return; S.doc.updatedAt = jetzt(); clearTimeout(_st); _st = setTimeout(speichernJetzt, 350); }
   /* Ein Speichern nach dem anderen (1.2.8): dauert das Schreiben Sekunden (Tresor), kam sonst ein früheres nach einem späteren an und legte
      den älteren Stand obenauf. Wartet für dasselbe Dokument schon eines, genügt das: es schreibt den Stand von dann.
-     sofort: beim Verlassen der Seite nicht anstehen — die eigene Datenbank hält die Reihenfolge selbst ein, eine andere Ablage (ohne aendern) nicht. */
-  let _ende = null, _wartet = null;
+     sofort: beim Verlassen der Seite nicht anstehen — die eigene Datenbank hält die Reihenfolge selbst ein, eine andere Ablage (ohne aendern) nicht.
+     Schlägt ein Speichern fehl oder hängt es länger als WFP.speicherFrist, wird das gesagt und das nächste läuft trotzdem. Kommt ein hängendes doch noch an,
+     nachdem Neueres geschrieben wurde, wird der heutige Stand noch einmal geschrieben: es darf nicht obenauf liegen bleiben. */
+  let _ende = null, _wartet = null; const SCHREIBNR = new Map();   // je Dokument: das wievielte Schreiben zuletzt begonnen hat
   function speichernJetzt(sofort) { const lauf = speichernLauf(sofort); _sp = Promise.all([_sp, lauf]); return lauf; }
-  function speichernLauf(sofort) {
-    clearTimeout(_st); _st = null; const d = S.doc; if (!d) return Promise.resolve();
+  function speichernLauf(sofort) { clearTimeout(_st); _st = null; return S.doc ? dokSchreiben(S.doc, sofort) : Promise.resolve(); }
+  function dokSchreiben(d, sofort) {
     const nach = sofort === true && typeof DB.aendern === 'function' ? null : _ende; if (nach && _wartet && _wartet.d === d) return _wartet.lauf;
-    const w = { d }, schreiben = async () => { if (_wartet === w) _wartet = null; const st = d.updatedAt; try { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r; await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } };
+    const w = { d }, schreiben = async () => { if (_wartet === w) _wartet = null; const st = d.updatedAt;
+      const tun = (async () => { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r; w.nr = (SCHREIBNR.get(d.id) || 0) + 1; SCHREIBNR.set(d.id, w.nr); await DB.put('docs', d); notstandErledigt(d.id, st); })();
+      try {
+        if (await WFP.mitFrist(tun)) return;
+        toast('⚠️ Das Speichern dauert ungewöhnlich lange. Bitte die App offen lassen.'); notstandSichern(d);
+        tun.then(() => { if (w.nr !== SCHREIBNR.get(d.id)) return dokSchreiben(S.doc && S.doc.id === d.id ? S.doc : d); }).catch(e => console.warn('spätes Speichern', e));
+      } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + (e && e.message || e)); notstandSichern(d); }
+    };
     if (nach) _wartet = w;
     const lauf = w.lauf = (nach ? nach.then(schreiben) : schreiben()).finally(() => { if (_ende === lauf) _ende = null; });
     return _ende = lauf;
@@ -1793,10 +1802,8 @@
      Verstecken und Verlassen der Seite liegt deshalb zusätzlich ein synchroner Schnappschuss der Felder in localStorage; beim
      nächsten Start wird er eingespielt, wenn er neuer ist als das gespeicherte Dokument, und danach gelöscht. */
   const NOTSTAND_KEY = 'wfpdf_notstand_v1';
-  function notstandSchreiben() {
-    if (!S.doc) return;
-    try { localStorage.setItem(NOTSTAND_KEY, JSON.stringify({ id: S.doc.id, updatedAt: S.doc.updatedAt || '', name: S.doc.name, fields: S.doc.fields })); } catch (_) {}
-  }
+  function notstandSichern(d) { try { localStorage.setItem(NOTSTAND_KEY, JSON.stringify({ id: d.id, updatedAt: d.updatedAt || '', name: d.name, fields: d.fields })); } catch (_) {} }
+  function notstandSchreiben() { if (S.doc) notstandSichern(S.doc); }
   function notstandErledigt(id, stand) {
     try { const n = JSON.parse(localStorage.getItem(NOTSTAND_KEY) || 'null'); if (n && n.id === id && (n.updatedAt || '') <= (stand || '')) localStorage.removeItem(NOTSTAND_KEY); } catch (_) {}
   }

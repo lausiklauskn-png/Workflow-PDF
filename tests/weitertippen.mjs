@@ -14,6 +14,8 @@
    J  jedes Schreiben dauert 2–6 s (gedrosselter Rechner), es wird ohne Pause weitergetippt: das Dokument geht auf, nichts fehlt, kein älterer Stand
       kommt nach einem neueren an
    K  Einlesen, während ein anderes Dokument offen ist: danach ist das eingelesene offen
+   L  ein Speichern schlägt fehl, hängt für immer oder kommt viel zu spät an: es wird gesagt, das nächste läuft, zuletzt gilt der neueste Stand;
+      Verlassen der Seite, während langsam geschrieben wird: nach dem Neuladen steht alles da
    WURZEL=<Ordner> prüft einen anderen Stand. Gegenprobe: node tests/gegenprobe_weitertippen.mjs */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -214,6 +216,33 @@ await teil('J', async () => {
 await teil('K', async () => {
   await vorbereiten(); const r = await page.evaluate(async A => { const S = window.__wfpdf.S, d = await PDFLib.PDFDocument.create(); d.addPage([595, 842]); const vor = S.doc.id === A, [n] = await window.__wfpdf.importDateien([new File([await d.save()], 'Erfundenes-C.pdf', { type: 'application/pdf' })], null, {}); return { vor, offen: S.doc && S.doc.id === n.id, seiten: document.querySelectorAll('#seiten > .seite').length }; }, A);
   gleich('K: eingelesen, während A offen ist: nach dem Einlesen ist das neue Dokument offen, nicht mehr A', r, { vor: true, offen: true, seiten: 1 });
+});
+await teil('L', async () => {
+  /* art: fehler = das erste Schreiben von A schlägt fehl · hängt = es wird nie fertig · spät = es kommt erst an, wenn loslassen() ruft; ohneAendern: eine Ablage wie in der Pro-App */
+  const stören = (art, ohneAendern) => page.evaluate(({ A, art, ohneAendern }) => { const D = WFP.DB, p = D.put, ae = D.aendern; let erst = true; window.__meldungen = []; const t = document.getElementById('toast'); window.__mo = new MutationObserver(() => window.__meldungen.push(t.textContent)); window.__mo.observe(t, { childList: true, characterData: true, subtree: true });
+    window.__alteFrist = WFP.speicherFrist; WFP.speicherFrist = 1200; if (ohneAendern) D.aendern = undefined;
+    D.put = async function (st, w) { if (st !== 'docs' || w.id !== A || !erst) return p.apply(D, arguments); erst = false; const k = JSON.parse(JSON.stringify(w)); if (art === 'fehler') throw new Error('Probe: Speicher voll'); await new Promise(r => { window.__los = r; }); window.__spät = k.fields[0].value; return p.call(D, st, k); };
+    window.__heil = () => { D.put = p; D.aendern = ae; WFP.speicherFrist = window.__alteFrist; window.__mo.disconnect(); }; }, { A, art, ohneAendern });
+  const wert = async () => (await page.evaluate(async A => (await WFP.DB.get('docs', A)).fields[0].value, A));
+  for (const [art, satz] of [['fehler', /Speichern fehlgeschlagen/], ['hängt', /dauert ungewöhnlich lange/]]) {
+    await vorbereiten(); await insFeld(); await stören(art, art === 'hängt'); await tippen('Mara'); await page.waitForTimeout(600); await tippen(' Testfeld');
+    ok(`L: ein Speichern (${art}): es wird gesagt, und das nächste läuft`, await bis(wert, 'Mara Testfeld') === 'Mara Testfeld' && satz.test((await page.evaluate(() => window.__meldungen)).join('|')), [await wert(), await page.evaluate(() => window.__meldungen)]);
+    const offen = await page.evaluate(async B => { await Promise.race([window.__wfpdf.oeffneDok(B), new Promise(r => setTimeout(r, 8000))]); return window.__wfpdf.S.doc.id; }, B); await page.evaluate(() => window.__heil());
+    gleich(`L: … und ein anderes Dokument geht danach auf (${art})`, offen, B);
+  }
+  await vorbereiten(); await insFeld(); await stören('spät'); await tippen('Mara'); await page.waitForTimeout(600); await tippen(' Testfeld'); await bis(wert, 'Mara Testfeld');
+  await page.evaluate(() => window.__los()); await page.waitForFunction(() => window.__spät !== undefined); await page.waitForTimeout(800);
+  gleich('L: das hängende Schreiben kommt doch noch an, mit altem Stand: danach gilt wieder der neueste', [await page.evaluate(() => window.__spät), await bis(wert, 'Mara Testfeld')], ['Mara', 'Mara Testfeld']); await page.evaluate(() => window.__heil());
+  // Eine hängende Änderung über dbAendern (get und put) hält den Editor nicht für immer auf
+  await vorbereiten(); await insFeld(); await stören('hängt', true); await page.evaluate(A => { WFP.dbAendern(WFP.DB, 'docs', A, d => { d.probeAngabe = 1; }); }, A); await tippen('Mara Testfeld');
+  gleich('L: eine Änderung im Hintergrund hängt: der Editor speichert trotzdem', await bis(wert, 'Mara Testfeld'), 'Mara Testfeld'); await page.evaluate(() => window.__heil());
+  // Verlassen der Seite: das erste Schreiben läuft noch, der Rest steht an
+  for (const ohneAendern of [false, true]) {
+    await vorbereiten(); await insFeld(); await page.evaluate(ohne => { const D = WFP.DB, p = D.put; if (ohne) D.aendern = undefined; D.put = async function (st, w) { if (st !== 'docs') return p.apply(D, arguments); const k = JSON.parse(JSON.stringify(w)); await new Promise(r => setTimeout(r, 1500)); return p.call(D, st, k); }; }, ohneAendern);
+    await tippen('Mara'); await page.waitForTimeout(600); await tippen(' Testfeld'); await page.waitForTimeout(1200);   // „Mara“ ist inzwischen geschrieben, der Rest noch nicht
+    await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.WFP && window.WFP.DB, null, { timeout: 30000 });
+    gleich(`L: Seite verlassen, während langsam geschrieben wird${ohneAendern ? ' (Ablage ohne aendern)' : ''}: nach dem Neuladen steht alles da`, await bis(wert, 'Mara Testfeld'), 'Mara Testfeld');
+  }
 });
 ok('keine Skriptfehler, nichts in der Konsole', !fehler.length, fehler);
 await browser.close(); srv.close();

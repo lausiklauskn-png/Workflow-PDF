@@ -67,6 +67,12 @@
      dann mit get und put, eine Änderung nach der anderen. Zwischen beiden darf der Editor nicht speichern, sonst schriebe das put
      den Stand davor zurück (in der CI gesehen, 2026-12-22): er wartet auf dbRuhe(). null = es läuft nichts, also ohne Warten
      speichern — beim Schließen der Seite zählt jeder Augenblick. */
+  /* Wartet höchstens WFP.speicherFrist ms: true = fertig, false = hängt noch. Ein Fehler kommt als Fehler heraus. Nichts darf hinter einem Schreiben,
+     das nie fertig wird, für immer anstehen (1.2.8). 30 s sind gewählt; ein Tresor braucht am langsamen Gerät Sekunden. */
+  function mitFrist(p) {
+    let uhr; const ab = new Promise(r => { uhr = setTimeout(() => r(false), window.WFP.speicherFrist); });
+    return Promise.race([Promise.resolve(p).then(() => true), ab]).finally(() => clearTimeout(uhr));
+  }
   let _rueckfall = Promise.resolve(), _offen = 0;
   const dbRuhe = () => (_offen ? _rueckfall : null);
   function dbAendern(db, store, id, fn) {
@@ -75,8 +81,8 @@
     const lauf = _rueckfall.then(async () => {
       const d = await db.get(store, id); if (!d || fn(d) === false) return null;
       await db.put(store, d); return d;
-    }).finally(() => { _offen--; });
-    _rueckfall = lauf.catch(() => {});
+    });
+    _rueckfall = mitFrist(lauf).catch(() => {}).finally(() => { _offen--; });
     return lauf;
   }
   /* Angaben eines Dokuments setzen, das zugleich im Arbeitsspeicher liegt (1.2.6): in der Liste der Bibliothek (S.docs), im Editor
@@ -115,5 +121,7 @@
   window.WFP.DB = DB;
   window.WFP.dbAendern = dbAendern;
   window.WFP.dbRuhe = dbRuhe;
+  window.WFP.speicherFrist = 30000;
+  window.WFP.mitFrist = mitFrist;
   window.WFP.dokSetzen = dokSetzen;
 })();
