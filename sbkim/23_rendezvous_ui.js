@@ -194,6 +194,16 @@
         "In this browser there is NO identifier stored for this app yet.\n",
       "In diesem Browser liegt schon eine Kennung. Einspielen ERSETZT sie durch die aus der Datei.\nDie jetzige Kennung ist danach weg — andere Knoten kennen wieder die alte.":
         "There is already an identifier in this browser. Playing a backup in REPLACES it with the one from the file.\nThe present identifier is gone afterwards — other nodes will know the old one again.",
+      "Gesperrt: ":
+        "Locked: ",
+      "von dieser App abgeschaltet":
+        "switched off by this app",
+      "keine Maske geladen (Modul 25)":
+        "no mask loaded (module 25)",
+      "keine Namensliste für die Maske":
+        "no list of names for the mask",
+      "Match-Modul ohne Maske":
+        "match module without a mask",
       "KI bewertet die Antworten (eigener Schlüssel)":
         "An AI judges the answers (your own key)",
       " ⚠ unbestätigt (nicht unterschrieben)":
@@ -468,8 +478,8 @@
         "completes it — or step 2 in the seal, “Create spore”.",
       "— Bedeutungs-Suche: sein Knoten hat in SEINEM Buch nach deinem Sinn gesucht.":
         "— Search by meaning: its node searched ITS own book for your sense.",
-      "— Beurteilt nach Bedeutung (✓ = passt). Nur die Titel gingen an den KI-Anbieter; dein Schlüssel blieb im Browser.":
-        "— Judged by meaning (✓ = fits). Only the titles went to the AI provider; your key stayed in the browser.",
+      "— Beurteilt nach Bedeutung (✓ = passt). Frage und Titel gingen verdeckt an den KI-Anbieter; dein Schlüssel blieb im Browser.":
+        "— Judged by meaning (✓ = fits). The question and the titles went to the AI provider in masked form; your key stayed in the browser.",
       "„Spore erzeugen“. Danach lässt sie sich sichern.":
         "“Create spore”. After that it can be backed up.",
       "• Alt-Topf „sbkim“ gelöscht: ":
@@ -1109,7 +1119,7 @@
   // Schlüssel / bei Fehler bleibt die rohe Cosinus-Reihenfolge. Der
   // 0.80-Andock-Riegel (Modul 05) ist davon UNBERÜHRT — reine Anzeige.
   var kiOn = false, kiProvider = "", kiKey = "";
-  var kiToggleEl = null, kiProvSelEl = null, kiKeyEl = null, kiKeyLinkEl = null;
+  var kiToggleEl = null, kiSperrEl = null, kiProvSelEl = null, kiKeyEl = null, kiKeyLinkEl = null;
   var kiSaveBtnEl = null, kiUnlockBtnEl = null;   // 🔒 im Tresor merken / 🔓 entsperren (Modul 20)
   // Anbieter → Seite, auf der man seinen EIGENEN Schlüssel holt. Fremdnutzer-
   // Hilfe (Klaus 2026-07-11): wählt jemand den KI-Richter und hat noch keinen
@@ -1695,20 +1705,107 @@
       st.id = RDV_STIL_ID;
       st.textContent =
         "@media (max-width: 560px){" +
-        "#sbkim-rdv-btn[data-ecke-unten=\"1\"]{bottom:78px !important;}" +
+        "#sbkim-rdv-btn[data-ecke-unten=\"1\"]{bottom:78px !important;bottom:calc(78px + " + SICHER_CSS.unten + ") !important;}" +
         "}";
       d.head.appendChild(st);
     } catch (e) { /* fail-soft: ohne die Regel ueberlappt es nur wieder */ }
   }
 
+  // ---- Sicherer Bereich und offene Fenster (2026-12-22) ----
+  // Die Tasten und Leisten des Handys: env(safe-area-inset-*) und, für Hüllen,
+  // die es als Variable setzen, --safe-area-inset-*. Die App kann
+  // --sicher-oben/-unten/-links/-rechts selbst vorgeben.
+  function sicherAusdruck(seite, env) {
+    return "var(--sicher-" + seite + ", max(env(safe-area-inset-" + env + ", 0px), var(--safe-area-inset-" + env + ", 0px)))";
+  }
+  var SICHER_CSS = {
+    oben: sicherAusdruck("oben", "top"), unten: sicherAusdruck("unten", "bottom"),
+    links: sicherAusdruck("links", "left"), rechts: sicherAusdruck("rechts", "right"),
+  };
+  function sichereRaender() {
+    var n = { oben: 0, unten: 0, links: 0, rechts: 0 };
+    var d = global.document;
+    if (!d || !d.body || !d.createElement || typeof global.getComputedStyle !== "function") return n;
+    try {
+      var p = d.createElement("div");
+      p.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
+        "padding-top:" + SICHER_CSS.oben + ";padding-bottom:" + SICHER_CSS.unten + ";" +
+        "padding-left:" + SICHER_CSS.links + ";padding-right:" + SICHER_CSS.rechts;
+      d.body.appendChild(p);
+      var cs = global.getComputedStyle(p);
+      n = { oben: parseFloat(cs.paddingTop) || 0, unten: parseFloat(cs.paddingBottom) || 0,
+            links: parseFloat(cs.paddingLeft) || 0, rechts: parseFloat(cs.paddingRight) || 0 };
+      d.body.removeChild(p);
+    } catch (_e) { /* fail-soft: keine Ränder */ }
+    return n;
+  }
+  // Der z-index des am tiefsten liegenden offenen Fensters der Seite:
+  // null = keines offen, "auto" = eines ohne eigenen z-index.
+  function fensterEbene(eigene) {
+    var d = global.document;
+    if (!d || typeof d.querySelectorAll !== "function" || typeof global.getComputedStyle !== "function") return null;
+    var tiefste = null;
+    try {
+      var liste = d.querySelectorAll('dialog[open],[aria-modal="true"],[role="dialog"]');
+      for (var i = 0; i < liste.length; i++) {
+        var f = liste[i];
+        if (eigene.some(function (e) { return e && (e === f || (e.contains && e.contains(f))); })) continue;
+        if (!f.getClientRects || !f.getClientRects().length) continue;
+        var cs = global.getComputedStyle(f);
+        if (cs.visibility === "hidden" || cs.opacity === "0") continue;
+        var z = "auto";
+        for (var k = f; k && k !== d.body && k.nodeType === 1; k = k.parentNode) {
+          var v = parseInt(global.getComputedStyle(k).zIndex, 10);
+          if (isFinite(v)) z = v;          // der äußerste Stapel zählt
+        }
+        if (z === "auto") return "auto";
+        if (tiefste === null || z < tiefste) tiefste = z;
+      }
+    } catch (_e) { return null; }
+    return tiefste;
+  }
+  function unterFenster(node, basis, ebene) {
+    if (!node || !node.style) return;
+    var z = String(typeof ebene === "number" ? Math.max(0, Math.min(basis, ebene - 1)) : basis);
+    var sicht = ebene === "auto" ? "hidden" : "";
+    if (node.style.zIndex !== z) node.style.zIndex = z;
+    if (sicht) { node.setAttribute("data-sbkim-weggeduckt", ""); node.style.visibility = sicht; }
+    else if (node.getAttribute && node.getAttribute("data-sbkim-weggeduckt") !== null) {
+      node.removeAttribute("data-sbkim-weggeduckt"); node.style.visibility = "";
+    }
+  }
+  // Ruft `dann`, sobald sich an der Seite etwas ändert (höchstens einmal je Bild).
+  function beobachteFenster(dann) {
+    var d = global.document;
+    if (!d || !d.body || typeof global.MutationObserver !== "function") return;
+    var geplant = false;
+    try {
+      new global.MutationObserver(function () {
+        if (geplant) return;
+        geplant = true;
+        (global.requestAnimationFrame || global.setTimeout)(function () { geplant = false; dann(); });
+      }).observe(d.body, { subtree: true, childList: true, attributes: true,
+        attributeFilter: ["open", "hidden", "class", "style", "aria-hidden", "aria-modal"] });
+    } catch (_e) { /* fail-soft */ }
+    dann();
+  }
+
+  var RDV_Z_BLASE = 9990, RDV_Z_FELD = 9991;   // unter den Dialogen der Seite
+  function wegVorFenstern() {
+    var ebene = fensterEbene([btnEl, panelEl]);
+    unterFenster(btnEl, RDV_Z_BLASE, ebene);
+    unterFenster(panelEl, RDV_Z_FELD, ebene);
+  }
+
   function cornerCss(corner, panel) {
     var off = panel ? "64px" : "14px";
+    function ab(px, seite) { return "calc(" + px + " + " + SICHER_CSS[seite] + ")"; }
     switch (corner) {
-      case "br": return "right:14px;bottom:" + off;
-      case "tl": return "left:14px;top:" + off;
-      case "tr": return "right:14px;top:" + off;
+      case "br": return "right:" + ab("14px", "rechts") + ";bottom:" + ab(off, "unten");
+      case "tl": return "left:" + ab("14px", "links") + ";top:" + ab(off, "oben");
+      case "tr": return "right:" + ab("14px", "rechts") + ";top:" + ab(off, "oben");
       case "bl":
-      default: return "left:14px;bottom:" + off;
+      default: return "left:" + ab("14px", "links") + ";bottom:" + ab(off, "unten");
     }
   }
 
@@ -1808,6 +1905,16 @@
     if (w + 8 <= vw) { loX = 4; hiX = Math.max(loX, vw - w - 4); }   // passt → ganz sichtbar
     else { loX = Math.min(4, KEEP - w); hiX = Math.max(loX, vw - KEEP); } // breiter als der Schirm
     var loY = 4, hiY = Math.max(loY, vh - KEEP);
+    // Handy-Ränder verengen das Fenster; die Blase bleibt ganz sichtbar,
+    // das hohe Feld darf weiter unten überstehen.
+    var r = sichereRaender();
+    if (w + 8 + r.links + r.rechts <= vw) {
+      loX = Math.max(loX, 4 + r.links); hiX = Math.max(loX, Math.min(hiX, vw - r.rechts - w - 4));
+    }
+    loY += r.oben; hiY = Math.max(loY, hiY - r.unten);
+    if (node && node === btnEl && node.offsetHeight) {
+      hiY = Math.max(loY, Math.min(hiY, vh - r.unten - node.offsetHeight - 4));
+    }
     return { x: Math.min(Math.max(loX, x), hiX), y: Math.min(Math.max(loY, y), hiY) };
   }
   function applyPos(node, p) {
@@ -1985,10 +2092,12 @@
     var k = obereKante();
     var vw = global.innerWidth || 1024;
     var w = (node && node.offsetWidth) || 60, h = (node && node.offsetHeight) || 32;
-    var a = Math.min(ob.abstand, Math.max(0, vw - w - 4));
+    var rand = sichereRaender();
+    var a = Math.max(ob.seite === "links" ? rand.links : rand.rechts,
+      Math.min(ob.abstand, Math.max(0, vw - w - 4)));
     var x = ob.seite === "links" ? a : vw - w - a;
     var y = k.leiste ? k.top + Math.max(0, (k.bottom - k.top - h) / 2) : 4;
-    return { x: Math.round(Math.max(0, x)), y: Math.round(y) };
+    return { x: Math.round(Math.max(0, x)), y: Math.round(Math.max(y, rand.oben)) };
   }
   /* Rechts eingerastet wird über `right` gesetzt, nicht über `left`: die
      Blase ändert ihre Breite mit dem Fenster (schmal → kurze Beschriftung),
@@ -2000,7 +2109,7 @@
     if (ob.seite === "rechts") {
       var vw = global.innerWidth || 1024, w = btnEl.offsetWidth || 60;
       btnEl.style.left = "auto";
-      btnEl.style.right = Math.min(ob.abstand, Math.max(0, vw - w - 4)) + "px";
+      btnEl.style.right = Math.max(sichereRaender().rechts, Math.min(ob.abstand, Math.max(0, vw - w - 4))) + "px";
     }
     btnEl.setAttribute("data-sbkim-oben", ob.seite);
     saveOben(ob, op);
@@ -2700,7 +2809,7 @@
     var bsGhost = "padding:7px 12px;border-radius:8px;border:1px solid var(--line,#2a3340);" +
       "background:transparent;color:#eef2f8;cursor:pointer;font:inherit";
 
-    btnEl = el("button", "position:fixed;" + cornerCss(cfg.corner, false) + ";z-index:2147483600;" +
+    btnEl = el("button", "position:fixed;" + cornerCss(cfg.corner, false) + ";z-index:" + RDV_Z_BLASE + ";" +
       "font:600 .8rem var(--mono,system-ui,sans-serif);padding:8px 12px;border-radius:10px;" +
       // LESBARKEIT (Lighthouse-Runde 2026-08-03, gemessen an BookLedgerPro):
       // Die Schrift stand auf der Akzentfarbe der App. Das geht gut, solange die
@@ -2724,7 +2833,7 @@
     if (cfg.corner !== "tl" && cfg.corner !== "tr") btnEl.setAttribute("data-ecke-unten", "1");
     stilEinhaengen();
 
-    panelEl = el("div", "position:fixed;" + cornerCss(cfg.corner, true) + ";z-index:2147483600;" +
+    panelEl = el("div", "position:fixed;" + cornerCss(cfg.corner, true) + ";z-index:" + RDV_Z_FELD + ";" +
       "width:min(420px,92vw);display:none;max-height:80vh;overflow-y:auto;-webkit-overflow-scrolling:touch;" +
       "background:rgba(10,12,20,.94);border:1px solid " + ac + ";border-radius:12px;padding:14px;" +
       "color:#eef2f8;font:.82rem/1.5 var(--sans,system-ui,sans-serif);backdrop-filter:blur(10px);" +
@@ -2995,7 +3104,7 @@
     // Schlüssel läuft alles gratis weiter (roher Cosinus); mit Schlüssel
     // beurteilt der KI-Richter nach BEDEUTUNG. Klar benannt, was passiert:
     // kostet (eigener Schlüssel), Schlüssel bleibt NUR im Browser, und die
-    // Antwort-TITEL gehen an den gewählten KI-Anbieter (Daten-Abfluss benannt).
+    // Frage und Antwort-TITEL gehen verdeckt an den gewählten KI-Anbieter (Bau 04.K).
     var kiRow = el("div", "margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center");
     kiToggleEl = el("button", bsGhost + ";font-size:.72rem;padding:4px 9px", T("🧠 KI-Richter: aus"));
     kiToggleEl.type = "button";
@@ -3036,6 +3145,8 @@
     kiUnlockBtnEl.title = T("Gemerkten Schlüssel holen");
     kiUnlockBtnEl.style.display = "none";
     kiRow.appendChild(kiToggleEl);
+    kiSperrEl = el("span", "display:none;font-size:.68rem;color:#9aa7b6");
+    kiRow.appendChild(kiSperrEl);
     kiRow.appendChild(kiProvSelEl);
     kiRow.appendChild(kiKeyEl);
     kiRow.appendChild(kiKeyLinkEl);
@@ -3045,6 +3156,7 @@
     kiUnlockBtnEl.addEventListener("click", function () { onKiUnlockVault(); });
     panelEl.appendChild(kiRow);
     kiToggleEl.addEventListener("click", function () { onToggleKiRichter(); });
+    updateKiSperre();
     kiProvSelEl.addEventListener("change", function () { kiProvider = kiProvSelEl.value; updateKiKeyLink(); updateKiVaultButtons(); renderAnswer(); });
     kiKeyEl.addEventListener("input", function () { kiKey = kiKeyEl.value; updateKiKeyLink(); updateKiVaultButtons(); });
 
@@ -3119,6 +3231,7 @@
     }
     makeDraggable(btnEl, btnEl);   // Blase direkt ziehbar
     makeDraggable(panelEl, head);  // Panel an der Kopfzeile ziehbar
+    beobachteFenster(wegVorFenstern);
     // Bei Fenster-/Splitscreen-Änderung ins Sichtfeld zurückklemmen (fail-soft).
     try {
       global.addEventListener("resize", function () {
@@ -3551,8 +3664,48 @@
     if (url) kiKeyLinkEl.href = url;
   }
 
+  // Bau 04.K: null = der Richter darf laufen. Fail-closed: ein Modul 04 ohne
+  // Sperr-Abfrage verdeckt nichts und bleibt darum gesperrt.
+  function kiSperre() {
+    if (global.SAGE_KI_RICHTER_AUS === true) return "von dieser App abgeschaltet";
+    var m = matchMod();
+    if (!m) return null;   // ohne Modul 04 wird ohnehin nichts gesendet
+    if (typeof m.kiRichterSperre !== "function") return "Match-Modul ohne Maske";
+    return m.kiRichterSperre();
+  }
+
+  function kiSperrText(grund) {
+    if (grund === "von dieser App abgeschaltet") return T("von dieser App abgeschaltet");
+    if (grund === "keine Maske geladen (Modul 25)") return T("keine Maske geladen (Modul 25)");
+    if (grund === "keine Namensliste für die Maske") return T("keine Namensliste für die Maske");
+    if (grund === "Match-Modul ohne Maske") return T("Match-Modul ohne Maske");
+    return grund;
+  }
+
+  // Schalter ausgrauen, mit kurzem Grund. Er bleibt antippbar, damit der Grund
+  // gezeigt und neu geprüft werden kann (die Namensliste kann später kommen).
+  function updateKiSperre() {
+    var grund = kiSperre();
+    if (grund && kiOn) setKiOn(false);
+    if (!kiToggleEl) return grund;
+    kiToggleEl.setAttribute("aria-disabled", grund ? "true" : "false");
+    kiToggleEl.style.opacity = grund ? "0.45" : "1";
+    kiToggleEl.title = grund ? T("Gesperrt: ") + kiSperrText(grund) : T("KI bewertet die Antworten (eigener Schlüssel)");
+    if (kiSperrEl) {
+      kiSperrEl.textContent = grund ? T("Gesperrt: ") + kiSperrText(grund) : "";
+      kiSperrEl.style.display = grund ? "" : "none";
+    }
+    return grund;
+  }
+
   function onToggleKiRichter() {
-    kiOn = !kiOn;
+    if (!kiOn && updateKiSperre()) return;
+    setKiOn(!kiOn);
+    renderAnswer();   // vorhandene Antwort sofort neu beurteilen/zurückstufen
+  }
+
+  function setKiOn(an) {
+    kiOn = an;
     if (kiOn) populateKiProviders();
     var show = kiOn ? "" : "none";
     if (kiProvSelEl) kiProvSelEl.style.display = show;
@@ -3560,7 +3713,6 @@
     if (kiToggleEl) kiToggleEl.textContent = T("🧠 KI-Richter: ") + (kiOn ? T("an") : T("aus"));
     updateKiKeyLink();
     updateKiVaultButtons();
-    renderAnswer();   // vorhandene Antwort sofort neu beurteilen/zurückstufen
   }
 
   // Zeigt die letzte Antwort an. Default: rohe Cosinus-Reihenfolge (gratis).
@@ -3585,6 +3737,7 @@
       return lines.join("\n");
     }
     var m = matchMod();
+    if (kiOn) updateKiSperre();   // Sperre kann seit dem Einschalten dazugekommen sein
     if (!(kiOn && kiKey && kiKey.length && m)) {
       outEl.textContent = cosineLines();
       return;
@@ -3630,7 +3783,7 @@
           lines.push("  " + (i + 1) + "." + mark + " " + (r.label != null ? r.label : "?") + sc);
           if (r.begruendung) lines.push("      – " + r.begruendung);
         });
-        lines.push(T("— Beurteilt nach Bedeutung (✓ = passt). Nur die Titel gingen an den KI-Anbieter; dein Schlüssel blieb im Browser."));
+        lines.push(T("— Beurteilt nach Bedeutung (✓ = passt). Frage und Titel gingen verdeckt an den KI-Anbieter; dein Schlüssel blieb im Browser."));
         outEl.textContent = lines.join("\n");
       })
       .catch(function (e) {
@@ -3863,6 +4016,7 @@
   }
 
   function show() {
+    updateKiSperre();
     /* Panel und Blase teilen sich EINE gemerkte Position — aber das Panel ist
      * rund 420 px breit und die Blase knapp 90. Eine Stelle, an der die Blase
      * gut sitzt, schiebt das Panel zu drei Vierteln aus dem Bild. Genau so

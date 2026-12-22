@@ -22,6 +22,16 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🕸 Mycel-Fenster aus Sage nachgezogen: KI-Richter nur mit Maske, Handy-Ränder (1.2.13, 2026-12-22)
+
+- `sbkim/23_rendezvous_ui.js` und `vendor/sbkim/04_match.js` byte-gleich aus Sage-Protokol main `3dd85dd` (Bau 04.K, #1204/#1205); Pins in `tests/knoten.mjs` und `tests/bedeutung.mjs`.
+  **04 gehört dazu:** dort sitzen Sperre und Maske, 23 fragt sie nur ab. Die übrigen Module sind mit `3dd85dd` gleich; 17 und 25 gibt es in diesem Kern nicht.
+- **Zwei Riegel, ein Grund:** `assets/richter-sperre.js` setzt `SAGE_KI_RICHTER_AUS`, dann sperrt schon die Quelle („von dieser App abgeschaltet“) und der Schalter geht nicht an. Der eigene
+  Riegel an `window.SbkimMatch` bleibt für ein Modul 04 ohne Sperre. Die Zeile bleibt ausgeblendet. Ohne unseren Riegel sperrt die Quelle ohne Modul 25 und ohne Namensliste (`SAGE_KI_MASKE_NAMEN`).
+- **Handy-Ränder:** das Fenster rechnet mit `--sicher-*`. Quer mit der Tastenleiste links lagen vorher sechs Knöpfe darunter. Dialoge der App liegen jetzt über dem Mycel-Fenster, vorher lag es darüber.
+- Version **1.2.13**, Cache **v130**, `app.js?v=91`, `sbkim-init.js?v=3`, `richter-sperre.js?v=2`, `04_match.js?v=2`. Proben `tests/ki-richter.mjs` (13), `tests/tastenleiste.mjs` (45) · Gegenprobe
+  `gegenprobe_ki-richter.mjs` (10 Fälle; kopiert `vendor/sbkim`, statt es zu verlinken). ⚠ Am Tablet nicht gemessen, nicht mit einem echten Knoten.
+
 ## 🖼 „Als Bilder ausgeben“ kleiner, zu große Dateien verständlich (1.2.12, 2026-12-22)
 
 Gemessen an 1.2.9: 200 dichte Textseiten wurden 184 MB groß (0,9 MB je Seite, JPEG).
@@ -104,7 +114,7 @@ auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und fr�
   `gegenprobe_tastenleiste.mjs` (14 Fälle). Nicht dabei: die SBKIM-Fenster (Kanon-Module aus Sage).
 - **KI-Richter im Mycel-Fenster gesperrt** (`assets/richter-sperre.js`, muss vor allen anderen Skripten stehen): gemessen auf 1.2.8 schickte er Frage und Titel der Treffer im Klartext
   an den gewählten Anbieter, Vorgabe api.anthropic.com. Jetzt ist er unsichtbar (`style.css`) und tut auch mit Schalter und Schlüssel nichts; der Schlüssel bleibt, der Vergleich
-  nach Bedeutung auch. Die gepinnten SBKIM-Dateien sind unverändert. Gilt, bis Sage an der Quelle eine Maske davorsetzt. Probe `tests/ki-richter.mjs` · Gegenprobe
+  nach Bedeutung auch. Die gepinnten SBKIM-Dateien sind unverändert. Seit 1.2.13 setzt Sage selbst eine Maske davor, der Riegel bleibt. Probe `tests/ki-richter.mjs` · Gegenprobe
   `gegenprobe_ki-richter.mjs` (7 Fälle).
 - **Prüfkern** aus Auslieferung-Pruefer **#70** (main `8495c1a7…`): Anweisungen auch hinter unsichtbaren Zeichen und Trennzeichen, `REGELSTAND` 3. Alte Befunde erneuern sich beim
   Öffnen einmal still (bis 60 Seiten).
@@ -1324,7 +1334,7 @@ unter `sbkim_netz_workflowpdf`. **Der Netz-Code steht nie im Depot.**
 
 | | |
 |---|---|
-| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (origin/main `49fb020`), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=1` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
+| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (`3dd85dd`, 23-UI und 04 seit 1.2.13), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=2` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
 | Schublade | `workflowpdf` — im `<head>` vor jedem Skript UND im Klebstoff. **Nie ändern.** (Die DB der App bleibt `WorkflohPDF1`.) |
 | Klebstoff | `assets/sbkim-init.js` (Kette nach `load` im Leerlauf, Lampen, Auf-/Zuklappen, Gerätename) · `assets/siegel-inhalt.js` (Identität, Beschreibung) |
 | Membran | `allowedOrigins: []` |
