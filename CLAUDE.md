@@ -70,7 +70,7 @@ auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und fr�
 - **Einordnen abbrechen** ging nicht, solange „Fertig geprüft“ noch in derselben Leiste stand; behoben.
 - **Mit Absicht unverändert:** 💾 Arbeitsstand und verschlüsselte Sicherung tragen das Original samt allem Gelöschten (Sicherung, keine Weitergabe); am Arbeitsstand steht
   das hinter ⓘ.
-- Version **1.2.9**, Cache **v126**, `app.js?v=88`, `export.js?v=9`, `html-export.js?v=4`, `sprache-texte.js?v=61`, `style.css?v=50`, `eingang.js?v=9`, `pruefer-mail.js?v=3`,
+- Version **1.2.9**, Cache **v126**, `app.js?v=88`, `export.js?v=9`, `html-export.js?v=4`, `sprache-texte.js?v=61`, `style.css?v=50`, `eingang.js?v=9`, `stapel.js?v=3`, `pruefer-mail.js?v=3`,
   `pruefer-anhang.js?v=8`, `sbkim-init.js?v=2`. Probe `tests/pdf-rein.mjs` (in `npm test`; sucht ein erfundenes Wort und Bild in
   den entpackten Bytes und in den Bildpunkten) · Gegenprobe `node tests/gegenprobe_pdf-rein.mjs` (56 Fälle). ⚠ Am Tablet nicht gemessen, nicht an echten Dokumenten;
   Dateigröße und Dauer von „als Bild“ bei vielen Seiten ungemessen.
