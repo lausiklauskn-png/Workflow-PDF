@@ -54,6 +54,8 @@ for (const weg of ['gesetzt', ...(gemeldet ? ['gemeldet'] : [])]) for (const [la
 // Eingebettet in einer App, die die Ränder selbst freihält: der Kern rückt nichts ein
 await page.evaluate(() => { const s = document.documentElement; for (const x of ['top', 'bottom', 'left', 'right']) s.style.setProperty('--safe-area-inset-' + x, '48px'); s.dataset.sicher = 'aussen'; });
 ok('data-sicher="aussen": alle Ränder 0', await page.evaluate(() => getComputedStyle(document.querySelector('#toast')).bottom === '22px' && getComputedStyle(document.querySelector('.kopf')).borderLeftWidth === '0px' && getComputedStyle(document.querySelector('.kopf')).paddingTop === '4px')); await page.evaluate(() => { delete document.documentElement.dataset.sicher; });
+// Die Pro-App ersetzt genau diese Zeile beim Bündeln (tools/native/prepare-web.mjs) und bricht ab, wenn sie anders lautet
+ok('die viewport-Zeile steht wortgleich da (Pro-App, prepare-web)', fs.readFileSync(path.join(WURZEL, 'index.html'), 'utf8').split('content="width=device-width,initial-scale=1,viewport-fit=cover"').length === 2);
 // Ohne Ränder bleibt alles, wie es war
 await page.evaluate(() => ['top', 'bottom', 'left', 'right'].map(x => '--safe-area-inset-' + x).forEach(k => document.documentElement.style.removeProperty(k))); if (gemeldet) await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
 await page.setViewportSize({ width: 380, height: 800 });
