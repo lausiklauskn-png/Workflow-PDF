@@ -22,6 +22,30 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧹 Ausgegebene PDFs tragen nichts Gelöschtes und nichts Verdecktes mehr (1.2.9, Datenschutz, 2026-12-22)
+
+Befund: pdf-lib schreibt beim Speichern alles mit, was im Speicher liegt, und `copyPages` folgt jedem Verweis. Wer Seite 1 allein weitergab, gab unsichtbar
+auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und früher gelöschte Seiten. Auf 1.2.8 waren 32 von 76 Zeilen der Probe rot.
+- **Baustein `assets/pro-pdf-rein.js`** (`WFPPdfRein`) ist byte-gleich aus Workflow-PDF-Pro (`native/pro-pdf-rein.js`, Beschreibung dort `docs/PDF-REIN.md`; Pin
+  `pdf-rein-herkunft.json`, `tests/herkunft.mjs`). **Nie hier ändern.** Er hängt sich selbst um jedes `PDFDocument.save`. Anschluss: `assets/pdf-rein-anschluss.js`
+  (`WFP.PdfRein`: `bauen` für alles neu Gebaute, `original` für ein unverändert weitergegebenes PDF). Lässt sich eine Datei nicht aufräumen, wird vor dem
+  Weitergeben gewarnt; gespeichert wird immer. **Wer eine neue Ausgabe baut, geht durch `ausgabeBytes`.**
+- **Verdeckter Text** (`WFP.verdeckterText(d, modus?)` → '' | 'uebersetzung' | 'deckfeld'): unter einer Übersetzung liegt der ganze Originaltext; unter einem
+  erkannten Feld mit Deckfarbe der gedruckte Eintrag. `f.gedruckt` merkt, was dort stand — ein Hinweis kommt nur, wenn der Wert davon abweicht (Leerzeichen
+  zählen nicht), in der leeren Vorlage immer. Felder von früher ohne `f.gedruckt` gelten als geändert.
+- **Ohne verdeckten Text** (`alsBilder`, 200 dpi): die betroffenen Seiten werden Bild, bei einer Übersetzung alle. Die Deckflächen kommen VOR dem JPEG in das
+  Bild (`EX.deckenMalen`), sonst stünde der alte Eintrag weiter in den Bildpunkten — auch im HTML zum Ausfüllen. Stempel bleiben zu sehen, Links auf der
+  Seite selbst und ihr markierbarer Text nicht; Links von anderen Seiten dorthin stimmen weiter. Die Vorlese-Struktur fällt dabei ganz weg.
+- **Einmal fragen:** die Wahl steht am Dokument (`d.verdecktWahl` 'ohne' | 'mit'). Danach geht das Teilen sofort los, der Hinweis steht klein im Toast mit
+  „Ändern“. Ein geleertes Deckfeld gibt nicht mehr still das Original weiter (`nimmEintraege`).
+- **Für die Pro-Hülle:** `WFP.verdeckterText`, `WFP.verdecktSatz(art)`, `WFP.ausgabeOhneOriginal(d, bytes, modus)` → `{ bytes, hinweise }`,
+  `WFP.verdecktMerken(ids, 'ohne' | 'mit')`. Ihre eigene Ausgabezeile zeigt den Hinweis noch nicht.
+- **Mit Absicht unverändert:** 💾 Arbeitsstand und verschlüsselte Sicherung tragen das Original samt allem Gelöschten (Sicherung, keine Weitergabe); am Arbeitsstand steht
+  das hinter ⓘ.
+- Version **1.2.9**, Cache **v126**, `app.js?v=88`, `export.js?v=9`, `html-export.js?v=4`, `sprache-texte.js?v=61`. Probe `tests/pdf-rein.mjs` (in `npm test`; sucht ein erfundenes Wort und Bild in
+  den entpackten Bytes und in den Bildpunkten) · Gegenprobe `node tests/gegenprobe_pdf-rein.mjs` (30 Fälle). ⚠ Am Tablet nicht gemessen, nicht an echten Dokumenten;
+  Dateigröße und Dauer von „als Bild“ bei vielen Seiten ungemessen.
+
 ## ⌨ Weitertippen beim Drehen, Teilen und Neuöffnen (1.2.8, 2026-12-22)
 
 Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wird → „Mara Te“ statt „Mara Testfeld“: das Neuzeichnen warf das Eingabefeld weg.

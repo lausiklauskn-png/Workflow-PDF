@@ -40,6 +40,8 @@ const FAELLE = [
   { name: 'DECK: der Hinweis im Ordner folgt der Art nicht', datei: A, a: 'art.onchange = zeigen; zeigen();', e: 'zeigen();', trifft: /Ordner ausgeben/ },
   { name: 'kein ⓘ am Arbeitsstand', datei: A, a: '<details class="hinweis" data-stand-info>', e: '<details class="hinweis">', trifft: /Arbeitsstand/ },
 ];
+// Welche Abschnitte der Probe ein Fall braucht (die ganze Probe dauert Minuten); die Ausgangslage läuft ganz
+const teil = f => /^DECK/.test(f.name) ? 'D' : /Baustein|Original wird unbesehen/.test(f.name) ? 'SA' : 'U';
 const zahl = f => fs.readFileSync(path.join(WURZEL, f.datei), 'utf8').split(f.a).length - 1;
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
 if (process.env.NUR_ANKER) {
@@ -48,7 +50,7 @@ if (process.env.NUR_ANKER) {
 }
 const kopieAnlegen = () => { const k = fs.mkdtempSync(path.join(os.tmpdir(), 'wfpdf-gp-rein-'));
   for (const e of fs.readdirSync(WURZEL)) { if (e === '.git') continue; if (['node_modules', 'vendor'].includes(e)) fs.symlinkSync(path.join(WURZEL, e), path.join(k, e)); else fs.cpSync(path.join(WURZEL, e), path.join(k, e), { recursive: true }); } return k; };
-const lauf = k => new Promise(fertig => { const p = spawn('node', [path.join(k, 'tests/pdf-rein.mjs')], { env: { ...process.env, WURZEL: k }, timeout: 400000 }); let aus = ''; p.stdout.on('data', x => { aus += x; }); p.on('close', status => fertig({ status, aus })); });
+const lauf = (k, nur = '') => new Promise(fertig => { const p = spawn('node', [path.join(k, 'tests/pdf-rein.mjs')], { env: { ...process.env, WURZEL: k, NUR_TEIL: nur }, timeout: 900000 }); let aus = ''; p.stdout.on('data', x => { aus += x; }); p.on('close', status => fertig({ status, aus })); });
 { const k = kopieAnlegen(), b = await lauf(k); fs.rmSync(k, { recursive: true, force: true }); if (b.status !== 0) { console.log('Ausgangslage ist schon rot.\n' + b.aus.split('\n').filter(l => l.includes('ROT')).join('\n').slice(-1500)); process.exit(2); } }
 const rest = FAELLE.filter(f => !process.env.NUR_FALL || f.name.includes(process.env.NUR_FALL));
 await Promise.all(Array.from({ length: Math.max(1, +(process.env.PARALLEL || 3)) }, async () => {
@@ -56,7 +58,7 @@ await Promise.all(Array.from({ length: Math.max(1, +(process.env.PARALLEL || 3))
   try { while (rest.length) {
     const f = rest.shift(); if (zahl(f) !== 1) { tot++; console.log('  ☠ TOTER ANKER: ' + f.name); continue; }
     const z = path.join(k, f.datei), heil = fs.readFileSync(z, 'utf8'); fs.writeFileSync(z, heil.replace(f.a, () => f.e));
-    const rote = (await lauf(k)).aus.split('\n').filter(l => l.includes('✗ ROT')); fs.writeFileSync(z, heil);
+    const rote = (await lauf(k, teil(f))).aus.split('\n').filter(l => l.includes('✗ ROT')); fs.writeFileSync(z, heil);
     if (!rote.length) { durch++; console.log('  ✗ DURCHGERUTSCHT: ' + f.name); }
     else if (!rote.some(l => f.trifft.test(l))) { falsch++; console.log('  ⚠ AUS FALSCHEM GRUND: ' + f.name + '\n      ' + rote.join('\n      ').slice(0, 600)); }
     else { gefangen++; console.log('  ✓ gefangen: ' + f.name + '  (' + rote.length + ' rot)'); }
