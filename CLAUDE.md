@@ -41,7 +41,10 @@ Klaus erwartet bei der KI-Übersetzung „natürlich mit Maske“. Der Kern hat 
 - **⟳ löscht nur noch Eigenes:** der Knopf nahm ALLE Vorräte und ALLE Service Worker der Adresse `lausiklauskn-png.github.io` weg, also auch die der Nachbar-Apps (deren
   Offline-Dateien, geteilte Belege, Modelle). Jetzt nur Namen mit `workfloh-pdf-v` und den Worker mit genau unserem Bereich; Sprachmodelle und eben geteilte Dateien bleiben.
   Dokumente waren nie betroffen. Probe `tests/vorrat-isolation.mjs` · Gegenprobe `node tests/gegenprobe_vorrat-isolation.mjs` (8 Fälle).
-- Version **1.2.14**, Cache **v131**, `app.js?v=92`, `uebersetzung.js?v=15`, `sprache-texte.js?v=63`, `impressum.html` Abschnitte 4 und 4a. Probe `tests/ki-maske.mjs` (in `npm test`,
+- **Lesekern nachgezogen** (nur `paddle-leser.js`, byte-gleich aus Workflow-PDF-Pro, Commit in `lesekern-herkunft.json`): „Genau“ hing in der Windows-App 120 s, weil ein Worker, den ein
+  Worker startet, dort die Dateien der App nicht erreicht; die Rechenfäden bekommen ihre Datei jetzt als Blob. Web-Version unverändert (ein Faden). Probe `tests/lesekern.mjs` E stellt es
+  nach (Kopfzeilen wie dort, Anfragen solcher Worker hängen) · Gegenprobe `NUR_FALL="Rechenfäden" node tests/gegenprobe_stapel.mjs`.
+- Version **1.2.14**, Cache **v131**, `app.js?v=92`, `uebersetzung.js?v=15`, `sprache-texte.js?v=63`, `paddle-leser.js?v=3`, `impressum.html` Abschnitte 4 und 4a. Probe `tests/ki-maske.mjs` (in `npm test`,
   `NUR_TEIL=A|B|C|D`) · Gegenprobe `node tests/gegenprobe_ki-maske.mjs` (42 Fälle, 42 gefangen). ⚠ KI und Maske sind gestellt; ob eine echte KI die Platzhalter treu übernimmt, ist nicht gemessen.
 
 ## 🕸 Mycel-Fenster aus Sage nachgezogen: KI-Richter nur mit Maske, Handy-Ränder (1.2.13, 2026-12-22)
