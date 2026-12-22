@@ -1123,7 +1123,7 @@
      Absender nachfragen). Eine Prüfung nach der anderen — zwei Texterkennungen zugleich
      brächten ein Tablet ins Schwitzen. */
   const EINGANG_QUELLEN = ['pdf', 'foto'];
-  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set(), stand: new Map() };
+  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set(), stand: new Map(), erneuert: new Set() };
   /* Wie viele Scan-Seiten der Prüfkern selbst liest (Klaus 2026-12-10, Prüfkern aus Auslieferungsprüfer #67): bis
      AUTO_PRUEF_MAX Seiten alle (ocrSeitenMax 60), größere Dokumente nur auf „Ja“ bzw. Tipp — dann ALLE Seiten (Infinity),
      mit „Seite x von n“ und „■ Abbrechen“. Vorher las der Kern fest nur die ersten 10 Scan-Seiten. */
@@ -1141,6 +1141,9 @@
       PRUEF.stand.delete(id);
       // „■ Abbrechen“: der Prüfkern hält vor der nächsten Seite an; das halbe Ergebnis wird verworfen, das Dokument bleibt „noch nicht geprüft“
       if (PRUEF.verwerfen.has(id) || r.abgebrochen) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }
+      // Erneuerung eines alten Befunds: ein schlechteres Ergebnis (Prüfung lief nicht oder nicht ganz) ersetzt ihn nie.
+      const vorher = (S.docs.find(x => x.id === id) || {}).pruefung;
+      if (vorher && r.stand === 'ungeprueft' && (!r.art || vorher.stand !== 'ungeprueft')) { PRUEF.laufend.delete(id); PRUEF.fertig++; markeErneuern(id); return; }
       // Dasselbe Objekt behalten, nur die Angabe setzen: andere Stellen (Suche, Einordnen) halten es in der Hand.
       // VOR dem Schreiben, sonst überschriebe ein gleichzeitiges Speichern den Befund; danach noch einmal, falls die Liste neu geladen wurde.
       const merken = () => { const e = S.docs.find(x => x.id === id); if (e) e.pruefung = r; if (S.doc && S.doc.id === id) S.doc.pruefung = r; };
@@ -1156,7 +1159,9 @@
       // Nie über einen offenen Dialog legen (Übersetzen, Ordner …): dort tippt gerade jemand.
       // Der Befund bleibt an der Karte stehen („⚠ Verdächtiger Inhalt — ansehen").
       // Während „Alle prüfen" kein Fenster dazwischen: die Funde zählt die Leiste, jede Karte trägt ihre Marke.
-      if (r.stand === 'warnung' && !ALLE.an && !document.querySelector('.dlg')) pruefDialog(id);
+      // Erneuert und derselbe Fund wie vorher: der Mensch kennt ihn schon, kein zweites Fenster.
+      const bekannt = vorher && r.funde.every(f => (vorher.funde || []).some(v => v.kennung === f.kennung));
+      if (r.stand === 'warnung' && !bekannt && !ALLE.an && !document.querySelector('.dlg')) pruefDialog(id);
     }).catch(e => { PRUEF.laufend.delete(id); PRUEF.stand.delete(id); markeErneuern(id); console.error(e); });
     markeErneuern(id);
   }
@@ -1179,7 +1184,7 @@
   function pruefKnopfBinden(wo, id) {
     const pk = wo.querySelector('[data-pruef]'); if (pk) pk.onclick = e => { e.stopPropagation(); pruefDialog(id); };
     const nk = wo.querySelector('[data-pruef-nachholen]'); if (nk) nk.onclick = e => { e.stopPropagation(); pruefungNachholen([id]); };
-    const ab = wo.querySelector('[data-pruef-abbrechen]'); if (ab) ab.onclick = e => { e.stopPropagation(); PRUEF.verwerfen.add(id); markeErneuern(id); toast('Prüfung abgebrochen – das Dokument bleibt „noch nicht geprüft“.'); };
+    const ab = wo.querySelector('[data-pruef-abbrechen]'); if (ab) ab.onclick = e => { e.stopPropagation(); PRUEF.verwerfen.add(id); markeErneuern(id); toast((S.docs.find(x => x.id === id) || {}).pruefung ? 'Prüfung abgebrochen – der bisherige Befund bleibt.' : 'Prüfung abgebrochen – das Dokument bleibt „noch nicht geprüft“.'); };
   }
   /* Geprüft wird auf Knopfdruck (Klaus 2026-10-14): „erst auf Knopfdruck wird die Datei geprüft,
      wenn derjenige will … Und so auch bei älteren Dateien." Ein Dokument von außen ohne Befund trägt
@@ -1188,6 +1193,9 @@
      Teil) bekommen keinen Knopf. */
   const ORIGINAL = '~original';
   const pruefbar = d => !d.pruefung && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
+  /* Ein PDF-Befund nach älteren Prüfregeln (1.2.7, 2026-12-22): wird beim Öffnen einmal erneuert, siehe autoPruefen. Fotos nicht:
+     geprüft wurde das Originalfoto, und das ist nach der Prüfung gelöscht. */
+  const pruefungAlt = d => !!(d.pruefung && d.pruefung.art === 'pdf' && window.WFP && WFP.Eingang && d.pruefung.kern !== WFP.Eingang.KERN_STAND) && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
   async function pruefungNachholen(ids) {
     for (const id of ids) {
       if (PRUEF.laufend.has(id)) continue;
@@ -1368,6 +1376,7 @@
     const kopf = p.stand === 'warnung' ? '⚠ Verdächtiger Inhalt' : p.stand === 'ungeprueft' ? '? Nicht ganz geprüft' : '✓ Beim Einlesen nichts Verdächtiges gefunden';
     dialog(`<p class="pruef-titel" data-pruefbericht>Prüfbericht</p><h2>${h(kopf)}</h2>
       <p class="pruef-name" data-kein-ue>${h(d.name)}</p>
+      ${pruefungAlt(d) ? '<p class="hinweis" data-pruef-alt>Dieser Befund stammt aus einer älteren Fassung der Prüfung. Sie konnte senkrechten Text am Rand für unsichtbar halten.</p>' : ''}
       ${p.funde.length ? `<p>Beim Einlesen geprüft. Gefunden:</p><ul class="pruef-funde" data-pruef-funde>${p.funde.map(f => `<li data-kennung="${h(f.kennung)}"><b>${h(WFP.Eingang.NAME[f.kennung] || f.kennung)}</b><br><span data-kein-ue>${h(f.satz)}</span></li>`).join('')}</ul>` : ''}
       ${p.markiert ? `<figure class="pruef-markiert" data-pruef-markiert><img alt="Die Stelle im Bild, rot umrandet" src="${h(p.markiert)}"><figcaption>Die Stelle im Bild, rot umrandet. Das ist eine Kopie — das Original bleibt unverändert.</figcaption></figure>` : ''}
       ${tun.length ? `<div class="pruef-tun" data-was-tun><p><b>Was jetzt tun</b></p><ol>${tun.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ol></div>` : ''}
@@ -1377,9 +1386,10 @@
       ${kiEntferntHtml(d)}
       ${p.hinweise && p.hinweise.length ? `<details class="pruef-grenzen"><summary>Was geprüft wurde</summary><ul>${p.hinweise.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ul></details>` : ''}
       <p class="hinweis">Geprüft <span data-kein-ue>${h(zeit)}</span> auf diesem Gerät, ohne Netz. Die Sätze der Prüfung stehen auf Deutsch.</p>
-      <div class="zeile"><button class="knopf" data-bericht-laden>⬇ Prüfbericht als Textdatei</button>${p.markiert ? '<button class="knopf" data-markiert-laden>⬇ Markierte Kopie speichern</button>' : ''}<button class="knopf rot" data-x>OK</button></div>`,
+      <div class="zeile"><button class="knopf" data-bericht-laden>⬇ Prüfbericht als Textdatei</button>${p.markiert ? '<button class="knopf" data-markiert-laden>⬇ Markierte Kopie speichern</button>' : ''}${pruefungAlt(d) ? '<button class="knopf" data-neu-pruefen>↻ Neu prüfen</button>' : ''}<button class="knopf rot" data-x>OK</button></div>`,
       (dl, zu) => {
         dl.querySelector('[data-x]').onclick = zu;
+        const np = dl.querySelector('[data-neu-pruefen]'); if (np) np.onclick = () => { zu(); pruefungNachholen([id]); };
         dl.querySelector('[data-bericht-laden]').onclick = () => laden(dateiName(d.name).replace(/\.[a-z0-9]{2,5}$/i, '') + '-Pruefbericht.txt', new Blob(['\ufeff' + pruefBerichtText(d, kopf, zeit, tun)], { type: 'text/plain;charset=utf-8' }), 'text/plain');
         const ml = dl.querySelector('[data-markiert-laden]');
         if (ml) ml.onclick = () => fetch(p.markiert).then(r => r.blob()).then(b => laden(dateiName(d.name) + '-markiert.jpg', b, 'image/jpeg'));
@@ -1594,8 +1604,15 @@
   async function autoPruefen(d) {
     if (!window.WFP || !WFP.Eingang || ALLE.an) return;
     const akt = () => S.docs.find(x => x.id === d.id) || d;
-    if (!pruefbar(akt())) return;
     const n = (d.pages || []).length;
+    /* Befund nach älteren Regeln: bis 60 Seiten still im Hintergrund erneuern, je Sitzung höchstens ein Versuch. Bis dahin gilt der alte.
+       Größere Dokumente nicht von selbst: im Prüfbericht steht „Neu prüfen“. */
+    if (pruefungAlt(akt()) && !PRUEF.erneuert.has(d.id) && n <= AUTO_PRUEF_MAX) {
+      PRUEF.erneuert.add(d.id);
+      _ocrKette = _ocrKette.then(async () => { if (pruefungAlt(akt())) { await pruefungNachholen([d.id]); await PRUEF.kette; } }).catch(() => {});
+      return;
+    }
+    if (!pruefbar(akt())) return;
     if (n <= AUTO_PRUEF_MAX) { _ocrKette = _ocrKette.then(async () => { if (pruefbar(akt())) { await pruefungNachholen([d.id]); await PRUEF.kette; } }).catch(() => {}); return; }
     if (d.pruefGefragt) return;
     d.pruefGefragt = jetzt(); try { await WFP.dbAendern(DB, 'docs', d.id, x => { x.pruefGefragt = d.pruefGefragt; }); } catch (_) {}
@@ -3749,7 +3766,7 @@
     if (window.WFP && WFP.Stapel) WFP.Stapel.init({ S, DB, dialog, frage, toast, laden, uid, neuesDok, textAblegen, importDateien, oeffneDok, ladeBibliothek });
     if (window.WFP && WFP.Bild) WFP.Bild.init({ S, EINST, einstSpeichern, DB, dialog, toast, neu: () => { if ($('sc-bib').classList.contains('on')) zeichneBibliothek(); }, sprechen: window.WFSprechen, micSprache: () => MIC_LANG[(WFP.Sprache && WFP.Sprache.lang) || 'de'] || 'de-DE' });
     notstandEinspielen().then(ladeBibliothek).then(() => { if (EINST.bedeutung) bedeutungStarten({ einordnen: false }); if (window.WFP && WFP.Bild) WFP.Bild.start(); }).then(chromeTabRueckweg).then(geteiltUebernehmen).then(oeffnenMitEmpfangen).then(scanDirektstart).then(weiterNachNeuladen).catch(e => toast('⚠️ Speicher nicht verfügbar: ' + (e.message || e)));
-    window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
+    window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, pruefungAlt, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
       // für tests/sprache.mjs: jeden Dialog einmal öffnen und seine Texte nachschlagen
       dlg: { neuerOrdner, verschieben, teilenDocs, wahlEnde, WAHL, wahlUmschalten, loeschen, speichernDialog, scanStarten, seiteDialog, erkannterText, erkennenDialog, exportDialog, uebersetzenStart, uebersetzenDialog, rueckwegDialog, einstellungen, installHinweis, hilfe, erklaervideo, videoFuer, spracheWaehlen, unterschreiben, chromeHinweis, zurueckBand, toast, zeichneFuss, platzierenStart, ordnerAusgabe, bedeutungDialog, sicherungDialog, sicherungErinnerung } };   // für die Probe
   }

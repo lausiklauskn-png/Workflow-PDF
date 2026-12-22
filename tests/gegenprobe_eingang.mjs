@@ -16,17 +16,17 @@ const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const E = 'assets/eingang.js', A = 'assets/app.js';
 const FAELLE = [
   { name: 'unsichtbarer Text im PDF wird nicht mehr gemeldet', datei: E, anker: "'PDF-VERSTECKTER-TEXT', 'VERSTECKTER-TEXT',", ersatz: "'VERSTECKTER-TEXT',", trifft: /0D \(weißer|PDF: unsichtbarer/ },
-  { name: 'die markierte Kopie fällt weg', datei: E, anker: 'markiert: m, art: r.art, zeit', ersatz: 'markiert: null, art: r.art, zeit', trifft: /markiert/ },
+  { name: 'die markierte Kopie fällt weg', datei: E, anker: 'markiert: m, art: r.art,', ersatz: 'markiert: null, art: r.art,', trifft: /markiert/ },
   { name: 'geprüft wird das daraus gebaute PDF statt des Fotos', datei: A, anker: "const b = !d ? null : o && o.bytes ? o.bytes : await DB.getFile(id);", ersatz: "const b = !d ? null : await DB.getFile(id);", trifft: /Foto|Bild|ORIGINALFOTO/ },
   { name: 'ein „sauber" aus einer fremden Arbeitsstand-Datei wird geglaubt', datei: A, anker: '        delete d.pruefung;                                  // ein Befund', ersatz: '        // ein Befund', trifft: /fremde[nm] Arbeitsstand/ },
   { name: 'der offene Editor bekommt den Befund nicht', datei: A, anker: 'if (S.doc && S.doc.id === id) S.doc.pruefung = r;', ersatz: ';', trifft: /Editor/ },
-  { name: 'der Dialog öffnet sich nicht mehr von selbst', datei: A, anker: "if (r.stand === 'warnung' && !ALLE.an && !document.querySelector('.dlg')) pruefDialog(id);", ersatz: ';', trifft: /von selbst/ },
+  { name: 'der Dialog öffnet sich nicht mehr von selbst', datei: A, anker: "if (r.stand === 'warnung' && !bekannt && !ALLE.an && !document.querySelector('.dlg')) pruefDialog(id);", ersatz: ';', trifft: /von selbst/ },
   { name: 'die Karte bekommt nach der Prüfung keine Marke', datei: A, anker: "      markeErneuern(id);\n      // Ein Fenster genügt", ersatz: "      // Ein Fenster genügt", trifft: /Marke/ },
   { name: 'der Satz „Nichts wurde entfernt" fehlt', datei: A, anker: '<p class="hinweis" data-pruef-original>Nichts wurde entfernt:', ersatz: '<p class="hinweis">Nichts wurde entfernt:', trifft: /Nichts wurde entfernt|Absender/ },
   { name: 'der Hilfe-Knopf holt die Testdatei, liest sie aber nicht ein', datei: A, anker: "await importDateien([new File([await r.blob()], name, { type: typ })], 'Beispiele', { still: true, pruefen: true });", ersatz: 'await r.blob();', trifft: /Hilfe → 🧪/ },
   // Herkunftsnachweis (C2PA, Klaus 2026-10-14): eine Angabe, nie eine Warnung
   { name: 'HERKUNFT: der Nachweis landet in der Warnliste', datei: E, anker: "'BILD-LSB-VERDACHT', 'PDF-ANHANG', 'ANHANG-PROGRAMM', 'ANHANG-TARNUNG'];", ersatz: "'BILD-LSB-VERDACHT', 'PDF-ANHANG', 'ANHANG-PROGRAMM', 'ANHANG-TARNUNG', 'PDF-HERKUNFT', 'BILD-HERKUNFT'];", trifft: /Warnung|Warnliste/ },
-  { name: 'HERKUNFT: das Ergebnis trägt keine Herkunft mehr', datei: E, anker: 'markiert: m, art: r.art, zeit, herkunft, angaben,', ersatz: 'markiert: m, art: r.art, zeit, angaben,', trifft: /HERKUNFT|Herkunft/ },
+  { name: 'HERKUNFT: das Ergebnis trägt keine Herkunft mehr', datei: E, anker: 'A.REGELSTAND || 1, zeit, herkunft, angaben,', ersatz: 'A.REGELSTAND || 1, zeit, angaben,', trifft: /HERKUNFT|Herkunft/ },
   { name: 'HERKUNFT: die Daten (Programm, Unterzeichner) fallen weg', datei: E, anker: 'daten: Array.isArray(x.daten) ? x.daten.map(z => [String(z[0]), String(z[1])]) : null', ersatz: 'daten: null', trifft: /Programm|Unterzeichner/ },
   { name: 'HERKUNFT: bei „sauber" fehlt die Marke', datei: A, anker: "if (p.herkunft && p.herkunft.length) return '<button", ersatz: "if (false) return '<button", trifft: /Marke „ℹ Herkunft"/ },
   { name: 'HERKUNFT: die Details stehen schon aufgeklappt', datei: A, anker: '<details data-herkunft-details>', ersatz: '<details data-herkunft-details open>', trifft: /zugeklappt/ },
@@ -47,7 +47,7 @@ const FAELLE = [
   { name: 'ALLE: der Knopf fehlt', datei: A, anker: '    } else html = knoepfe();', ersatz: "    } else html = '';", trifft: /Knopf „▶ Prüfen"/ },
   { name: 'ALLE: alle zugleich statt nacheinander', datei: A, anker: 'await PRUEF.kette;                         // erst', ersatz: '//', trifft: /nie zwei zugleich/ },
   { name: 'ALLE: Abbrechen tut nichts', datei: A, anker: 'if (ALLE.stopp) break;', ersatz: ';', trifft: /Abbrechen|Noch offen/ },
-  { name: 'ALLE: ein Fund öffnet mitten im Lauf ein Fenster', datei: A, anker: "r.stand === 'warnung' && !ALLE.an && ", ersatz: "r.stand === 'warnung' && ", trifft: /kein Fenster/ },
+  { name: 'ALLE: ein Fund öffnet mitten im Lauf ein Fenster', datei: A, anker: "&& !bekannt && !ALLE.an && ", ersatz: "&& !bekannt && ", trifft: /kein Fenster/ },
   { name: 'ALLE: die Leiste wird nach dem Einlesen nicht gezeichnet', datei: A, anker: '    wahlLeiste();\n    pruefLeiste();', ersatz: '    wahlLeiste();', trifft: /3 noch nicht geprüft/ },
   { name: 'eingang.js fehlt im Offline-Vorrat', datei: 'sw.js', anker: "'./assets/eingang.js?v=", ersatz: "'./assets/fehlt.js?v=", trifft: /Offline-Vorrat/ }
 ];

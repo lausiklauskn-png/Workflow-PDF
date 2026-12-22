@@ -12,6 +12,9 @@
   "Großes Dokument – jetzt prüfen?": "Large document – check now?",
   "Ja": "Yes",
   "Prüfung abgebrochen – das Dokument bleibt „noch nicht geprüft“.": "Check stopped – the document stays “not checked yet”.",
+  "Prüfung abgebrochen – der bisherige Befund bleibt.": "Check stopped – the previous result stays.",
+  "Dieser Befund stammt aus einer älteren Fassung der Prüfung. Sie konnte senkrechten Text am Rand für unsichtbar halten.": "This result comes from an older version of the check. It could mistake vertical text at the margin for invisible text.",
+  "↻ Neu prüfen": "↻ Check again",
   "<p>„<n>{}</n>“ hat {} Seiten. Die Prüfung auf versteckte Anweisungen läuft im Hintergrund; du kannst weiterarbeiten und sie jederzeit abbrechen. „Später“: der Knopf „jetzt prüfen“ bleibt am Dokument.</p>": "<p>“<n>{1}</n>” has {2} pages. The check for hidden instructions runs in the background; you can keep working and stop it at any time. “Later”: the “check now” button stays on the document.</p>",
   "„<n>{}</n>“ hat {} Seiten. Die Prüfung auf versteckte Anweisungen läuft im Hintergrund; du kannst weiterarbeiten und sie jederzeit abbrechen. „Später“: der Knopf „jetzt prüfen“ bleibt am Dokument.": "“<n>{1}</n>” has {2} pages. The check for hidden instructions runs in the background; you can keep working and stop it at any time. “Later”: the “check now” button stays on the document.",
   // Stapel prüfen + Texterkennung (2026-12-09)
@@ -1186,6 +1189,9 @@
   "Großes Dokument – jetzt prüfen?": "Большой документ – проверить сейчас?",
   "Ja": "Да",
   "Prüfung abgebrochen – das Dokument bleibt „noch nicht geprüft“.": "Проверка остановлена – документ остаётся «ещё не проверен».",
+  "Prüfung abgebrochen – der bisherige Befund bleibt.": "Проверка остановлена – прежний результат сохраняется.",
+  "Dieser Befund stammt aus einer älteren Fassung der Prüfung. Sie konnte senkrechten Text am Rand für unsichtbar halten.": "Этот результат получен прежней версией проверки. Она могла принять вертикальный текст на полях за невидимый.",
+  "↻ Neu prüfen": "↻ Проверить снова",
   "<p>„<n>{}</n>“ hat {} Seiten. Die Prüfung auf versteckte Anweisungen läuft im Hintergrund; du kannst weiterarbeiten und sie jederzeit abbrechen. „Später“: der Knopf „jetzt prüfen“ bleibt am Dokument.</p>": "<p>«<n>{1}</n>»: {2} стр. Проверка на скрытые указания идёт в фоне; можно продолжать работу и в любой момент её остановить. «Позже»: кнопка «проверить сейчас» остаётся у документа.</p>",
   "„<n>{}</n>“ hat {} Seiten. Die Prüfung auf versteckte Anweisungen läuft im Hintergrund; du kannst weiterarbeiten und sie jederzeit abbrechen. „Später“: der Knopf „jetzt prüfen“ bleibt am Dokument.": "«<n>{1}</n>»: {2} стр. Проверка на скрытые указания идёт в фоне; можно продолжать работу и в любой момент её остановить. «Позже»: кнопка «проверить сейчас» остаётся у документа.",
   // Stapel prüfen + Texterkennung (2026-12-09)
@@ -2360,6 +2366,9 @@
   "Großes Dokument – jetzt prüfen?": "مستند كبير – هل تفحصه الآن؟",
   "Ja": "نعم",
   "Prüfung abgebrochen – das Dokument bleibt „noch nicht geprüft“.": "توقف الفحص – يبقى المستند «لم يُفحص بعد».",
+  "Prüfung abgebrochen – der bisherige Befund bleibt.": "توقف الفحص – تبقى النتيجة السابقة.",
+  "Dieser Befund stammt aus einer älteren Fassung der Prüfung. Sie konnte senkrechten Text am Rand für unsichtbar halten.": "هذه النتيجة من إصدار أقدم للفحص. كان يمكن أن يعدّ النص العمودي على الهامش نصًا غير مرئي.",
+  "↻ Neu prüfen": "↻ افحص من جديد",
   "<p>„<n>{}</n>“ hat {} Seiten. Die Prüfung auf versteckte Anweisungen läuft im Hintergrund; du kannst weiterarbeiten und sie jederzeit abbrechen. „Später“: der Knopf „jetzt prüfen“ bleibt am Dokument.</p>": "<p>«<n>{1}</n>» يحتوي على {2} صفحة. يعمل فحص التعليمات المخفية في الخلفية؛ يمكنك متابعة العمل وإيقافه في أي وقت. «لاحقًا»: يبقى زر «افحص الآن» عند المستند.</p>",
   "„<n>{}</n>“ hat {} Seiten. Die Prüfung auf versteckte Anweisungen läuft im Hintergrund; du kannst weiterarbeiten und sie jederzeit abbrechen. „Später“: der Knopf „jetzt prüfen“ bleibt am Dokument.": "«<n>{1}</n>» يحتوي على {2} صفحة. يعمل فحص التعليمات المخفية في الخلفية؛ يمكنك متابعة العمل وإيقافه في أي وقت. «لاحقًا»: يبقى زر «افحص الآن» عند المستند.",
   // Stapel prüfen + Texterkennung (2026-12-09)
