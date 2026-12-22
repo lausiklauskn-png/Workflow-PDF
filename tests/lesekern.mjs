@@ -83,7 +83,7 @@ try {
     let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3;
     return { fassung: window.WFPSeitePutzen.FASSUNG, mittel: Math.round(s / (d.length / 4)) };
   });
-  ok('Lesekern Fassung 2 ist geladen', leer.fassung === 2, leer);
+  ok('Lesekern Fassung 3 ist geladen', leer.fassung === 3, leer);
   ok(`fast leere Seite bleibt hell (mittlere Helligkeit ${leer.mittel} > 200, nicht schwarz)`, leer.mittel > 200, leer);
 
   console.log('— Prüfkern bleibt ungeputzt');
@@ -123,6 +123,27 @@ try {
   ok('„Genau“ las über PaddleOCR (kein Ersatz durch Tesseract)', g.st.paddle >= 1 && !g.st.ersatz, g.st);
   ok('Umlaute, € und Zahlen gelesen („Kündigung“, „31.03.2027“, „128,40“)', /Kündigung/.test(g.text) && /31\.03\.2027/.test(g.text) && /128,40/.test(g.text), g.text);
   ok('Wortebene: Wörter mit Sicherheit 0…1 (für „unsichere Wörter“)', g.woerter >= 4 && g.sicher, g);
+
+  console.log('— D Fassung 3: Höhe und Winkel der Schrift auf schiefen Seiten (Workflow-PDF-Pro 9f51849)');
+  for (const leser of ['schnell', 'genau']) {
+    const s = await page.evaluate(async leser => {
+      window.WFPLesekern.waehlen(leser); const abs = u => new URL(u, location.href).href, B = 1240, H = 700, aus = {};
+      const w = await window.Tesseract.createWorker('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' });
+      for (const grad of leser === 'genau' ? [0, 2.5, 6.5] : [0, 2.5]) {
+        const c = document.createElement('canvas'); c.width = B; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, B, H);
+        x.translate(B / 2, H / 2); x.rotate(grad * Math.PI / 180); x.translate(-B / 2, -H / 2); x.fillStyle = '#111'; x.font = '27px sans-serif';
+        ['Wir berechnen Ihnen die Lieferung vom August wie vereinbart im Vertrag', 'Zahlbar bis zum Monatsende auf das unten genannte Konto der Bank', 'Mit freundlichen Gruessen aus Musterstadt und Umgebung'].forEach((t, i) => x.fillText(t, 90, 260 + i * 70));
+        const d = (await w.recognize(c, {}, { blocks: true, text: false })).data, li = d.blocks.flatMap(b => b.paragraphs.flatMap(p => p.lines)), z = li.sort((a, b) => (b.bbox.x1 - b.bbox.x0) - (a.bbox.x1 - a.bbox.x0))[0], q = z.schrift || { ecken: [] };
+        aus[grad] = { zeilen: li.length, kasten: z.bbox.y1 - z.bbox.y0, hoehe: q.hoehe, winkel: q.winkel, ecken: q.ecken.length, anstieg: q.ecken.length ? q.ecken[1][1] - q.ecken[0][1] : null, breite: q.breite, woerter: (d.woerter || []).every(o => o.schrift && o.schrift.ecken.length === 4), seite: d.winkel };
+      }
+      await w.terminate(); return aus;
+    }, leser), g0 = s[0], g = s[2.5];
+    ok(`${leser}: gerade Seite: Winkel 0, Höhe der Schrift = Höhe des Kastens`, g0.zeilen === 3 && Math.abs(g0.winkel) < 0.3 && Math.abs(g0.hoehe - g0.kasten) < 6, g0);
+    ok(`${leser}: 2,5° schief: der Kasten wächst (${Math.round(g0.kasten)} → ${Math.round(g.kasten)} px), die Höhe der Schrift bleibt (${Math.round(g0.hoehe)} → ${Math.round(g.hoehe)} px)`, g.kasten > g0.kasten * 1.6 && Math.abs(g.hoehe - g0.hoehe) < g0.hoehe * 0.25, s);
+    ok(`${leser}: Winkel und Ecken folgen der Schrift, an der Zeile und an jedem Wort`, Math.abs(g.winkel - 2.5) < 0.4 && Math.abs(g.anstieg - g.breite * Math.sin(2.5 * Math.PI / 180)) < 8 && g.woerter, g);
+    // das Geradeziehen reicht bis 4°: was darüber hinausgeht, muss PaddleOCR selbst wissen
+    if (s[6.5]) ok(`genau: 6,5° schief (mehr, als die Seite gerade gezogen wird): Winkel ${s[6.5].winkel && s[6.5].winkel.toFixed(1)}°`, Math.abs(s[6.5].winkel - 6.5) < 0.6, s[6.5]);
+  }
   ok('keine Seitenfehler', !fehler.length, fehler);
 } catch (e) { rot++; console.log('  ✗ ROT: Probe abgebrochen → ' + (e && e.stack || e)); }
 finally { await browser.close(); srv.close(); }
