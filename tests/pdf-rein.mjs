@@ -6,6 +6,7 @@
    S  Schneiden: „In Teile aufteilen“ (teileAnlegen), Stapel-Brief (zerlegen), lesbare Kopie davon
    B  das Behaltene bleibt heil: Seitenzahl, Text, Bild, Link nach außen, Formularfeld
    A  Ausgeben: fest, ausfüllbar, Vorlage, Teilen des Originals, Zusammenfügen, Seite anhängen
+   U  Übersetzung: ruhiger Hinweis auf den verdeckten Originaltext, Fassung ohne ihn; ⓘ am Arbeitsstand
    WURZEL=<Ordner> prüft einen anderen Stand. Gegenprobe: node tests/gegenprobe_pdf-rein.mjs */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -119,6 +120,39 @@ await teil('A', async () => {
   // ein gewöhnliches Dokument bleibt vollständig: alle Seiten, Felder, Link
   const g = await aus('ganz', 'ausfuellbar'), gr = lesen(g.aus), gf = await page.evaluate(async b => { const p = await PDFLib.PDFDocument.load(Uint8Array.from(atob(b), c => c.charCodeAt(0))); return [p.getPageCount(), p.getForm().getFields().map(f => f.getText && f.getText())]; }, g.aus);
   ok('A: ein gewöhnliches Dokument bleibt vollständig (3 Seiten, Bilder, Feld)', gr.hat(WORT) && gr.bild(g.geheim) && gr.bild(g.gut) && gr.seiten === 3 && gf[0] === 3 && gf[1].includes('Mara'), { gf, seiten: gr.seiten });
+});
+await teil('U', async () => {
+  /* Übersetzung: das Original steht verdeckt darunter (gebaut wie in uebersetzung.js: Deckfläche, darüber der neue Text) */
+  const u = await page.evaluate(async () => {
+    const d = await window.__ablegen('ohne', 'Uebersetzt'), L = PDFLib, p = await L.PDFDocument.load(await WFP.DB.getFile(d.id)), f = await p.embedFont(L.StandardFonts.Helvetica), s = p.getPage(1);
+    s.drawRectangle({ x: 55, y: 392, width: 200, height: 24, color: L.rgb(1, 1, 1) }); s.drawText('DECKTEXT', { x: 60, y: 400, size: 14, font: f }); p.getPage(2).setRotation(L.degrees(90)); const by = await p.save(), q = await (await pdfjsLib.getDocument({ data: by.slice(0) }).promise).getPage(3), v = q.getViewport({ scale: 1 }); await WFP.DB.put('files', { id: d.id, bytes: by });
+    await WFP.dokSetzen(window.__wfpdf.S, WFP.DB, d.id, x => { x.uebersetzung = { von: 'de', nach: 'en', quelle: 'x', weg: 'probe' }; x.fields = [{ id: 'f1', page: 0, type: 'text', label: 'Name', x: 10, y: 80, w: 40, h: 3, value: 'BIRNENMUS', geprueft: true }, { id: 'f3', page: 2, type: 'text', label: 'Ort', x: 20, y: 30, w: 30, h: 5, value: 'MUSTERSTADT', geprueft: true }]; x.pages[2] = Object.assign({}, x.pages[2], { w: v.width, h: v.height, t: v.transform.slice(), rot: 90 }); });
+    window.__geteilt = null; navigator.canShare = () => true; navigator.share = async x => { window.__geteilt = x.files[0]; }; await window.__wfpdf.oeffneDok(d.id); return d; });
+  await page.evaluate(id => window.__wfpdf.dlg.teilenDocs([id]), u.id); await page.waitForSelector('.dlg [data-verdeckt]', { timeout: 15000 });
+  ok('U: Übersetzung teilen: erst der ruhige Hinweis, noch nichts geteilt', await page.evaluate(() => /Enthält verdeckt auch den Originaltext/.test(document.querySelector('.dlg').textContent) && !window.__geteilt && !!document.querySelector('.dlg [data-teilen-jetzt]')));
+  const geteilt = () => page.evaluate(async () => { for (let i = 0; i < 300 && !window.__geteilt; i++) await new Promise(r => setTimeout(r, 50)); const f = window.__geteilt; window.__geteilt = null; return f && window.__b64(new Uint8Array(await f.arrayBuffer())); });
+  await page.click('.dlg [data-teilen-jetzt]'); const mit = lesen(await geteilt()); ok('U: Kontrolle: die gewöhnliche Fassung trägt den Originaltext verdeckt', mit.hat(WORT) && mit.hat('DECKTEXT'));
+  await page.evaluate(id => window.__wfpdf.dlg.teilenDocs([id]), u.id); await page.click('.dlg [data-ohne-original-teilen]'); const b1 = await geteilt(), o1 = lesen(b1);
+  ok('U: „Ohne Originaltext teilen“: der Originaltext steht nicht mehr in der Datei, der Eintrag schon', !o1.hat(WORT) && !o1.hat('Erfundenes') && o1.seiten === 3 && o1.hat('BIRNENMUS'), { wort: o1.hat(WORT), seiten: o1.seiten, eintrag: o1.hat('BIRNENMUS') });
+  const sicht = await page.evaluate(async b => { const pdf = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b), c => c.charCodeAt(0)) }).promise, aus = []; for (const [n, x, y, w, h] of [[1, 60, 754, 160, 20], [1, 60, 842 * .17 - 2, 200, 20], [2, 60, 398, 90, 16]]) { const p = await pdf.getPage(n), vp = p.getViewport({ scale: 1 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; const k = c.getContext('2d'); await p.render({ canvasContext: k, viewport: vp }).promise; const d = k.getImageData(x, vp.height - y - h, w, h).data; let t = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120) t++; aus.push(t); } return aus; }, b1);
+  ok('U: … und zu sehen ist alles: Überschrift, Eintrag an seiner Stelle, übersetzter Text', sicht.every(n => n > 20), sicht);
+  // auf der gedrehten Seite 3 sitzt der Eintrag in seinem Feld (20–50 % · 30–35 %), sonst nirgends
+  const dreh = await page.evaluate(async b => { const p = await (await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b), c => c.charCodeAt(0)) }).promise).getPage(3), vp = p.getViewport({ scale: 1 }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const k = c.getContext('2d'); await p.render({ canvasContext: k, viewport: vp }).promise; const t = (x, y, w, h) => { const d = k.getImageData(x * c.width, y * c.height, w * c.width, h * c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120) n++; return n; }; return { quer: c.width > c.height, feld: t(.2, .295, .3, .06), alles: t(0, .15, .9, .85) }; }, b1);
+  ok('U: … auch auf einer gedrehten Seite sitzt der Eintrag in seinem Feld', dreh.quer && dreh.feld > 40 && dreh.alles === dreh.feld, dreh);
+  await page.evaluate(() => document.getElementById('edExport').click()); await page.waitForSelector('.dlg [data-verdeckt] [data-ohne-original]');
+  for (const [haken, soll] of [[false, true], [true, false]]) {
+    if (haken) await page.check('.dlg [data-ohne-original]'); const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.dlg [data-m="fest"]')]); const r = lesen(fs.readFileSync(await dl.path()).toString('base64'));
+    ok(`U: „PDF ausgeben“ ${haken ? 'mit Haken: ohne Originaltext' : 'ohne Haken: wie bisher'}`, r.hat(WORT) === soll && r.hat('BIRNENMUS') && r.seiten === 3, { wort: r.hat(WORT), seiten: r.seiten }); await page.waitForFunction(() => !document.querySelector('.dlg [data-m="fest"]').disabled); }
+  await page.evaluate(() => document.querySelector('.dlg [data-x]').click());
+  const ganz = await page.evaluate(async () => { const d = await window.__ablegen('ohne', 'Gewoehnlich'); await window.__wfpdf.oeffneDok(d.id); document.getElementById('edExport').click(); await new Promise(r => setTimeout(r, 200)); const da = !!document.querySelector('.dlg [data-verdeckt]'); document.querySelector('.dlg [data-x]').click(); window.__geteilt = null; await window.__wfpdf.dlg.teilenDocs([d.id]); return [da, !!window.__geteilt]; });
+  ok('U: ein gewöhnliches Dokument: kein Hinweis, Teilen geht sofort', !ganz[0] && ganz[1], ganz);
+  // Aufräumen scheitert: ausgegeben wird trotzdem, aber nie ohne Warnung
+  const w = await page.evaluate(async () => { const d = await window.__ablegen('altwert', 'Scheitert'), R = window.WFPPdfRein, aus = []; window.__geteilt = null; window.__reinAlt = { wirft: true }; await window.__wfpdf.dlg.teilenDocs([d.id]); aus.push(!window.__geteilt && /ließ sich nicht aufräumen/.test((document.querySelector('.dlg') || {}).textContent || '')); document.querySelector('.dlg [data-x]')?.click(); window.__reinAlt = null;
+    const e = await window.__ablegen('waise', 'Scheitert 2'), alt = R && R.bytes; if (R) R.bytes = async () => { throw new Error('Probe'); }; window.__geteilt = null; await window.__wfpdf.dlg.teilenDocs([e.id]); aus.push(!window.__geteilt && /ließ sich nicht aufräumen/.test((document.querySelector('.dlg') || {}).textContent || '')); document.querySelector('.dlg [data-x]')?.click(); if (R) R.bytes = alt; return aus; });
+  ok('U: scheitert das Aufräumen, wird vor dem Teilen gewarnt (mit Einträgen und beim Original)', w[0] && w[1], w);
+  // 💾 Arbeitsstand
+  await page.evaluate(() => document.getElementById('edSpeichern').click()); await page.waitForSelector('.dlg [data-dl]');
+  ok('U: am Arbeitsstand steht hinter ⓘ, dass er nicht zum Weitergeben ist', await page.evaluate(() => { const i = document.querySelector('.dlg [data-stand-info]'); return !!i && !i.open && /gelöschte Teile/.test(i.textContent); }));
 });
 ok('keine Skriptfehler', !fehler.length, fehler);
 await browser.close(); srv.close();

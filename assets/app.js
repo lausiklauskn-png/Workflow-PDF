@@ -934,7 +934,7 @@
     return file;
   }
   function ausgabeHerkunft(file) { return (AUSGABE_QUELLEN.get(file) || []).slice(); }
-  async function teilenDocs(ids) {
+  async function teilenDocs(ids, opt) {
     ids = ids.filter(Boolean); if (!ids.length) return;
     if (S.doc && ids.includes(S.doc.id)) await speichernJetzt();
     const fb = ids.length > 1 ? fortschritt('Dateien werden vorbereitet') : null;
@@ -947,9 +947,9 @@
         const bytes = offen ? S.bytes : await DB.getFile(ids[i]);
         if (!d || !bytes) { hinweise.push('„' + (d ? d.name : ids[i]) + '" hat keine Datei mehr — übersprungen.'); continue; }
         const m = nimmEintraege(d) ? 'fest' : 'original';
-        const r = await ausgabeBytes(d, bytes, m);
+        const r = await ausgabeBytes(d, bytes, m, opt); if (r.hinweise.length) hinweise.push(...r.hinweise.map(x => '„' + d.name + '“: ' + x));
         let name = dateiName(d.name) + '.pdf', k = 2; while (namen.has(name.toLowerCase())) name = dateiName(d.name) + ' (' + (k++) + ').pdf';
-        namen.add(name.toLowerCase()); dateien.push({ name, bytes: r.bytes, m, quelle: d.id });
+        namen.add(name.toLowerCase()); dateien.push({ name, bytes: r.bytes, m, quelle: d.id, verdeckt: traegtOriginal(d) && !(opt && opt.ohneOriginal) });
       }
     } catch (e) { if (fb) fb.zu(); console.error(e); return toast('⚠️ Teilen fehlgeschlagen: ' + (e.message || e)); }
     if (fb) fb.zu();
@@ -958,7 +958,8 @@
     const files = dateien.map(f => ausgabeDatei(f.bytes, f.name, 'application/pdf', [f.quelle]));
     window.__wfpdfTeilen = { ids, dateien: dateien.map(f => ({ name: f.name, groesse: f.bytes.length, m: f.m })) };
     let teilbar = false; try { teilbar = !!(navigator.canShare && navigator.canShare({ files })); } catch (_) {}
-    if (teilbar && !hinweise.length) {
+    const verdeckt = dateien.some(f => f.verdeckt);
+    if (teilbar && !hinweise.length && !verdeckt) {
       try { await navigator.share({ files, title: titel }); window.__wfpdfTeilen.geteilt = true; return; }
       catch (e) { if (e && e.name === 'AbortError') return; /* verweigert (Tipp verbraucht) → Knopf unten */ }
     }
@@ -966,9 +967,11 @@
     dialog(`<h2>📤 Teilen</h2>
       <ul>${dateien.map(f => `<li><b>${nm(f.name)}</b> · ${mbText(f.bytes.length)}${f.m === 'fest' ? ' · mit Einträgen' : ''}</li>`).join('')}</ul>
       ${hinweise.map(x => '<p class="hinweis">' + h(x) + '</p>').join('')}
+      ${verdeckt ? `<div class="hinweis" data-verdeckt><p>${VERDECKT}</p><button class="knopf klein" data-ohne-original-teilen>Ohne Originaltext teilen</button></div>` : ''}
       ${teilbar ? '' : '<p class="hinweis" data-nicht-teilbar>Dieses Gerät kann hier nicht direkt teilen — herunterladen und dann versenden.</p>'}
       <div class="zeile">${teilbar ? '<button class="knopf primaer" data-teilen-jetzt>📤 Jetzt teilen …</button>' : ''}<button class="knopf" data-dl>⬇ ${dateien.length > 1 ? 'Als ZIP herunterladen' : 'Herunterladen'}</button><button class="knopf" data-x>Schließen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
+      if (verdeckt) d.querySelector('[data-ohne-original-teilen]').onclick = () => { zu(); teilenDocs(ids, { ohneOriginal: true }); };
       if (d.querySelector('[data-teilen-jetzt]')) d.querySelector('[data-teilen-jetzt]').onclick = () => navigator.share({ files, title: titel }).then(() => { window.__wfpdfTeilen.geteilt = true; zu(); }).catch(() => {});
       d.querySelector('[data-dl]').onclick = () => {
         if (dateien.length === 1) laden(dateien[0].name, dateien[0].bytes);
@@ -1442,6 +1445,7 @@
       <p>✓ <b>In diesem Browser gespeichert (${zeit} Uhr).</b> Du findest das Dokument in der Bibliothek und kannst jederzeit weitermachen.</p>
       <p class="hinweis">Der Browserspeicher gilt nur für <b>diesen</b> Browser${dauerhaft === true ? ' (vom Browser als dauerhaft bestätigt)' : ''}. Ein anderer Browser (z.&nbsp;B. DeX und Tablet) sieht ihn nicht, und „Browserdaten löschen" löscht ihn mit.</p>
       <p><b>Sicher weiterarbeiten:</b> Arbeitsstand als Datei aufs Gerät legen. Sie enthält das PDF, alle Felder und Einträge. Später über „📄 PDF oder Bild" wieder einlesen — auch in einem anderen Browser.</p>
+      <details class="hinweis" data-stand-info><summary>ⓘ Nicht zum Weitergeben</summary><p>Der Arbeitsstand enthält auch gelöschte Teile des PDFs. Er ist zum Weiterarbeiten da. Zum Weitergeben nimm „PDF ausgeben“.</p></details>
       <div class="zeile"><button class="knopf" data-x>Schließen</button><button class="knopf rot" data-dl>⬇ Arbeitsstand als Datei sichern</button></div>`,
       (d, zu) => {
         d.querySelector('[data-x]').onclick = zu;
@@ -2682,13 +2686,33 @@
     return `📏 Seitengröße: ${a4 ? a4 + ' · ' : ''}${w} × ${hh} mm — die Ausgabe behält sie. Beim Drucken „Tatsächliche Größe / 100 %" wählen, nicht „An Seite anpassen", dann ist der Ausdruck so groß wie das Original, mit demselben Rand.`;
   }
   // Die Ausgabe-Bytes eines Dokuments — EINE Stelle für den Einzel-Export und die Ordner-Ausgabe
-  async function ausgabeBytes(doc, bytes, m) {
-    if (m === 'original') return { bytes, hinweise: [] };
+  /* Eine Übersetzung trägt unter den Deckflächen den Text des Originals: zu sehen ist er nicht, auslesbar schon. Beim Weitergeben steht das da,
+     mit der Wahl „ohne Originaltext“ (1.2.9): jede Seite wird als Bild neu gebaut — dann ist nichts mehr darunter. */
+  const VERDECKT = 'Enthält verdeckt auch den Originaltext.', BILD_DPI = 200;
+  const traegtOriginal = d => !!(d && d.uebersetzung);
+  const verdecktHtml = `<div class="hinweis" data-verdeckt><p>${VERDECKT}</p><label style="font-weight:400"><input type="checkbox" data-ohne-original> Ohne Originaltext ausgeben (Seiten als Bild: Text nicht markierbar, Datei größer)</label></div>`;
+  async function alsBilder(doc, bytes, mitFeldern) {
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, bilder = [], pages = [];
+    try {
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const p = await pdf.getPage(n), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: BILD_DPI / 72 }), c = document.createElement('canvas');
+        c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        await p.render({ canvasContext: x, viewport: vp, intent: 'print', annotationMode: mitFeldern ? 1 : 0 }).promise;
+        bilder.push({ bytes: new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9))).arrayBuffer()), seite: [v1.width, v1.height] });
+        pages.push(Object.assign({}, doc.pages[n - 1], { w: v1.width, h: v1.height, t: [1, 0, 0, -1, 0, v1.height], rot: 0 }));   // aufrecht, die Felder sitzen wie auf der angezeigten Seite
+        c.width = c.height = 0; p.cleanup();
+      }
+    } finally { pdf.destroy(); }
+    return { doc: Object.assign({}, doc, { pages }), bytes: await EX.bilderZuPdf(bilder) };
+  }
+  async function ausgabeBytes(doc, bytes, m, opt) {
+    if (opt && opt.ohneOriginal && traegtOriginal(doc)) { const b = await alsBilder(doc, bytes, m === 'original'); if (m === 'original') return { bytes: b.bytes, hinweise: [] }; doc = b.doc; bytes = b.bytes; }
+    if (m === 'original') return WFP.PdfRein.original(bytes, doc.pages.length);   // unverändert, nur ohne früher gelöschte Seiten
     // Kyrillische Einträge (oder ein Formular zum Ausfüllen auf Russisch) brauchen
     // eine Unicode-Schrift — die Standardschrift machte daraus „?".
     const kyr = !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') || doc.fields.some(f => typeof f.value === 'string' && /[^\u0000-\u024F\u2000-\u206F€]/.test(f.value));
     let schrift = null; if (kyr) { try { schrift = await UE.schriftLaden('vendor/'); } catch (_) {} }
-    return EX.exportieren(doc, bytes, m, { schrift, unicodeFelder: !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') });
+    return WFP.PdfRein.bauen(() => EX.exportieren(doc, bytes, m, { schrift, unicodeFelder: !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') }));
   }
   /* Einen ganzen Ordner ausgeben (Klaus 2026-09-26: „dass der Ordner als Ganzes mit den
      integrierten PDFs freigegeben werden kann"). Reihenfolge = die gewählte Sortierung.
@@ -2703,13 +2727,14 @@
       <p class="hinweis">Reihenfolge wie in der Bibliothek (${h(SORTIERUNG[EINST.sortierung])}):</p>
       <ol class="hinweis aus-liste" data-liste>${docs.map(d => `<li>${nm(d.name)}</li>`).join('')}</ol>
       <label>Jedes Dokument als <select data-m><option value="fest">festes PDF (Einträge fest auf der Seite)</option><option value="ausfuellbar">ausfüllbares PDF</option><option value="vorlage">leere ausfüllbare Vorlage</option><option value="original">Original, unverändert</option></select></label>
+      ${docs.some(traegtOriginal) ? verdecktHtml : ''}
       <button class="wahl" data-weg="zip"><b>🗜 Als ZIP-Datei (ein Ordner)</b><span>Eine Datei mit allen PDFs darin, benannt wie der Ordner. Zum Verschicken, Ablegen, Sichern.</span></button>
       ${navigator.canShare ? '<button class="wahl" data-weg="teilen"><b>📤 Alle Dateien teilen</b><span>Alle PDFs auf einmal an eine App geben (Mail, Messenger, Drive …). Manche Apps nehmen nur eine Datei — dann die ZIP-Datei nehmen.</span></button>' : ''}
       <button class="wahl" data-weg="eins"><b>📚 Zu einem PDF zusammenfügen</b><span>Alle Seiten hintereinander in EINEM PDF, in der Reihenfolge oben — z. B. die übersetzten Teile eines Handbuchs wieder als ein Buch. Ausfüllbare Felder werden dabei fest.</span></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
       d.querySelectorAll('[data-weg]').forEach(b => b.onclick = async () => {
-        const weg = b.dataset.weg, m = weg === 'eins' && d.querySelector('[data-m]').value !== 'original' ? 'fest' : d.querySelector('[data-m]').value;
+        const weg = b.dataset.weg, m = weg === 'eins' && d.querySelector('[data-m]').value !== 'original' ? 'fest' : d.querySelector('[data-m]').value, ohneOriginal = !!(d.querySelector('[data-ohne-original]') || {}).checked;
         zu();
         const fb = fortschritt('Ordner „' + o.name + '" wird ausgegeben');
         try {
@@ -2720,7 +2745,7 @@
             fb.setze(i / docs.length, 'Dokument ' + (i + 1) + ' von ' + docs.length);
             const bytes = await DB.getFile(docs[i].id);
             if (!bytes) { hinweise.push('„' + docs[i].name + '" hat keine Datei mehr — übersprungen.'); continue; }
-            const r = await ausgabeBytes(docs[i], bytes, m);
+            const r = await ausgabeBytes(docs[i], bytes, m, { ohneOriginal }); hinweise.push(...r.hinweise.map(x => '„' + docs[i].name + '“: ' + x));
             quellen.push(docs[i].id);
             if (eins) { const q = await PDFLib.PDFDocument.load(r.bytes, { ignoreEncryption: true }); (await eins.copyPages(q, q.getPageIndices())).forEach(p => eins.addPage(p)); }
             else dateien.push({ name: dateiName(docs[i].name) + zusatz + '.pdf', bytes: r.bytes, quellen: [docs[i].id] });
@@ -2752,6 +2777,7 @@
     const n = offeneVorschlaege(S.doc);
     dialog(`<h2>⬇ PDF ausgeben</h2>
       ${n ? `<p class="ki-hinweis">🤖 ${n} Vorschläge sind noch nicht geprüft. Sie werden mit ausgegeben.</p>` : ''}
+      ${traegtOriginal(S.doc) ? verdecktHtml : ''}
       <button class="wahl" data-m="fest"><b>📄 Festes PDF</b><span>Die eingetragenen Inhalte werden Teil der Seite. Zum Verschicken, Ablegen, Drucken.</span></button>
       <button class="wahl" data-m="ausfuellbar"><b>📝 Ausfüllbares PDF</b><span>Echte PDF-Formularfelder, vorbelegt mit deinen Einträgen. Der Empfänger kann sie ändern und speichern. Ausfüllen geht in Adobe Acrobat Reader oder Chrome am Computer; die PDF-Anzeige von „Dateien" oder Google Drive am Handy zeigt oft nur die Kästchen — dafür gibt es die HTML-Fassung.</span></button>
       <button class="wahl" data-m="vorlage"><b>📝 Leere ausfüllbare Vorlage</b><span>Echte Formularfelder, alle leer. Der Empfänger füllt selbst aus.</span></button>
@@ -2778,7 +2804,7 @@
             else toast('✅ HTML gespeichert — im Browser öffnen, ausfüllen, dann „Als PDF speichern".');
             return;
           }
-          const { bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m);
+          const { bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m, { ohneOriginal: !!(d.querySelector('[data-ohne-original]') || {}).checked });
           const zusatz = { fest: '', ausfuellbar: ' (ausfuellbar)', vorlage: ' (Vorlage)', druck: '' }[m];
           if (m === 'druck') {
             const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
