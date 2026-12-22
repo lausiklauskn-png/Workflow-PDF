@@ -22,6 +22,7 @@ const typ = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/java
 const EIN = { 'assets/app.js': ['    window.__wfpdf = {', '    window.__teileAnlegen = teileAnlegen;\n    window.__wfpdf = {'], 'assets/stapel.js': ["  const KOPIE_KEY = ", "  window.__zerlegen = zerlegen; window.__kopien = kopienSchreiben;\n  const KOPIE_KEY = "] };
 const srv = http.createServer((q, r) => {
   let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
+  if (p === '/bau.html') { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<!doctype html><meta charset="utf-8"><script src="vendor/pdf-lib.min.js"></script>'); return; }
   const f = path.join(WURZEL, p); if (!f.startsWith(WURZEL) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); const e = EIN[p.replace(/^\//, '')];
   if (e) { const t = fs.readFileSync(f, 'utf8'); if (t.split(e[0]).length !== 2) throw new Error('Anschluss der Probe fehlt in ' + p); r.end(t.replace(e[0], () => e[1])); return; }
@@ -72,12 +73,15 @@ const bauen = () => {
       await doc.flush(); doc.removePage(1); }
     if (art === 'altwert') { const t = doc.getForm().createTextField('Bemerkung'); t.setText('ZEBRAKUCHEN'); t.addToPage(p[0], { x: 60, y: 200, width: 200, height: 20 }); doc.removePage(1); }
     if (art === 'ganz') { p[1].node.delete(N('Annots')); const t = doc.getForm().createTextField('Vorname'); t.setText('Mara'); t.addToPage(p[0], { x: 60, y: 200, width: 200, height: 20 }); }
-    const bytes = await doc.save(); return { bytes, geheim: b64(geheim), gut: b64(gut) };
+    const bytes = await doc.save(); return { original: b64(bytes), geheim: b64(geheim), gut: b64(gut) };
   };
-  window.__ablegen = async (art, name) => { const d = await window.__bauen(art); const [n] = await window.__wfpdf.importDateien([new File([d.bytes], (name || art) + '.pdf', { type: 'application/pdf' })], null, { still: true }); return { id: n.id, original: b64(d.bytes), geheim: d.geheim, gut: d.gut }; };
+  window.__ablegen = async (art, name) => { const d = await window.__holen(art), u = Uint8Array.from(atob(d.original), c => c.charCodeAt(0)); const [n] = await window.__wfpdf.importDateien([new File([u], (name || art) + '.pdf', { type: 'application/pdf' })], null, { still: true }); return Object.assign({ id: n.id }, d); };
 };
 const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, serviceWorkers: 'block', acceptDownloads: true });
 const page = await ctx.newPage(); const fehler = []; page.on('pageerror', e => fehler.push(String(e)));
+/* Die Testdateien entstehen auf einer eigenen Seite mit der nackten pdf-lib: in der App räumte der Baustein sie schon beim Bauen auf */
+const bau = await ctx.newPage(); await bau.goto(`http://127.0.0.1:${srv.address().port}/bau.html`); await bau.evaluate(bauen);
+await page.exposeFunction('__holen', art => bau.evaluate(a => window.__bauen(a), art));
 await page.goto(`http://127.0.0.1:${srv.address().port}/`); await page.waitForFunction(() => window.__wfpdf && window.__teileAnlegen && window.__zerlegen && window.PDFLib, null, { timeout: 30000 }); await page.evaluate(bauen);
 const teil = async (n, f) => { if (process.env.NUR_TEIL && !process.env.NUR_TEIL.includes(n)) return; try { await f(); } catch (e) { ok(n + ': der Abschnitt läuft durch', false, String(e).slice(0, 400)); } };
 const sauber = (name, erg, d, seiten) => { const r = lesen(erg), z = { wort: r.hat(WORT), bild: r.bild(d.geheim), seiten: r.seiten }; ok(name, !z.wort && !z.bild && z.seiten === seiten, z); return r; };
