@@ -30,7 +30,9 @@ Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wir
   oder den Feldern etwas in Pixeln mitgibt, muss es in `seitenAnpassen` nachziehen. Das neue Blatt entsteht daneben und löst das alte erst fertig ab.
 - **Muss neu gebaut werden** (Seite angehängt, Felder im Hintergrund gesetzt, Neuöffnen): `tippStelle` merkt Feld und Schreibstelle, `tippZurueck` setzt beides
   im selben Zug ins neue Feld. Gilt auch für den Namen im Kopf und „Inhalt“ im Fuß.
-- **`oeffneDok`** schaltet erst um, wenn das PDF gelesen, alles gespeichert UND der Datensatz danach noch einmal gelesen ist, dann ohne `await` in einem Zug.
+- **`oeffneDok`** schaltet erst um, wenn das PDF gelesen, einmal gespeichert UND der Datensatz danach noch einmal gelesen ist, dann ohne `await` in einem Zug;
+  was währenddessen getippt wurde, trägt `nachtragen` ein. ⚠ Nie warten, bis nichts mehr ungespeichert ist: bei langsamer Ablage (Tresor) ging das Dokument beim
+  Weitertippen nie auf (deren Probe `test-db-schutz` H fand es).
   Vorher wechselte `S.doc` schon vor dem Lesen des PDFs: was in dieser Zeit getippt wurde, war weg, beim Neuöffnen desselben Dokuments wie beim Wechsel zu einem
   anderen. ⚠ `S.doc` ist während des Ladens also noch das bisherige Dokument (oder `null`). `gespeichertSein` wartet auch ein schon laufendes Speichern ab.
 - **Während B lädt, ist A noch offen.** Der letzte Aufruf von `oeffneDok` gewinnt. Wer A nur auffrischt, ruft `oeffneDok(id, null, { auffrischen: true })`: das
@@ -43,8 +45,8 @@ Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wir
 - **Pro-App:** ihre Tipp-Brücke (`WPPCursorMerken`, `.wpp-bruecke` außerhalb der Seiten) hält den Fokus selbst; `tippStelle` findet dann nichts, der Kern hält sich
   heraus. Geprüft mit dem Bündel der Pro-App (Sammelstand 1.0.31) und diesem Kern: deren ganze Dokumentprobe (36 grün) und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
   Deren Probe A pinnt die Zeilen von `zoom()` und `resize` im Kern — beide unverändert.
-- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 33) · Gegenprobe
-  `node tests/gegenprobe_weitertippen.mjs` (20 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
+- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 35) · Gegenprobe
+  `node tests/gegenprobe_weitertippen.mjs` (23 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
 
 ## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
 

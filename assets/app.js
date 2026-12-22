@@ -1561,17 +1561,21 @@
     try { pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise; }
     catch (e) { if (nr === _oeffnenNr) toast('⚠️ PDF lässt sich nicht öffnen: ' + (e.message || e)); return; }
     /* Bis hierher ist das bisherige Dokument offen und beschreibbar: was währenddessen getippt wurde, landet bei ihm (1.2.8). Vorher
-       wechselte S.doc schon vor dem Lesen des PDFs, und die Zeichen aus dieser Zeit gingen verloren. Umgeschaltet wird erst, wenn alles
-       gespeichert UND der Datensatz danach noch einmal gelesen ist — ab dann in einem Zug, ohne await. */
-    const seiten = d.pages.length;
-    do { await gespeichertSein(); d = await DB.get('docs', id); } while (_st && nr === _oeffnenNr);
+       wechselte S.doc schon vor dem Lesen des PDFs, und die Zeichen aus dieser Zeit gingen verloren. Vor dem Umschalten wird gespeichert und
+       der Datensatz noch einmal gelesen — ab dann in einem Zug, ohne await. Getippt wird auch währenddessen: was nach dem Abdruck dazukam,
+       trägt nachtragen ein. NICHT warten, bis niemand mehr tippt: bei langsamer Ablage ginge das Dokument sonst nie auf. */
+    const seiten = d.pages.length, vor = S.doc && S.doc.id === id ? S.doc : null, stand = vor && abdruck(vor);
+    await gespeichertSein(); d = await DB.get('docs', id);
     if (nr !== _oeffnenNr || !d) { try { pdf.destroy(); } catch (_) {} return; }
     if (d.pages.length !== seiten) { try { pdf.destroy(); } catch (_) {} return oeffneDok(id, fund); }   // inzwischen Seiten angehängt: die Datei ist eine andere
-    const tipp = S.doc && S.doc.id === id ? tippStelle() : null, modus = S.modus, sel = S.sel;
+    const tipp = S.doc && S.doc.id === id ? tippStelle() : null, modus = S.modus, sel = S.sel, offen = _st;
+    if (offen && !vor) speichernJetzt();                        // ein anderes Dokument war offen: sein letzter Stand gehört zu ihm
+    const dazu = vor && S.doc === vor && nachtragen(d, vor, stand);
     if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
     S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1; _laedt = _danach = null;
     S.modus = d.fields.length && !offeneVorschlaege(d) ? 'ausfuellen' : 'bearbeiten';
     if (tipp) { S.modus = modus; S.sel = sel; }   // dasselbe Dokument, und es wird gerade getippt: das Feld muss es weiter geben
+    if (dazu || (offen && vor)) speichern();
     S.pdf = pdf;
     $('sc-bib').classList.remove('on'); $('sc-ed').classList.add('on');
     if (!tipp || tipp.wo !== 'edName') $('edName').value = d.name;
@@ -1759,7 +1763,17 @@
   }
   let _st = null, _sp = Promise.resolve();   // _sp: das zuletzt begonnene Speichern
   // Alles Geänderte liegt in der Datenbank, auch ein Speichern, das schon läuft (der Tresor der Pro-App verschlüsselt vor dem Schreiben)
-  async function gespeichertSein() { do { if (_st) speichernJetzt(); await _sp; } while (_st); }
+  async function gespeichertSein() { if (_st) speichernJetzt(); await _sp; }
+  /* Name und Felder eines Dokuments, um später zu sagen, was seitdem geändert wurde */
+  const abdruck = d => ({ name: d.name, felder: new Map((d.fields || []).map(f => [f.id, JSON.stringify(f)])) });
+  /* Was am offenen Dokument (von) seit dem Abdruck geändert wurde, in den eben gelesenen Datensatz (in d) eintragen. true = es gab etwas. */
+  function nachtragen(d, von, stand) {
+    let etwas = false; const da = new Set();
+    if (von.name !== stand.name) { d.name = von.name; etwas = true; }
+    for (const f of von.fields || []) { da.add(f.id); const s = JSON.stringify(f); if (stand.felder.get(f.id) === s) continue; etwas = true; const i = d.fields.findIndex(x => x.id === f.id); if (i >= 0) d.fields[i] = JSON.parse(s); else d.fields.push(JSON.parse(s)); }
+    for (const id of stand.felder.keys()) if (!da.has(id)) { d.fields = d.fields.filter(x => x.id !== id); etwas = true; }
+    return etwas;
+  }
   function speichern() { if (!S.doc) return; S.doc.updatedAt = jetzt(); clearTimeout(_st); _st = setTimeout(speichernJetzt, 350); }
   function speichernJetzt() { const lauf = speichernLauf(); _sp = Promise.all([_sp, lauf]); return lauf; }
   async function speichernLauf() { clearTimeout(_st); _st = null; if (S.doc) { const d = S.doc, st = d.updatedAt; try { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r; await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } } }

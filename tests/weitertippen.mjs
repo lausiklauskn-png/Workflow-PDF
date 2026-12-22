@@ -154,6 +154,19 @@ await teil('G', async () => {
   await insFeld(); await tippen('Mara Test'); await page.evaluate(A => { document.activeElement.blur(); window.__neu = window.__wfpdf.oeffneDok(A); }, A); await page.waitForTimeout(1500); await page.evaluate(() => { window.__putAuf(); return window.__neu; });
   gleich('G: langsame Ablage: neu geöffnet steht der letzte Stand da', await page.evaluate(() => document.querySelector('.feld input').value), 'Mara Test');
   await page.evaluate(() => { WFP.DB.put = window.__putAlt; });
+  /* Es wird ohne Pause weitergetippt, und das Speichern dauert länger als der Abstand der Tasten: das Dokument geht trotzdem auf (bis 1.2.8,
+     Zwischenstand, wartete das Öffnen, bis niemand mehr tippte — in der Pro-App mit Tresor nie; deren Probe H fand es) */
+  for (const [wo, ziel] of [['dasselbe', A], ['ein anderes', B]]) {
+    await vorbereiten(); await insFeld();
+    const r = await page.evaluate(async ({ A, ziel }) => {
+      const D = WFP.DB, p = D.put, S = window.__wfpdf.S; D.put = async function (st, w) { if (st !== 'docs') return p.apply(D, arguments); const k = JSON.parse(JSON.stringify(w)); await new Promise(r => setTimeout(r, 60)); return p.call(D, st, k); };
+      let soll = '', n = 0, auf = false; const taste = () => { const i = document.activeElement; if (S.doc.id !== A || !i || !i.closest('#seiten .feld')) return; const c = 'abcdefghij'[n++ % 10]; soll += c; i.setRangeText(c, i.selectionStart, i.selectionEnd, 'end'); i.dispatchEvent(new Event('input', { bubbles: true })); };
+      taste(); const uhr = setInterval(taste, 8), alt = S.doc, lauf = window.__wfpdf.oeffneDok(ziel).then(() => { auf = true; });
+      await Promise.race([lauf, new Promise(r => setTimeout(r, 6000))]); const offen = auf && S.doc !== alt && S.doc.id === ziel; for (let i = 0; i < 5; i++) taste(); clearInterval(uhr); await lauf; await new Promise(r => setTimeout(r, 900)); D.put = p;
+      const d = await D.get('docs', A); return { offen, n, fehlt: soll.length - d.fields[0].value.length, gleich: d.fields[0].value === soll, sichtbar: ziel !== A || document.querySelector('.feld[data-id="f1"] input').value === soll };
+    }, { A, ziel });
+    ok(`G: ohne Pause getippt, langsame Ablage: ${wo} Dokument geht auf, kein Zeichen fehlt`, r.offen && r.n > 6 && r.gleich && r.sichtbar, r);
+  }
 });
 /* Neue Fassung der Datei, wie die Hülle sie schreibt: erst die Datei, dann — nur wenn das Dokument offen ist — S.bytes */
 const neueFassung = (id, titel) => page.evaluate(async ({ id, titel }) => { const S = window.__wfpdf.S, D = WFP.DB, d = await PDFLib.PDFDocument.load(await D.getFile(id)); d.setTitle(titel); const neu = await d.save(); await D.put('files', { id, bytes: neu }); if (S.doc && S.doc.id === id) S.bytes = neu; return neu.length; }, { id, titel });
