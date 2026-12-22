@@ -25,8 +25,14 @@ const SCHALE = [
   './icons/w-floh-160.png', './icons/w-floh-120.webp', './icons/favicon-32.png?v=1', './icons/favicon-64.png?v=1',
   './icons/icon-192.png?v=1', './icons/icon-512.png?v=1', './icons/icon-512-maskable.png?v=1', './icons/apple-touch-icon.png?v=1'
 ];
+/* Windows-Hülle (Tauri, 1.2.9): dort liegen alle Dateien im Programm. Kurz nach dem Start scheitert der Abruf des Workers manchmal, und was nicht im Vorrat
+   steht (die Dateien der Hülle, auch der Tresor), fehlte dann ganz — in BookLedgerPro bei rund jedem dritten Neustart gemessen. Deshalb fasst der Worker
+   dort die eigenen Dateien nicht an und legt keine Schale ab; nur das Programm fürs Sprachmodell bleibt sein Vorrat. Android ('localhost') unverändert. */
+const TAURI = self.location.hostname === 'tauri.localhost';
+// Scheitert ein Abruf, einmal kurz warten und noch einmal versuchen — erst dann geht der Fehler durch
+const nochmal = r => new Promise(w => setTimeout(w, 250)).then(() => fetch(r)), holen = r => fetch(r).catch(() => nochmal(r));
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE_VERSION).then(c => Promise.all(SCHALE.map(u => c.add(u).catch(() => null)))));
+  if (!TAURI) e.waitUntil(caches.open(CACHE_VERSION).then(c => Promise.all(SCHALE.map(u => c.add(u).catch(() => null)))));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {
@@ -35,9 +41,10 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method === 'GET' && r.url.startsWith(MODELL_PREFIX)) {                       // Programm fürs Sprachmodell: feste Fassung, Vorrat zuerst
-    e.respondWith(caches.open(MODELL_VORRAT).then(c => c.match(r).then(m => m || fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }))));
+    e.respondWith(caches.open(MODELL_VORRAT).then(c => c.match(r).then(m => m || holen(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }))));
     return;
   }
+  if (TAURI) return;                                                                // Windows-Hülle: alles andere kommt aus dem Programm selbst
   if (r.method === 'POST' && new URL(r.url).pathname.endsWith('/teilen-empfang')) {   // Teilen aus einer anderen App
     e.respondWith(teilenEmpfangen(r));
     return;
@@ -46,10 +53,10 @@ self.addEventListener('fetch', e => {
   if (new URL(r.url).pathname.endsWith('/version.json')) return;                    // Update-Fähnchen: die ausgelieferte Fassung, NIE aus dem Vorrat
   if (new URL(r.url).pathname.includes('/Workfloh-PDF-Page/')) return;             // Erklärvideo der Webseite: nie in den Vorrat (groß, Range-Antworten 206)
   if (r.mode === 'navigate') {                                                      // Seite: Netz zuerst, offline aus dem Vorrat
-    e.respondWith(fetch(r).then(res => { const k = res.clone(); caches.open(CACHE_VERSION).then(c => c.put(r, k)); return res; }).catch(() => caches.match(r).then(m => m || caches.match('./index.html'))));
+    e.respondWith(fetch(r).then(res => { const k = res.clone(); caches.open(CACHE_VERSION).then(c => c.put(r, k)); return res; }).catch(() => caches.match(r).then(m => m || caches.match('./index.html')).then(m => m || nochmal(r))));
     return;
   }
-  e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
+  e.respondWith(caches.match(r).then(m => m || holen(r).then(res => {
     if (res.ok) { const k = res.clone(); caches.open(CACHE_VERSION).then(c => c.put(r, k)); }
     return res;
   })));

@@ -56,6 +56,11 @@ auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und fr�
   `gegenprobe_ki-richter.mjs` (7 Fälle).
 - **Prüfkern** aus Auslieferung-Pruefer **#70** (main `8495c1a7…`): Anweisungen auch hinter unsichtbaren Zeichen und Trennzeichen, `REGELSTAND` 3. Alte Befunde erneuern sich beim
   Öffnen einmal still (bis 60 Seiten).
+- **Worker in der Windows-Hülle** (`sw.js`, `TAURI` = Hostname `tauri.localhost`): dort liegen alle Dateien im Programm; kurz nach dem Start scheiterte der Abruf des Workers manchmal,
+  und Dateien der Hülle fehlten (in BookLedgerPro gemessen, dort #511). Er fasst dort nichts Eigenes mehr an und legt keine Schale ab; nur das Programm fürs Sprachmodell bleibt sein
+  Vorrat — **dieser Zweig muss vor dem Ausstieg stehen.** Android unverändert. Im Browser wird ein gescheiterter Abruf nach 250 ms einmal wiederholt (`holen`); steht etwas im
+  Vorrat, wird nicht gewartet. Probe `tests/worker-start.mjs` (gestellter Hostname, Vorrat und Netz) · Gegenprobe `gegenprobe_worker-start.mjs` (8 Fälle). Unter Windows hier nicht gemessen.
+- **Einordnen abbrechen** ging nicht, solange „Fertig geprüft“ noch in derselben Leiste stand; behoben.
 - **Mit Absicht unverändert:** 💾 Arbeitsstand und verschlüsselte Sicherung tragen das Original samt allem Gelöschten (Sicherung, keine Weitergabe); am Arbeitsstand steht
   das hinter ⓘ.
 - Version **1.2.9**, Cache **v126**, `app.js?v=88`, `export.js?v=9`, `html-export.js?v=4`, `sprache-texte.js?v=61`, `style.css?v=50`, `eingang.js?v=9`, `pruefer-mail.js?v=3`,
