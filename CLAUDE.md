@@ -22,6 +22,22 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧷 Lange Arbeit im Hintergrund schreibt nur noch ihre eigenen Angaben (1.2.6, 2026-12-21)
+
+Die Stellen, die 1.2.5 nur benannt hatte: sie hielten ein Dokument über Sekunden bis Minuten fest und schrieben danach den GANZEN Datensatz.
+- **`WFP.dokSetzen(S, DB, id, fn)`** (db.js): setzt Angaben in `S.docs`, in `S.doc` und in der Datenbank — erst im Arbeitsspeicher, dann
+  gespeichert, dann noch einmal. ⚠ `fn` läuft mehrmals und muss jedes Mal dasselbe setzen (Zeitstempel VORHER bilden). Ergebnis `null` = gelöscht.
+  **Wer nach einem Warten etwas an einem Dokument merkt, nimmt diesen Weg, nie `DB.put('docs', d)` mit einem alten `d`.**
+- Umgestellt: `bildbeschreibung.js` (Modell UND eigene Worte: im Editor getippte Worte nahm das nächste Speichern wieder weg) · `stapel.js` (ein Brief,
+  mehrere Briefe, Zurückholen) · Reinigungs-Vermerk und neuer Ordner beim Übersetzen (`ergebnisOrdner`).
+- **Felderkennung** (`erkenneViele`): ist das Dokument danach nicht mehr dasselbe Objekt im Editor (Zurück-Taste, anderes Dokument, wieder geöffnet),
+  trägt `erkanntesEintragen` die Vorschläge, gelesene Inhalte leerer Felder und Seitentext in den aktuellen Stand ein. Vorher waren sie weg.
+- `tests/sprechen.mjs` wartet in der Pause auf die Pünktchen statt fest 700 ms (380 + 440 ms nach dem letzten Text lag genau auf der Kante).
+  Vier tote Anker in `gegenprobe_bildbeschreibung.mjs` und `gegenprobe_eingang.mjs` nachgezogen, die beiden im Vorrat jetzt ohne `?v=`-Nummer.
+- Version **1.2.6**, Cache **v123**, `app.js?v=85`, `db.js?v=8`, `bildbeschreibung.js?v=4`, `stapel.js?v=2`, `sprache-texte.js?v=59` (1 neuer Satz je EN/RU/AR).
+  Probe `tests/datensatz-hintergrund.mjs` (in `npm test`) · Gegenprobe `NUR_FALL="HINTERGRUND" node tests/gegenprobe_datenverlust.mjs` (11 Fälle, 11 gefangen;
+  läuft jetzt 3 zugleich, `PARALLEL=1` nacheinander). ⚠ Am Tablet nicht gemessen; Modell und Übersetzer sind gestellt.
+
 ## 🧷 Kein Datenverlust beim Dokumentwechsel und beim Speichern im Hintergrund (1.2.5, 2026-12-21)
 
 - **Seite anhängen** rechnete mit `S.bytes` und schrieb nach mehreren `await` unter `S.doc.id`: wer inzwischen B geöffnet hatte, fand die
@@ -38,8 +54,7 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
   `get` und `put` — ⚠ dort bleibt das kleine Fenster zwischen beiden offen, bis die Pro-Ablage `aendern` selbst anbietet.
   Benutzt von Prüfung, „Großes Dokument“-Frage und Briefkopf (`merken` in `briefkopf-ansicht.js`). Der Wert kommt ZUERST in den
   Arbeitsspeicher (`S.docs`, `S.doc`), sonst überschreibt ihn ein gleichzeitiges Speichern des Editors.
-- ⚠ Noch nach dem alten Muster (ganzer Datensatz nach langem Warten): `bildbeschreibung.js` `alleBeschreiben`, `stapel.js`, `erkenneViele`
-  und der Reinigungs-Vermerk beim Übersetzen in app.js.
+- ✅ Die übrigen Stellen mit dem alten Muster (Bildbeschreibung, Stapel, Felderkennung, Reinigungs-Vermerk) sind seit 1.2.6 umgestellt, siehe oben.
 - Version **1.2.5**, Cache **v122** (1.2.4/v121 gehört zum offenen Entwurf #150), `app.js?v=84`, `db.js?v=7`, `briefkopf-ansicht.js?v=2`,
   `sprache-texte.js?v=58` (5 neue Sätze je EN/RU/AR). Proben `tests/anhang-wechsel.mjs`, `tests/datensatz-aendern.mjs` (in `npm test`;
   Reihenfolge mit Schranken erzwungen, beide auch mit einer Ablage wie in der Pro-App) · Gegenprobe `node tests/gegenprobe_datenverlust.mjs` (17 Fälle:
