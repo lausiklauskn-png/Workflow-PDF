@@ -22,6 +22,23 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## ⌨ Weitertippen beim Drehen, Teilen und Neuöffnen (1.2.8, 2026-12-22)
+
+Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wird → „Mara Te“ statt „Mara Testfeld“: das Neuzeichnen warf das Eingabefeld weg.
+- **Drehen und Teilen:** tippt gerade jemand, bleiben die Seiten stehen und bekommen nur neue Maße (`seitenAnpassen`: Breite, Höhe, Schrift, Blatt). Das
+  Eingabefeld ist dasselbe, auch ein angefangener Wortvorschlag läuft weiter. Tippt niemand, entstehen die Seiten wie bisher neu. ⚠ Wer dem `.seite`
+  oder den Feldern etwas in Pixeln mitgibt, muss es in `seitenAnpassen` nachziehen. Das neue Blatt entsteht daneben und löst das alte erst fertig ab.
+- **Muss neu gebaut werden** (Seite angehängt, Felder im Hintergrund gesetzt, Neuöffnen): `tippStelle` merkt Feld und Schreibstelle, `tippZurueck` setzt beides
+  im selben Zug ins neue Feld. Gilt auch für den Namen im Kopf und „Inhalt“ im Fuß.
+- **`oeffneDok`** schaltet erst um, wenn das PDF gelesen, alles gespeichert UND der Datensatz danach noch einmal gelesen ist, dann ohne `await` in einem Zug.
+  Vorher wechselte `S.doc` schon vor dem Lesen des PDFs: was in dieser Zeit getippt wurde, war weg, beim Neuöffnen desselben Dokuments wie beim Wechsel zu einem
+  anderen. ⚠ `S.doc` ist während des Ladens also noch das bisherige Dokument (oder `null`). `gespeichertSein` wartet auch ein schon laufendes Speichern ab.
+- **Pro-App:** ihre Tipp-Brücke (`WPPCursorMerken`, `.wpp-bruecke` außerhalb der Seiten) hält den Fokus selbst; `tippStelle` findet dann nichts, der Kern hält sich
+  heraus. Geprüft mit dem Bündel der Pro-App (main 1.0.30) und diesem Kern: deren Proben ZJ und ZI und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
+  Deren Probe A pinnt die Zeilen von `zoom()` und `resize` im Kern — beide unverändert.
+- Version **1.2.8**, Cache **v125**, `app.js?v=87`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot) · Gegenprobe
+  `node tests/gegenprobe_weitertippen.mjs` (15 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
+
 ## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
 
 Gerätetest: ein digital erzeugter Behördenbrief meldete „Unsichtbarer Text im PDF“; es waren nur Ziffern einer Vorgangsnummer, die senkrecht

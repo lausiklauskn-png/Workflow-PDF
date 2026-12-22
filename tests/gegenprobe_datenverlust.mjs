@@ -30,7 +30,7 @@ const FAELLE = [
   { name: 'ANHANG: der Scan geht beim Wechsel verloren', datei: A, probe: AW, trifft: /eigenes Dokument im Ordner von A/,
     ersetzen: [['await seitenAnhaengen([bytes], fuer, eigenes(bytes, info));', 'await seitenAnhaengen([bytes], fuer);']] },
   { name: 'ANHANG: Getipptes geht beim Wechsel verloren', datei: A, probe: AW, trifft: /getippt und sofort gewechselt/,
-    ersetzen: [['if (_st) await speichernJetzt(); ', ''], ['if (_st) speichernJetzt(); ', '']] },
+    ersetzen: [['do { if (_st) speichernJetzt(); await _sp; } while (_st);', ''], ["do { await gespeichertSein(); d = await DB.get('docs', id); } while (_st && nr === _oeffnenNr);", '']] },
   { name: 'DATENSATZ: die Prüfung schreibt den ganzen Datensatz zurück', datei: A, probe: DA, trifft: /Prüfung: Name und Feldwert/,
     ersetzen: [["await WFP.dbAendern(DB, 'docs', id, d => { d.pruefung = r; })", "await (async () => { const d = await DB.get('docs', id); if (!d) return null; d.pruefung = r; await DB.put('docs', d); return d; })()"]] },
   { name: 'DATENSATZ: der Befund steht nicht schon vor dem Schreiben im Arbeitsspeicher', datei: A, probe: DA, trifft: /der Befund steht am Dokument/,

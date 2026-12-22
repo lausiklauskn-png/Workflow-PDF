@@ -1535,24 +1535,32 @@
     S.funde = []; S.fundIdx = -1;
     // Aus der Bibliothek-Suche geöffnet: dieselben Wörter stehen im Suchfeld des Dokuments
     $('edSuche').value = fund ? String(S.suche || '') : ''; zeichneSuchZahl();
-    if (_st) await speichernJetzt();              // was eben getippt wurde, gehört noch zum bisherigen Dokument
+    await gespeichertSein();                      // was eben getippt wurde, gehört noch zum bisherigen Dokument
     if (_anhangSchreibt) await _anhangSchreibt;   // nie zwischen Datei und Seitenzahl eines Anhangs lesen
-    const d = await DB.get('docs', id); const b = await DB.getFile(id);
+    let d = await DB.get('docs', id); const b = await DB.getFile(id);
     if (nr !== _oeffnenNr) return;
     if (!d || !b) { toast('⚠️ Dokument nicht gefunden'); return; }
-    if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
-    if (_st) speichernJetzt();   // in der Zwischenzeit weitergetippt: noch unter dem bisherigen Dokument sichern
-    S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1;
-    S.modus = d.fields.length && !offeneVorschlaege(d) ? 'ausfuellen' : 'bearbeiten';
     let pdf;
     try { pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise; }
     catch (e) { if (nr === _oeffnenNr) toast('⚠️ PDF lässt sich nicht öffnen: ' + (e.message || e)); return; }
-    if (nr !== _oeffnenNr || S.doc !== d) { try { pdf.destroy(); } catch (_) {} return; }
+    /* Bis hierher ist das bisherige Dokument offen und beschreibbar: was währenddessen getippt wurde, landet bei ihm (1.2.8). Vorher
+       wechselte S.doc schon vor dem Lesen des PDFs, und die Zeichen aus dieser Zeit gingen verloren. Umgeschaltet wird erst, wenn alles
+       gespeichert UND der Datensatz danach noch einmal gelesen ist — ab dann in einem Zug, ohne await. */
+    const seiten = d.pages.length;
+    do { await gespeichertSein(); d = await DB.get('docs', id); } while (_st && nr === _oeffnenNr);
+    if (nr !== _oeffnenNr || !d) { try { pdf.destroy(); } catch (_) {} return; }
+    if (d.pages.length !== seiten) { try { pdf.destroy(); } catch (_) {} return oeffneDok(id, fund); }   // inzwischen Seiten angehängt: die Datei ist eine andere
+    const tipp = S.doc && S.doc.id === id ? tippStelle() : null, modus = S.modus, sel = S.sel;
+    if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
+    S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1;
+    S.modus = d.fields.length && !offeneVorschlaege(d) ? 'ausfuellen' : 'bearbeiten';
+    if (tipp) { S.modus = modus; S.sel = sel; }   // dasselbe Dokument, und es wird gerade getippt: das Feld muss es weiter geben
     S.pdf = pdf;
     $('sc-bib').classList.remove('on'); $('sc-ed').classList.add('on');
-    $('edName').value = d.name; edPruefungZeigen(); $('kopfSub').setAttribute('data-kein-ue', ''); $('kopfSub').textContent = d.name;
+    if (!tipp || tipp.wo !== 'edName') $('edName').value = d.name;
+    edPruefungZeigen(); $('kopfSub').setAttribute('data-kein-ue', ''); $('kopfSub').textContent = d.name;
     history.pushState({ ed: 1 }, '', '#dok');
-    zeichneSeiten(); zeichneModus();
+    zeichneSeiten(true); zeichneModus(); tippZurueck(tipp);
     scanTextPruefen(d, b).catch(e => { console.warn('Texterkennung', e); OCR_LAUF.id = null; ocrHinweis(); });   // gescannte Seiten: Text im Hintergrund erkennen
     autoPruefen(d);   // Prüfung auf versteckte Anweisungen: bis 60 Seiten von selbst, danach (Klaus 2026-12-10)
     if (window.WFP && WFP.Bild) WFP.Bild.editor(d);
@@ -1731,9 +1739,12 @@
     if (!ohneHistory && location.hash === '#dok') history.back();
     ladeBibliothek();
   }
-  let _st = null;
+  let _st = null, _sp = Promise.resolve();   // _sp: das zuletzt begonnene Speichern
+  // Alles Geänderte liegt in der Datenbank, auch ein Speichern, das schon läuft (der Tresor der Pro-App verschlüsselt vor dem Schreiben)
+  async function gespeichertSein() { do { if (_st) speichernJetzt(); await _sp; } while (_st); }
   function speichern() { if (!S.doc) return; S.doc.updatedAt = jetzt(); clearTimeout(_st); _st = setTimeout(speichernJetzt, 350); }
-  async function speichernJetzt() { clearTimeout(_st); _st = null; if (S.doc) { const d = S.doc, st = d.updatedAt; try { await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } } }
+  function speichernJetzt() { const lauf = speichernLauf(); _sp = Promise.all([_sp, lauf]); return lauf; }
+  async function speichernLauf() { clearTimeout(_st); _st = null; if (S.doc) { const d = S.doc, st = d.updatedAt; try { await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } } }
   /* Notstand (Klaus 2026-11-03: „ich fange schon an einzugeben"): IndexedDB schreibt asynchron — wird die Seite gleich nach der
      letzten Änderung neu geladen oder geschlossen, kann der letzte Schreibvorgang verloren gehen (die Probe fand das). Beim
      Verstecken und Verlassen der Seite liegt deshalb zusätzlich ein synchroner Schnappschuss der Felder in localStorage; beim
@@ -1756,9 +1767,44 @@
     } catch (_) {}
   }
 
+  /* Weitertippen über ein Neuzeichnen hinweg (1.2.8). Befund: Gerät gedreht oder Bildschirm geteilt, das Neuzeichnen warf das Feld weg, in das
+     getippt wurde („Mara Te“ statt „Mara Testfeld“). Zwei Wege:
+     • Ändert sich nur die Breite, bleiben die Seiten stehen und bekommen neue Maße (seitenAnpassen): das Eingabefeld ist dasselbe, die
+       Tastatur bleibt offen, ein angefangener Wortvorschlag läuft weiter.
+     • Muss neu gebaut werden, merkt sich tippStelle Feld und Schreibstelle, und tippZurueck setzt beides im selben Zug ins neue Feld.
+     Der Wert steht immer schon am Dokument (oninput). Tippt eine Hülle über eine eigene Brücke (Pro-App, .wpp-bruecke außerhalb der Seiten),
+     findet tippStelle nichts, und der Kern hält sich heraus: nichts wird doppelt geschrieben. */
+  function tippStelle() {
+    const a = document.activeElement; if (!a || !('value' in a) || !a.closest) return null;
+    const feld = a.closest('#seiten .feld');
+    if (!feld && a.id !== 'edName' && !(a.id && a.closest('#edFuss'))) return null;
+    let st = null; try { if (a.selectionStart != null) st = [a.selectionStart, a.selectionEnd, a.selectionDirection || 'none']; } catch (_) {}
+    return { el: a, feld: feld ? feld.dataset.id : null, wo: feld ? null : a.id, st };
+  }
+  function tippZurueck(t) {
+    if (!t || t.el.isConnected) return;
+    const a = document.activeElement; if (a && a !== document.body && a.isConnected) return;   // inzwischen tippt der Mensch (oder eine Hülle) woanders
+    const n = t.feld ? [...document.querySelectorAll('#seiten .feld')].filter(e => e.dataset.id === t.feld).map(e => e.querySelector('input,textarea'))[0] : $(t.wo);
+    if (!n) return;
+    n.focus({ preventScroll: true }); if (t.st) try { n.setSelectionRange(t.st[0], t.st[1], t.st[2]); } catch (_) {}
+  }
+  /* Dieselben Seiten in neuer Breite: nur Maße, Schrift und Blatt. true = erledigt. */
+  function seitenAnpassen(bw) {
+    const t = tippStelle(); if (!t || !t.feld || !S.beob) return false;
+    const alle = [...$('seiten').querySelectorAll('.seite')]; if (alle.length !== S.doc.pages.length) return false;
+    alle.forEach((el, i) => { const p = S.doc.pages[i]; el.style.width = bw + 'px'; el.style.height = Math.round(bw * p.h / p.w) + 'px'; });
+    alle.forEach(el => {
+      el.querySelectorAll('.feld').forEach(fe => { const f = S.doc.fields.find(x => x.id === fe.dataset.id), z = fe.querySelector('input,textarea,.wert'), a = fe.querySelector('.flink'); if (f && z) schriftAnpassen(f, z, fe); if (a && z) a.style.fontSize = z.style.fontSize; });
+      _gerendert.delete(el); el._neuesBlatt = true; S.beob.unobserve(el); S.beob.observe(el);   // meldet sichtbare Seiten noch einmal: sie werden neu gezeichnet
+    });
+    t.el.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
   let _rzBreite = 0;   // Breite beim letzten Zeichnen (siehe resize)
   function seitenBreite() { const fl = $('edFlaeche'); return Math.round(Math.min(fl.clientWidth - 24, 920) * S.zoom); }
-  function zeichneSeiten() {
+  function zeichneSeiten(neu) {
+    if (!neu && seitenAnpassen(seitenBreite())) { _rzBreite = seitenBreite(); return; }
+    const tipp = tippStelle(), rolle = $('edFlaeche').scrollTop;
     const box = $('seiten'); box.innerHTML = '';
     if (S.beob) S.beob.disconnect();
     S.beob = new IntersectionObserver(eintraege => { for (const e of eintraege) if (e.isIntersecting) seiteRendern(+e.target.dataset.i); }, { root: $('edFlaeche'), rootMargin: '800px 0px' });
@@ -1776,6 +1822,7 @@
       box.appendChild(el); S.beob.observe(el);
       zeichneFelder(i);
     });
+    if (tipp && !neu) { $('edFlaeche').scrollTop = rolle; tippZurueck(tipp); }
   }
   const _gerendert = new Map();
   async function seiteRendern(i) {
@@ -1785,8 +1832,10 @@
       const p = await S.pdf.getPage(i + 1); const v1 = p.getViewport({ scale: 1 });
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       const vp = p.getViewport({ scale: el.clientWidth / v1.width * dpr });
-      const c = el.querySelector('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      // Seite steht schon da (seitenAnpassen): das neue Blatt entsteht daneben und löst das alte erst fertig ab, sonst wird es kurz weiß
+      const alt = el.querySelector('canvas'), c = el._neuesBlatt ? document.createElement('canvas') : alt; c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      if (c !== alt && _gerendert.get(el) === key) { const da = el.querySelector('canvas'); if (da) da.replaceWith(c); }
     } catch (e) { _gerendert.delete(el); console.error(e); }
   }
   function zoom(f) { S.zoom = clamp(S.zoom * f, 0.5, 3); zeichneSeiten(); }
@@ -1801,10 +1850,12 @@
   }
   function zeichneFelder(i) {
     const lage = document.querySelector(`.seite[data-i="${i}"] .lage`); if (!lage) return;
+    const tipp = tippStelle();
     lage.innerHTML = '';
     for (const f of S.doc.fields) if (f.page === i) lage.appendChild(feldElement(f));
     zeichneFunde(i, lage);
     markiere();
+    tippZurueck(tipp);
   }
   /* Schriftgröße im Feld (Klaus 2026-11-03: „Schrift abgeschnitten … Schriftgröße mit einer Zahl direkt hinter
      dem Eingabefeld"). f.gr = Punkt der Seite (4–72); leer = passt sich an. Angepasst wird wie in der PDF-Ausgabe
