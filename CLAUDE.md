@@ -50,6 +50,10 @@ auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und fr�
   `--safe-area-inset-*` der Hülle); wer etwas am Rand festmacht, rechnet damit, nie selbst mit env(). `:root[data-sicher="aussen"]` = alles 0, wenn die
   einbettende App die Ränder freihält. `--tastatur` setzt app.js, solange die Tastatur über der Seite liegt. Probe `tests/tastenleiste.mjs` · Gegenprobe
   `gegenprobe_tastenleiste.mjs` (14 Fälle). Nicht dabei: die SBKIM-Fenster (Kanon-Module aus Sage).
+- **KI-Richter im Mycel-Fenster gesperrt** (`assets/richter-sperre.js`, muss vor allen anderen Skripten stehen): gemessen auf 1.2.8 schickte er Frage und Titel der Treffer im Klartext
+  an den gewählten Anbieter, Vorgabe api.anthropic.com. Jetzt ist er unsichtbar (`style.css`) und tut auch mit Schalter und Schlüssel nichts; der Schlüssel bleibt, der Vergleich
+  nach Bedeutung auch. Die gepinnten SBKIM-Dateien sind unverändert. Gilt, bis Sage an der Quelle eine Maske davorsetzt. Probe `tests/ki-richter.mjs` · Gegenprobe
+  `gegenprobe_ki-richter.mjs` (7 Fälle).
 - **Prüfkern** aus Auslieferung-Pruefer **#70** (main `8495c1a7…`): Anweisungen auch hinter unsichtbaren Zeichen und Trennzeichen, `REGELSTAND` 3. Alte Befunde erneuern sich beim
   Öffnen einmal still (bis 60 Seiten).
 - **Mit Absicht unverändert:** 💾 Arbeitsstand und verschlüsselte Sicherung tragen das Original samt allem Gelöschten (Sicherung, keine Weitergabe); am Arbeitsstand steht
