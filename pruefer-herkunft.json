@@ -1,16 +1,16 @@
 {
-  "_": "Prüfkern byte-gleich aus dem Auslieferungsprüfer (dort pflegen, hier neu kopieren). Pins auch in tests/eingang.mjs. Probe: tests/herkunft.mjs. Seit 1.2.2: pruefe(name, bytes, opt) mit ocrSeitenMax, fortschritt, abbrechen.",
+  "_": "Prüfkern byte-gleich aus dem Auslieferungsprüfer (dort pflegen, hier neu kopieren). Pins auch in tests/eingang.mjs. Probe: tests/herkunft.mjs. Seit 1.2.2: pruefe(name, bytes, opt) mit ocrSeitenMax, fortschritt, abbrechen. Seit 1.2.7: gedrehter Text, reine Ziffern, REGELSTAND 2.",
   "quelle": {
     "repo": "lausiklauskn-png/Auslieferung-Pruefer",
-    "commit": "9670c42ce34532f768254c9552b2837581ae087e",
-    "stand": "main nach #68",
+    "commit": "601d1a5d9870c382275343622503e5ccb3d2ef3f",
+    "stand": "Entwurf #69 (noch nicht auf main)",
     "pfad": "assets/"
   },
   "ziel": "assets/",
   "dateien": {
     "pruefer-anhang.js": {
-      "sha256": "cb913b3fa688cea1a070e35e8c7b2608808048fe99a3442d4ccace7eee1d2c24",
-      "bytes": 88789
+      "sha256": "127b44f254f710f7a4a2a3ffa466b9b88381956271215d0d217b162c4bec596e",
+      "bytes": 95230
     },
     "pruefer-mail.js": {
       "sha256": "cdf3ca7881bfa68763a2c0be7436d35a65bea4dbd03f606e02eaec5c613632d7",

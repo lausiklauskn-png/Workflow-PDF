@@ -22,6 +22,23 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
+
+Gerätetest: ein digital erzeugter Behördenbrief meldete „Unsichtbarer Text im PDF“; es waren nur Ziffern einer Vorgangsnummer, die senkrecht
+und sichtbar am Rand stand. Der Prüfkern nahm jedes Textstück waagerecht an und sah an der falschen Stelle nach.
+- **Prüfkern** byte-gleich aus Auslieferung-Pruefer **#69** (`601d1a5d…`, beim Bau noch Entwurf; nach dessen Merge den Commit in
+  `pruefer-herkunft.json` nachziehen, die SHA-256 bleibt): Kästen aus der ganzen Textmatrix, gedrehte Wörter gedreht nachgelesen, eine kurze
+  unsichtbare Nummer nur aus Ziffern ist kein Befund, sondern ein Satz unter „Was geprüft wurde“. Regeln und Grenzen stehen dort in CLAUDE.md.
+- **Alte Befunde** (`pruefungAlt`): jedes Ergebnis trägt `kern` (= `REGELSTAND` des Prüfkerns); `KERN_STAND` in eingang.js muss gleich sein, die Probe
+  hält beide zusammen. ⚠ **Wer den Prüfkern mit neuem `REGELSTAND` übernimmt, zieht `KERN_STAND` nach.** Ein PDF-Befund mit anderem Stand wird beim
+  **Öffnen** einmal still erneuert (bis 60 Seiten, dieselbe Kette wie die Texterkennung, je Sitzung ein Versuch). Beim Start und in der Bibliothek
+  läuft nichts. Ab 61 Seiten nichts von selbst: im Prüfbericht steht, dass der Befund älter ist, mit **↻ Neu prüfen** (`[data-neu-pruefen]`).
+- Ein schlechteres Ergebnis (Prüfung lief nicht oder nicht ganz, abgebrochen) ersetzt den alten Befund nie. Für einen schon bekannten Fund geht kein
+  zweites Fenster auf, für einen Fund neuer Art schon. Nicht erneuert: Fotos (geprüft wurde das Original, es ist gelöscht), Übersetzungen, Teile.
+- Version **1.2.7**, Cache **v124**, `app.js?v=86`, `eingang.js?v=8`, `pruefer-anhang.js?v=7`, `sprache-texte.js?v=60` (3 neue Sätze je EN/RU/AR).
+  Proben `tests/pruefkern-gedreht.mjs` (dieselbe wie `smoke_gedreht.mjs` dort) und `tests/pruefung-erneuern.mjs`, beide in `npm test` · Gegenproben
+  `gegenprobe_pruefkern-gedreht.mjs` (11 Fälle) und `gegenprobe_pruefung-erneuern.mjs` (12 Fälle). ⚠ Am Tablet und am echten Brief nicht gemessen.
+
 ## 🧷 Lange Arbeit im Hintergrund schreibt nur noch ihre eigenen Angaben (1.2.6, 2026-12-21)
 
 Die Stellen, die 1.2.5 nur benannt hatte: sie hielten ein Dokument über Sekunden bis Minuten fest und schrieben danach den GANZEN Datensatz.
