@@ -30,6 +30,26 @@
   /* Aus der Datei von d neu gebaut (Übersetzung): was dort nicht aufzuräumen war, steckt auch darin, der neuen Datei allein aber nicht anzusehen.
      Als Haken vorSpeichern für neuesDok. */
   const erben = d => async (neu, { bytes }) => { const g = bleibt(d); if (g && !neu.pdfRest && !await erledigt(d, bytes)) neu.pdfRest = { grund: g, zeit: new Date().toISOString() }; };
+  /* Welche Seiten sind nachweislich sauber und dürfen beim „Als Bilder ausgeben“ bleiben, wie sie sind? Jede wird allein in ein leeres PDF gelegt und
+     geschrieben; meldet der Baustein dabei nichts, trägt sie nichts Fremdes. Nur bei Gründen, die an einzelnen Seiten hängen oder nur an der alten
+     Datei; im Zweifel keine: verschlüsselt, Ebenen (ausgeblendet hieße: steckt noch darin), Formularkästchen, dauert zu lange. → Set der Seitennummern */
+  const EINZELN = ['gemeinsam', 'angehaengt', 'unterschrieben'], SEITEN_FRIST = 8000, _sauber = new WeakMap();
+  async function saubereSeiten(d, bytes) {
+    const grund = d && d.pdfRest && d.pdfRest.grund, leer = new Set();
+    if (!da || !EINZELN.includes(grund)) return leer;
+    if (_sauber.has(bytes)) return _sauber.get(bytes);
+    const gut = new Set(), ende = performance.now() + SEITEN_FRIST, N = s => L.PDFName.of(s);
+    try {
+      const q = await L.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+      if (q.isEncrypted || q.catalog.get(N('OCProperties'))) return leer;
+      const n = q.getPageCount();
+      for (let i = 0; i < n && performance.now() < ende; i++) {
+        const an = q.getPage(i).node.Annots(); if (an && an.asArray().some(x => { const a = q.context.lookup(x); return a instanceof L.PDFDict && String(a.lookup(N('Subtype'))) === '/Widget'; })) continue;
+        const z = await L.PDFDocument.create(); z.addPage((await z.copyPages(q, [i]))[0]); if (R.istSauber(await z.save())) gut.add(i);
+      }
+    } catch (e) { console.warn('Seiten einzeln ansehen', e); return leer; }
+    _sauber.set(bytes, gut); return gut;
+  }
   /* Ein Bau, dessen Ergebnis weitergegeben wird: ist es nicht als sauber geschrieben bekannt, geht die Warnung mit */
   async function bauen(tun) {
     const erg = await tun();
@@ -55,5 +75,5 @@
       return r.grund && r.verdacht ? { bytes: r.bytes, hinweise: [WARNUNG], grund: r.grund } : { bytes: r.bytes, hinweise: [] };
     } catch (e) { console.warn('PDF aufräumen', e); return { bytes, hinweise: [WARNUNG], grund: 'rest' }; }
   }
-  WFP.PdfRein = { da, bauen, original, vermerken, erledigt, erben, bleibt, grundVon, summe, WARNUNG };
+  WFP.PdfRein = { da, bauen, original, vermerken, erledigt, erben, saubereSeiten, bleibt, grundVon, summe, WARNUNG };
 })();

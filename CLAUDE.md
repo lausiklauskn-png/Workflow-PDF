@@ -22,6 +22,23 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🖼 „Als Bilder ausgeben“ kleiner, zu große Dateien verständlich (1.2.12, 2026-12-22)
+
+Gemessen an 1.2.9: 200 dichte Textseiten wurden 184 MB groß (0,9 MB je Seite, JPEG).
+- **`assets/seitenbild.js`** (`WFP.Seitenbild.packen/zeichnen`) wählt je Seite: nur Schrift auf Weiß → Graubild mit 16 Stufen, verlustfrei gepackt · getönte Flächen → 256 Stufen ·
+  Farbe nur an einzelnen Stellen (Briefkopf, Stempel) → Graubild, darüber die farbigen Streifen als JPEG · Foto, Scan, viel Farbe → JPEG 0,75 (vorher 0,9). Was nicht weiß ist, wird nie weiß.
+  50 Textseiten 46 → 13 MB, 200 Seiten 184 → 52 MB, 50 Scanseiten 59 → 41 MB. Dauer je Textseite 63 → 115 ms. Blasse Farbstempel behalten ihren Kontrast (JPEG 0,75 gegen Original: höchstens 2 % weniger).
+- **Saubere Seiten bleiben PDF-Seiten** (`PdfRein.saubereSeiten`, `bleibendeSeiten`): jede Seite wird allein in ein leeres PDF gelegt und geschrieben; meldet der Baustein nichts, bleibt sie, wie
+  sie ist. Nur bei `gemeinsam`, `angehaengt`, `unterschrieben`. Alles als Bild bei Übersetzung, Verschlüsselung, Ebenen; einzeln als Bild bei Formularkästchen, Deckfeld oder nach 8 s Prüfzeit.
+  Meldet das Ganze am Ende doch etwas, wird alles Bild.
+- **Größe im Fenster** (`[data-bilder-groesse]`): bis zu drei Seiten zur Probe gerechnet; ab 20 MB steht dabei, dass es für eine E-Mail meist zu viel ist.
+  Für die Hülle: `WFP.pdfRestFrage(hinweise, [{ doc, bytes, m }])`, `WFP.bilderGroesse(liste)`. Ohne Liste bleibt die Zeile leer.
+- **Zu große Datei:** der Browser speichert keinen Eintrag über 133 169 152 Byte. `WFP.maxDatei` (130 Mio., von der Hülle setzbar), `WFP.dateiPasst(bytes | Zahl)` wirft den Satz,
+  `WFP.fehlerSatz(e)` macht ihn auch aus der englischen Meldung der Ablage. Gefragt wird vor dem Lesen (Einlesen, Teilen, Arbeitsstand, Anhängen, Zurückholen).
+  `neuesDok` legt alles oder nichts ab. ⚠ Wer eine Datei ablegt, ruft vorher `WFP.dateiPasst`. Ablegen in Stücken ist ein eigener Plan.
+- Version **1.2.12**, Cache **v129**, `app.js?v=90`, `db.js?v=10`, `sprache-texte.js?v=62`, `sicherung.js?v=4`, `pdf-rein-anschluss.js?v=2`, `seitenbild.js?v=1`. Probe `tests/bild-ausgabe.mjs`
+  (in `npm test`) · Gegenprobe `node tests/gegenprobe_bild-ausgabe.mjs` (28 Fälle). ⚠ Am Tablet und an echten Seiten nicht gemessen.
+
 ## 📐 Schräg eingelegte Scans: Briefkopf, Übersetzen, Suche, Stapel, Scanner (1.2.11, 2026-12-22)
 
 Auf einer schiefen Seite ist der Kasten einer Zeile höher als ihre Schrift. Alles, was damit rechnete, ging bei 3° daneben: Briefkopf 2 von 8 Zeilen ganz, Übersetzung
