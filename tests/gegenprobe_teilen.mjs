@@ -13,7 +13,7 @@ const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const A = 'assets/app.js', C = 'assets/style.css';
 const FAELLE = [
   { name: 'kein 📤 in der Kartenleiste', datei: A, anker: '<button data-teilen title="Teilen mit … (E-Mail, Messenger …)">📤</button>', ersatz: '', trifft: /Kartenleiste/ },
-  { name: 'Teilen geht immer über einen Dialog', datei: A, anker: 'if (teilbar && !hinweise.length && !verdeckt) {', ersatz: 'if (false) {', trifft: /DIREKT/ },
+  { name: 'Teilen geht immer über einen Dialog', datei: A, anker: 'if (teilbar && !hinweise.length && !offeneFrage) {', ersatz: 'if (false) {', trifft: /DIREKT/ },
   { name: 'Einträge gehen nicht mit (immer das Original)', datei: A, anker: "const m = nimmEintraege(d) ? 'fest' : 'original';", ersatz: "const m = 'original';", trifft: /FESTE PDF/ },
   { name: 'verweigertes Teilen endet still', datei: A, anker: "catch (e) { if (e && e.name === 'AbortError') return; /* verweigert", ersatz: 'catch (e) { return; /* verweigert', trifft: /Jetzt teilen/ },
   { name: 'Editor speichert nicht vor dem Teilen', datei: A, anker: 'if (S.doc && ids.includes(S.doc.id)) await speichernJetzt();', ersatz: ';', trifft: /gespeichert, bevor/ },
