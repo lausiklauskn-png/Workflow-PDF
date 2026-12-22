@@ -22,6 +22,24 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🎭 Maske vor der KI-Übersetzung, Frage bei jedem Auftrag (1.2.14, 2026-12-22)
+
+Klaus erwartet bei der KI-Übersetzung „natürlich mit Maske“. Der Kern hat keine eigene Maske, er bietet der Hülle einen Anschluss:
+- **`WFP.kiMaske = { verdecken: async (texte, info) → { texte, zurueck(antworten) → texte, sperre } }`** (Beschreibung bei `kiUebersetzer` in uebersetzung.js; die Hülle setzt
+  es, bevor der Dialog aufgeht). `info` = `{ zweck: 'seite' | 'gegenprobe' | 'eintraege', dok: Kennung des ORIGINALS, von, nach, felder }`; `felder` nur bei `eintraege`,
+  je Text `{ label, typ, teil: 'label' | 'wert' }`, am Rückweg mit der Beschriftung des Originals. Ein Name allein in einem Feld verrät sich sonst nicht.
+- Ist sie da, geht **nur der verdeckte Text** hinaus (Seiten, Gegenprobe, Felder, Rückweg der Einträge). Sperrt sie, wirft sie oder passt ihre Antwort nicht: es geht nichts hinaus,
+  der Grund steht im Bericht. ⚠ **Nie auf Klartext zurückfallen.** Platzhalter stehen in ⟦ ⟧ und werden je Absatz gezählt: fehlt einer, ist einer doppelt oder erfunden, wird dieser
+  Absatz einmal allein neu gefragt; hilft das nicht, bleibt er im Original, und der Bericht nennt die Zahl (`stat.maskeOhne`). Wirft `zurueck`, wird die Seite nicht gespeichert.
+- **Ohne Anschluss** (Web-Version): am Knopf steht „· ohne Maske“, gefragt wird bei **jedem** Auftrag. ⚠ Tafel-Evolution, benannt: bis 1.2.13 je Anbieter einmal für immer
+  (`kiOk['ue:…']`, `kiOk[anbieter]` gelten nicht mehr). Mit Maske steht „· verdeckt“, gefragt wird je Anbieter einmal (`kiOk['uem:…']`).
+- **„Mit KI erkennen“** schickt Bilder, die lassen sich nicht verdecken: je Auftrag eine Frage („gehen als Bild unverdeckt an …“). Die Rückfrage bei verstecktem Text bleibt.
+- **Sprache von außen:** `uebersetzenDialog(ids, false, { nach, von })` nimmt Kürzel oder Namen (`UE.sprachCode`); unbekannt → gesagt, nicht geraten. Gilt nur für diesen Auftrag,
+  `EINST.ueNach` bleibt.
+- ⚠ „Mit Chrome übersetzen“ geht weiter unverdeckt an Google (steht am Knopf). ⚠ `uebersetzung.js` ist geändert → in den WorkFlohs neu kopieren; ohne `cfg.maske` ändert sich dort nichts.
+- Version **1.2.14**, Cache **v131**, `app.js?v=92`, `uebersetzung.js?v=15`, `sprache-texte.js?v=63`, `impressum.html` Abschnitte 4 und 4a. Probe `tests/ki-maske.mjs` (in `npm test`,
+  `NUR_TEIL=A|B|C|D`) · Gegenprobe `node tests/gegenprobe_ki-maske.mjs` (41 Fälle, 41 gefangen). ⚠ KI und Maske sind gestellt; ob eine echte KI die Platzhalter treu übernimmt, ist nicht gemessen.
+
 ## 🕸 Mycel-Fenster aus Sage nachgezogen: KI-Richter nur mit Maske, Handy-Ränder (1.2.13, 2026-12-22)
 
 - `sbkim/23_rendezvous_ui.js` und `vendor/sbkim/04_match.js` byte-gleich aus Sage-Protokol main `3dd85dd` (Bau 04.K, #1204/#1205); Pins in `tests/knoten.mjs` und `tests/bedeutung.mjs`.

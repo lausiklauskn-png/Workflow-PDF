@@ -284,7 +284,7 @@ try {
   await page.locator('.dlg [data-dok]').nth(idx).check();
   await page.selectOption('.dlg [data-von]', 'ru'); await page.selectOption('.dlg [data-nach]', 'en');
   await page.click('.dlg [data-weg="ki"]');
-  await page.waitForFunction(() => /Text an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || ''));
+  await page.waitForFunction(() => /Text ohne Maske an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || ''));
   ok('KI: vor dem ersten Senden wird gefragt, nichts ist bis dahin gesendet', mistral.length === 0);
   await page.click('.dlg [data-n]');
   await page.waitForTimeout(300);
