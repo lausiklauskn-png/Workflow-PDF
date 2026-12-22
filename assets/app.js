@@ -338,7 +338,7 @@
         <button class="dok-bild" data-auf style="background-image:url('${d.thumb || ''}')" title="Öffnen">
           <span class="marken">${v ? `<span class="marke-klein ki">🤖 ${v} zu prüfen</span>` : ''}${d.quelle === 'foto' ? '<span class="marke-klein">📷 Foto</span>' : ''}${d.uebersetzung ? `<span class="marke-klein">🌐 ${h((d.uebersetzung.von || '').toUpperCase())}→${h((d.uebersetzung.nach || '').toUpperCase())}${d.uebersetzung.gegenprobe ? ' Gegenprobe' : ''}</span>` : ''}${d.ausgefuellt ? `<span class="marke-klein">↩ ausgefüllt aus ${h((d.ausgefuellt.aus || '').toUpperCase())}</span>` : ''}</span></button>
         <div class="dok-info"><div class="dok-name" data-kein-ue title="${h(d.name)}">${nm(d.name)}</div>
-          <div class="dok-meta">${d.pages.length} Seite${d.pages.length === 1 ? '' : 'n'} · ${d.fields.length} Feld${d.fields.length === 1 ? '' : 'er'}${EINST.sortierung === 'groesse' && _groesse.has(d.id) ? ' · ' + mbText(_groesse.get(d.id)) : ''}${ord && S.aktOrdner === 'alle' ? ' · 🗂️ ' + nm(ord.name) : ''}</div>${(EINST.sortierung === 'erstellt' || S.von || S.bis) ? '<div class="dok-meta dok-erstellt" data-erstellt="' + tagVon(d.createdAt) + '">' + (d.createdAt ? h('erstellt ' + tagText(tagVon(d.createdAt))) : h('ohne Erstellungsdatum')) + '</div>' : ''}${(EINST.sortierung === 'brief' || S.thema) && BKA() ? BKA().meta(d) : ''}${pruefMarke(d)}${fund ? (fund.bedeutung ? bedeutungZeile(fund) : fundZeilen(fund)) : ''}</div>
+          <div class="dok-meta">${d.pages.length} Seite${d.pages.length === 1 ? '' : 'n'} · ${d.fields.length} Feld${d.fields.length === 1 ? '' : 'er'}${EINST.sortierung === 'groesse' && _groesse.has(d.id) ? ' · ' + mbText(_groesse.get(d.id)) : ''}${ord && S.aktOrdner === 'alle' ? ' · 🗂️ ' + nm(ord.name) : ''}</div>${(EINST.sortierung === 'erstellt' || S.von || S.bis) ? '<div class="dok-meta dok-erstellt" data-erstellt="' + tagVon(d.createdAt) + '">' + (d.createdAt ? h('erstellt ' + tagText(tagVon(d.createdAt))) : h('ohne Erstellungsdatum')) + '</div>' : ''}${(EINST.sortierung === 'brief' || S.thema) && BKA() ? BKA().meta(d) : ''}${pruefMarke(d)}${restMarke(d)}${fund ? (fund.bedeutung ? bedeutungZeile(fund) : fundZeilen(fund)) : ''}</div>
         <div class="dok-akt"><button data-auf title="Öffnen">✏️</button><button data-verschieben title="In Ordner verschieben">🗂️</button><button data-kopie title="Duplizieren (z. B. als Vorlage)">⧉</button><button data-teilen title="Teilen mit … (E-Mail, Messenger …)">📤</button><button data-loeschen title="Löschen">🗑</button></div></div>`;
   }
   /* Pfeil nach oben (Klaus 2026-09-27: „neben dem Markierenpunkt noch ein Pfeil nach oben … komplett
@@ -359,7 +359,7 @@
       const fz = el.querySelector('[data-fundzeilen]'); if (fz) fz.onclick = auf;
       el.querySelector('[data-haken]').onclick = () => { WAHL_AN = true; wahlUmschalten(id); };
       el.querySelector('[data-hoch]').onclick = ganzNachOben;
-      pruefKnopfBinden(el, id);
+      pruefKnopfBinden(el, id); restBinden(el);
       const bk = el.querySelector('[data-briefkopf-aendern]'); if (bk && BKA()) bk.onclick = e => { e.stopPropagation(); const dd = S.docs.find(x => x.id === id); if (dd) BKA().aendern(dd); };
       const tk = el.querySelector('[data-teilen]'); if (tk) tk.onclick = () => teilenDocs([id]);   // Platzhalter, kein Ausstieg
       ziehenBinden(el, id);
@@ -924,7 +924,8 @@
   /* Teilen: ein oder mehrere Dokumente als PDF an eine App geben (Mail, Messenger, Drive …).
      Mit Einträgen geht das feste PDF hinaus (die Einträge fest auf der Seite), ohne das Original.
      Teilen verlangt einen frischen Tipp; wird es nach dem Bauen verweigert, steht „📤 Jetzt teilen …" da. */
-  function nimmEintraege(d) { return d.fields.some(f => f.value !== undefined && f.value !== null && f.value !== '' && f.value !== false); }
+  // Ein geleertes Deckfeld zählt mit: im Original stünde der gedruckte Eintrag, den der Nutzer herausgenommen hat, wieder offen da
+  function nimmEintraege(d) { return d.fields.some(f => (f.value !== undefined && f.value !== null && f.value !== '' && f.value !== false) || deckfeld(f)); }
   // Eine Ausgabe gehört zu ihren tatsächlich verwendeten Dokumenten. Geräteadapter
   // dürfen diese Zuordnung lesen; weder Dateiname noch das später offene Dokument genügen.
   const AUSGABE_QUELLEN = new WeakMap();
@@ -934,11 +935,12 @@
     return file;
   }
   function ausgabeHerkunft(file) { return (AUSGABE_QUELLEN.get(file) || []).slice(); }
-  async function teilenDocs(ids) {
+  async function teilenDocs(ids, opt) {
     ids = ids.filter(Boolean); if (!ids.length) return;
     if (S.doc && ids.includes(S.doc.id)) await speichernJetzt();
     const fb = ids.length > 1 ? fortschritt('Dateien werden vorbereitet') : null;
-    const dateien = [], hinweise = [], namen = new Set();
+    const dateien = [], hinweise = [], namen = new Set(), wahl = opt && 'ohneOriginal' in opt ? opt.ohneOriginal : null;
+    let offeneFrage = false;
     try {
       for (let i = 0; i < ids.length; i++) {
         if (fb) fb.setze(i / ids.length, 'Dokument ' + (i + 1) + ' von ' + ids.length);
@@ -947,9 +949,11 @@
         const bytes = offen ? S.bytes : await DB.getFile(ids[i]);
         if (!d || !bytes) { hinweise.push('„' + (d ? d.name : ids[i]) + '" hat keine Datei mehr — übersprungen.'); continue; }
         const m = nimmEintraege(d) ? 'fest' : 'original';
-        const r = await ausgabeBytes(d, bytes, m);
+        const verdeckt = verdeckterText(d, m), ohne = !!verdeckt && (wahl != null ? wahl : d.verdecktWahl === 'ohne');
+        if (verdeckt && (wahl != null ? opt.zeigen : !d.verdecktWahl)) offeneFrage = true;   // noch nie gewählt (oder „Ändern“): erst zeigen, dann teilen
+        const r = await ausgabeBytes(d, bytes, m, { ohneOriginal: ohne, alsBilder: !!(opt && opt.bilder && opt.bilder.includes(d.id)) }); if (r.hinweise.length) hinweise.push(...r.hinweise.map(x => '„' + d.name + '“: ' + x));
         let name = dateiName(d.name) + '.pdf', k = 2; while (namen.has(name.toLowerCase())) name = dateiName(d.name) + ' (' + (k++) + ').pdf';
-        namen.add(name.toLowerCase()); dateien.push({ name, bytes: r.bytes, m, quelle: d.id });
+        namen.add(name.toLowerCase()); dateien.push({ name, bytes: r.bytes, m, quelle: d.id, verdeckt, ohne, rest: restWarnt(r.hinweise).length > 0 });
       }
     } catch (e) { if (fb) fb.zu(); console.error(e); return toast('⚠️ Teilen fehlgeschlagen: ' + (e.message || e)); }
     if (fb) fb.zu();
@@ -958,19 +962,31 @@
     const files = dateien.map(f => ausgabeDatei(f.bytes, f.name, 'application/pdf', [f.quelle]));
     window.__wfpdfTeilen = { ids, dateien: dateien.map(f => ({ name: f.name, groesse: f.bytes.length, m: f.m })) };
     let teilbar = false; try { teilbar = !!(navigator.canShare && navigator.canShare({ files })); } catch (_) {}
-    if (teilbar && !hinweise.length) {
-      try { await navigator.share({ files, title: titel }); window.__wfpdfTeilen.geteilt = true; return; }
+    const betroffen = dateien.filter(f => f.verdeckt), arten = betroffen.map(f => f.verdeckt), nochDrin = betroffen.some(f => !f.ohne);
+    const merken = w => verdecktMerken(betroffen.map(f => f.quelle), w);
+    // Ist je Dokument schon gewählt, fragt nichts mehr; der Hinweis bleibt klein stehen, mit dem Weg zurück
+    const klein = () => { if (betroffen.length) toast(nochDrin ? verdecktSatz(arten.includes('uebersetzung') ? 'uebersetzung' : 'deckfeld') : 'Ohne den verdeckten Text geteilt.', { text: 'Ändern', tun: () => teilenDocs(ids, { ohneOriginal: !nochDrin, zeigen: true }) }); };
+    if (teilbar && !hinweise.length && !offeneFrage) {
+      try { await navigator.share({ files, title: titel }); window.__wfpdfTeilen.geteilt = true; klein(); return; }
       catch (e) { if (e && e.name === 'AbortError') return; /* verweigert (Tipp verbraucht) → Knopf unten */ }
     }
+    const mitRest = dateien.filter(f => f.rest).map(f => f.quelle);
     const zipNamen = () => (S.ordner.find(o => o.id === S.aktOrdner) || {}).name || 'Workfloh PDF';
     dialog(`<h2>📤 Teilen</h2>
       <ul>${dateien.map(f => `<li><b>${nm(f.name)}</b> · ${mbText(f.bytes.length)}${f.m === 'fest' ? ' · mit Einträgen' : ''}</li>`).join('')}</ul>
       ${hinweise.map(x => '<p class="hinweis">' + h(x) + '</p>').join('')}
+      ${betroffen.length ? `<div class="hinweis" data-verdeckt="${nochDrin ? 'drin' : 'weg'}">${nochDrin ? verdecktSaetze(arten) : '<p>Der verdeckte Text ist nicht mehr darin (betroffene Seiten als Bild).</p>'}${nochDrin ? `<button class="knopf klein" data-ohne-original-teilen>${arten.includes('uebersetzung') ? 'Ohne Originaltext teilen' : 'Ohne den alten Text teilen'}</button>` : '<button class="knopf klein" data-mit-original-teilen>Doch als gewöhnliches PDF</button>'}</div>` : ''}
       ${teilbar ? '' : '<p class="hinweis" data-nicht-teilbar>Dieses Gerät kann hier nicht direkt teilen — herunterladen und dann versenden.</p>'}
-      <div class="zeile">${teilbar ? '<button class="knopf primaer" data-teilen-jetzt>📤 Jetzt teilen …</button>' : ''}<button class="knopf" data-dl>⬇ ${dateien.length > 1 ? 'Als ZIP herunterladen' : 'Herunterladen'}</button><button class="knopf" data-x>Schließen</button></div>`, (d, zu) => {
+      ${mitRest.length ? BILDER_INFO : ''}
+      <div class="zeile">${mitRest.length ? '<button class="knopf primaer" data-rest="bilder">Als Bilder ausgeben</button>' : ''}${teilbar ? `<button class="knopf${mitRest.length ? '' : ' primaer'}" data-teilen-jetzt>${mitRest.length ? 'Trotzdem weitergeben' : '📤 Jetzt teilen …'}</button>` : ''}<button class="knopf" data-dl>⬇ ${dateien.length > 1 ? 'Als ZIP herunterladen' : 'Herunterladen'}</button><button class="knopf" data-x>Schließen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
-      if (d.querySelector('[data-teilen-jetzt]')) d.querySelector('[data-teilen-jetzt]').onclick = () => navigator.share({ files, title: titel }).then(() => { window.__wfpdfTeilen.geteilt = true; zu(); }).catch(() => {});
+      if (mitRest.length) d.querySelector('[data-rest="bilder"]').onclick = () => { zu(); teilenDocs(ids, Object.assign({}, opt, { bilder: mitRest })); };
+      const w1 = d.querySelector('[data-ohne-original-teilen]'), w2 = d.querySelector('[data-mit-original-teilen]');
+      if (w1) w1.onclick = () => { zu(); merken('ohne'); teilenDocs(ids, { ohneOriginal: true }); };
+      if (w2) w2.onclick = () => { zu(); teilenDocs(ids, { ohneOriginal: false, zeigen: true }); };
+      if (d.querySelector('[data-teilen-jetzt]')) d.querySelector('[data-teilen-jetzt]').onclick = () => navigator.share({ files, title: titel }).then(() => { window.__wfpdfTeilen.geteilt = true; if (offeneFrage) merken(nochDrin ? 'mit' : 'ohne'); zu(); }).catch(() => {});
       d.querySelector('[data-dl]').onclick = () => {
+        if (offeneFrage) merken(nochDrin ? 'mit' : 'ohne');
         if (dateien.length === 1) laden(dateien[0].name, dateien[0].bytes);
         else laden(dateiName(zipNamen()) + '.zip', WFP.Zip.zip(dateien.map(f => ({ name: f.name, bytes: f.bytes }))), 'application/zip');
       };
@@ -1092,6 +1108,7 @@
     // Native Eingänge reservieren ihre Kennung vor dem Import. Der optionale Haken
     // setzt sie und den Herkunftsvermerk am normalen Dokument, bevor irgendetwas
     // davon gespeichert wird. Ein abgebrochener Haken schreibt keine Dokumentdaten.
+    WFP.PdfRein.vermerken(d, bytes); if (quelle === 'pdf') d.einSumme = await WFP.PdfRein.summe(bytes);
     if (typeof vorSpeichern === 'function') await vorSpeichern(d, { bytes, original });
     await DB.putFile(d.id, bytes); await DB.put('docs', d); await textAblegen(d.id, text);
     /* Geprüft wird nur auf Knopfdruck (Klaus 2026-10-14: „400 Seiten eines Buches … obwohl nicht
@@ -1109,6 +1126,7 @@
       pages: await seitenInfo(pdf), thumb: await vorschaubild(pdf), fields: await vorhandeneFelder(pdf) });
     const text = await seitenText(pdf);
     try { pdf.destroy(); } catch (_) {}
+    WFP.PdfRein.vermerken(d, bytes, await WFP.PdfRein.erledigt(alt, bytes));
     await DB.putFile(d.id, bytes); await DB.put('docs', d); await textAblegen(d.id, text);
     await DB.del('files', d.id + ORIGINAL);           // das alte Original gehört nicht mehr zu diesem Inhalt
     return d;
@@ -1174,7 +1192,7 @@
     if (S.doc && S.doc.id === id) edPruefungZeigen();
     const k = document.querySelector(`.dok[data-id="${id}"]`), d = S.docs.find(x => x.id === id);
     if (!k || !d) return;
-    const alt = k.querySelector('.dok-pruefung'); if (alt) alt.remove();
+    const alt = k.querySelector('.dok-pruefung:not([data-pdf-rest])'); if (alt) alt.remove();
     const html = pruefMarke(d); if (!html) return;
     const metas = k.querySelectorAll(':scope .dok-meta'), nach = metas[metas.length - 1];
     if (nach) nach.insertAdjacentHTML('afterend', html); else k.insertAdjacentHTML('beforeend', html);
@@ -1243,7 +1261,7 @@
       html = `<div class="pruef-alle-lauf" data-pruef-alle-lauf role="status"><span class="pruef-dreh" aria-hidden="true"></span><span>${ALLE.stopp ? 'Hält nach diesem Dokument an …' : `Prüfe Dokument ${Math.min(ALLE.fertig + 1, ALLE.gesamt)} von ${ALLE.gesamt} …`}</span></div>`
         + `<progress max="${ALLE.gesamt}" value="${ALLE.fertig}" data-pruef-alle-balken></progress>`
         + (ALLE.stopp ? '' : '<button class="knopf klein" type="button" data-pruef-alle-stopp>■ Abbrechen</button>');
-    } else if (ALLE.ende) {
+    } else if (ALLE.ende && !BED.einLauf) {   // läuft schon das Einordnen, zählt dessen Stand und sein „Abbrechen“
       const e = ALLE.ende;
       html = `<div class="pruef-alle-ende" data-pruef-alle-ende><span>✓ Fertig: ${e.geprueft} geprüft.</span>`
         + (e.warn ? ` <span class="warn" data-pruef-alle-warn>⚠ Mit Fund: ${e.warn}. Die Karte zeigt ihn.</span>` : '')
@@ -1308,6 +1326,14 @@
       pruefLeiste();
     }
   }
+  /* Das PDF ließ sich nicht aufräumen (d.pdfRest): eine eigene, dauerhafte Marke neben der Prüfung — ein Toast wäre beim nächsten „Rückgängig“ weg */
+  const restMarke = d => (d && d.pdfRest ? '<button class="dok-pruefung warn" type="button" data-pdf-rest="' + h(d.pdfRest.grund || 'rest') + '">⚠ Nicht aufgeräumt</button>' : '');
+  function restDialog() {
+    dialog(`<h2>⚠ Nicht aufgeräumt</h2><p>${WFP.PdfRein.WARNUNG.replace(/^⚠️ /, '')}</p>
+      <p class="hinweis">Vor dem Teilen, Herunterladen und Sichern steht das noch einmal da. Zu sehen ist auf den Seiten nichts davon.</p><div class="zeile"><button class="knopf" data-x>Schließen</button></div>`, (d, zu) => { d.querySelector('[data-x]').onclick = zu; });
+  }
+  const restBinden = wo => wo.querySelectorAll('[data-pdf-rest]').forEach(b => { b.onclick = e => { e.stopPropagation(); restDialog(); }; });
+  async function restMerken(id, grund) { await WFP.dokSetzen(S, DB, id, x => { if (grund) x.pdfRest = { grund, zeit: (x.pdfRest && x.pdfRest.grund === grund && x.pdfRest.zeit) || jetzt() }; else delete x.pdfRest; }); if (S.doc && S.doc.id === id) edPruefungZeigen(); }
   function pruefMarke(d) {
     const p = d.pruefung;
     const st = PRUEF.stand.get(d.id);
@@ -1328,7 +1354,7 @@
      Marke steht jetzt auch oben im Editor, mit demselben Griff. */
   function edPruefungZeigen() {
     const w = $('edPruefung'); if (!w) return;
-    const d = S.doc; w.innerHTML = d ? pruefMarke(d) : '';
+    const d = S.doc; w.innerHTML = d ? pruefMarke(d) + restMarke(d) : ''; restBinden(w);
     w.hidden = !w.innerHTML;
     if (d) pruefKnopfBinden(w, d.id);
   }
@@ -1376,7 +1402,7 @@
     const kopf = p.stand === 'warnung' ? '⚠ Verdächtiger Inhalt' : p.stand === 'ungeprueft' ? '? Nicht ganz geprüft' : '✓ Beim Einlesen nichts Verdächtiges gefunden';
     dialog(`<p class="pruef-titel" data-pruefbericht>Prüfbericht</p><h2>${h(kopf)}</h2>
       <p class="pruef-name" data-kein-ue>${h(d.name)}</p>
-      ${pruefungAlt(d) ? '<p class="hinweis" data-pruef-alt>Dieser Befund stammt aus einer älteren Fassung der Prüfung. Sie konnte senkrechten Text am Rand für unsichtbar halten.</p>' : ''}
+      ${pruefungAlt(d) ? '<p class="hinweis" data-pruef-alt>Dieser Befund stammt aus einer älteren Fassung der Prüfung. Die neue erkennt mehr versteckte Anweisungen und irrt sich seltener.</p>' : ''}
       ${p.funde.length ? `<p>Beim Einlesen geprüft. Gefunden:</p><ul class="pruef-funde" data-pruef-funde>${p.funde.map(f => `<li data-kennung="${h(f.kennung)}"><b>${h(WFP.Eingang.NAME[f.kennung] || f.kennung)}</b><br><span data-kein-ue>${h(f.satz)}</span></li>`).join('')}</ul>` : ''}
       ${p.markiert ? `<figure class="pruef-markiert" data-pruef-markiert><img alt="Die Stelle im Bild, rot umrandet" src="${h(p.markiert)}"><figcaption>Die Stelle im Bild, rot umrandet. Das ist eine Kopie — das Original bleibt unverändert.</figcaption></figure>` : ''}
       ${tun.length ? `<div class="pruef-tun" data-was-tun><p><b>Was jetzt tun</b></p><ol>${tun.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ol></div>` : ''}
@@ -1442,6 +1468,8 @@
       <p>✓ <b>In diesem Browser gespeichert (${zeit} Uhr).</b> Du findest das Dokument in der Bibliothek und kannst jederzeit weitermachen.</p>
       <p class="hinweis">Der Browserspeicher gilt nur für <b>diesen</b> Browser${dauerhaft === true ? ' (vom Browser als dauerhaft bestätigt)' : ''}. Ein anderer Browser (z.&nbsp;B. DeX und Tablet) sieht ihn nicht, und „Browserdaten löschen" löscht ihn mit.</p>
       <p><b>Sicher weiterarbeiten:</b> Arbeitsstand als Datei aufs Gerät legen. Sie enthält das PDF, alle Felder und Einträge. Später über „📄 PDF oder Bild" wieder einlesen — auch in einem anderen Browser.</p>
+      ${S.doc.pdfRest ? '<p class="hinweis" data-rest-hinweis>⚠️ Dieses PDF ließ sich nicht aufräumen: Gelöschte Seiten oder Einträge stecken wahrscheinlich noch darin. Bitte diese Datei nicht weitergeben.</p>' : ''}
+      <details class="hinweis" data-stand-info><summary>ⓘ Nicht zum Weitergeben</summary><p>Der Arbeitsstand enthält auch gelöschte Teile des PDFs. Er ist zum Weiterarbeiten da. Zum Weitergeben nimm „PDF ausgeben“.</p></details>
       <div class="zeile"><button class="knopf" data-x>Schließen</button><button class="knopf rot" data-dl>⬇ Arbeitsstand als Datei sichern</button></div>`,
       (d, zu) => {
         d.querySelector('[data-x]').onclick = zu;
@@ -2348,7 +2376,7 @@
         for (const t of teile) { const q = await PDFDocument.load(t, { ignoreEncryption: true }); const kopien = await basis.copyPages(q, q.getPageIndices()); kopien.forEach(p => basis.addPage(p)); }
         const neu = await basis.save();
         const pdf = await pdfjsLib.getDocument({ data: neu.slice(0) }).promise;
-        const info = await seitenInfo(pdf);
+        const info = await seitenInfo(pdf), weg = await WFP.PdfRein.erledigt(S.doc, neu);
         // Ab hier bis zum Schreiben kein await mehr
         if (!anhangHier(id)) { pdf.destroy(); return await abgebrochen(); }
         if (S.bytes !== bytes) { pdf.destroy(); continue; }   // die Datei hat sich inzwischen geändert: auf dem neuen Stand noch einmal rechnen
@@ -2357,11 +2385,11 @@
         const schreiben = (async () => {
           await DB.putFile(id, neu); geschrieben = true;
           if (anhangHier(id)) {
-            S.doc.pages = mitNeuen(S.doc.pages); S.bytes = neu;
+            S.doc.pages = mitNeuen(S.doc.pages); S.bytes = neu; for (const x of S.docs) if (x.id === id) WFP.PdfRein.vermerken(x, neu, weg); if (WFP.PdfRein.vermerken(S.doc, neu, weg)) edPruefungZeigen();
             if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
             S.pdf = pdf; await speichernJetzt();
           } else {   // während des Schreibens gewechselt: die Seitenzahl gehört trotzdem zur Datei
-            pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); });
+            pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); WFP.PdfRein.vermerken(d, neu, weg); });
           }
         })();
         _anhangSchreibt = schreiben.catch(() => {});
@@ -2472,7 +2500,7 @@
     const leer = f => f.value == null || f.value === '' || f.value === false;
     return x => {
       x.fields = x.fields.filter(f => f.geprueft || !alt.has(f.id) || stand.has(f.id));
-      for (const f of x.fields) { const n = stand.get(f.id), a = alt.get(f.id); if (n && a && leer(f) && leer(a) && !leer(n)) { f.value = n.value; if (n.decken) f.decken = n.decken; if (n.mehrzeilig) f.mehrzeilig = true; } }
+      for (const f of x.fields) { const n = stand.get(f.id), a = alt.get(f.id); if (n && a && leer(f) && leer(a) && !leer(n)) { f.value = n.value; if (n.decken) { f.decken = n.decken; f.gedruckt = n.gedruckt; } if (n.mehrzeilig) f.mehrzeilig = true; } }
       const da = new Set(x.fields.map(f => f.id));
       for (const f of d.fields) if (!alt.has(f.id) && !da.has(f.id)) x.fields.push(Object.assign({}, f));
       (x.pages || []).forEach((p, i) => { const t = (d.pages[i] || {}).text; if (t && t !== (vorher.pages[i] || {}).text) p.text = t; });
@@ -2633,8 +2661,8 @@
         inhaltUebernehmen(leer, items, x, c.width, c.height);
         for (const f of leer) {
           if (f.type === 'check') { if (f.angekreuzt) f.value = true; }
-          else if (f.inhalt) { f.value = f.inhalt; f.decken = f.decken || '#ffffff'; if (f.inhalt.includes('\n')) f.mehrzeilig = true; }
-          else delete f.decken;
+          else if (f.inhalt) { f.value = f.gedruckt = f.inhalt; f.decken = f.decken || '#ffffff'; if (f.inhalt.includes('\n')) f.mehrzeilig = true; }
+          else { delete f.decken; delete f.gedruckt; }
           delete f.inhalt; delete f.angekreuzt;
         }
         if (!d.pages[i].text && items.length) d.pages[i].text = tc.items.map(t => t.str + (t.hasEOL ? '\n' : ' ')).join('').trim();
@@ -2662,7 +2690,7 @@
           herkunft: f.quelle === 'ki' ? 'ki' : 'erkennung', geprueft: false });
         const nf = d.fields[d.fields.length - 1];
         if (typ === 'check') { if (f.inhalt === true || f.angekreuzt) nf.value = true; }
-        else if (typeof f.inhalt === 'string' && f.inhalt && typ !== 'unterschrift') { nf.value = f.inhalt; nf.decken = f.decken || '#ffffff'; if (f.inhalt.includes('\n')) nf.mehrzeilig = true; }
+        else if (typeof f.inhalt === 'string' && f.inhalt && typ !== 'unterschrift') { nf.value = nf.gedruckt = f.inhalt; nf.decken = f.decken || '#ffffff'; if (f.inhalt.includes('\n')) nf.mehrzeilig = true; }
         neu++;
       }
     }
@@ -2682,14 +2710,101 @@
     return `📏 Seitengröße: ${a4 ? a4 + ' · ' : ''}${w} × ${hh} mm — die Ausgabe behält sie. Beim Drucken „Tatsächliche Größe / 100 %" wählen, nicht „An Seite anpassen", dann ist der Ausdruck so groß wie das Original, mit demselben Rand.`;
   }
   // Die Ausgabe-Bytes eines Dokuments — EINE Stelle für den Einzel-Export und die Ordner-Ausgabe
-  async function ausgabeBytes(doc, bytes, m) {
-    if (m === 'original') return { bytes, hinweise: [] };
+  /* Text, der in der Datei steht, ohne dass man ihn sieht (1.2.9). Zwei Arten:
+     · 'uebersetzung': unter den Deckflächen liegt der ganze Text des Originals.
+     · 'deckfeld': ein erkannter gedruckter Eintrag wurde geändert oder geleert; das Feld deckt ihn nur zu (f.decken, gedruckt stand f.gedruckt).
+     Beim Weitergeben steht das da, mit der Wahl „ohne“: die betroffenen Seiten werden zu Bildern, die Deckflächen VORHER in das Bild gemalt.
+     Die Wahl bleibt am Dokument (d.verdecktWahl 'ohne' | 'mit').
+     Für die Pro-Hülle: WFP.verdeckterText(d, modus?) → '' | 'uebersetzung' | 'deckfeld' · WFP.verdecktSatz(art) ·
+     WFP.ausgabeOhneOriginal(d, bytes, modus) → { bytes, hinweise } · WFP.verdecktMerken(id | ids, 'ohne' | 'mit'). */
+  const BILD_DPI = 200;
+  const glatt = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  // Felder von vor 1.2.9 kennen f.gedruckt nicht: dann gilt der Eintrag als geändert — lieber ein Hinweis zu viel
+  const deckfeld = f => !!f.decken && f.type !== 'check' && (f.gedruckt == null || glatt(f.value) !== glatt(f.gedruckt));
+  function verdeckterText(d, m) {
+    if (!d) return '';
+    if (d.uebersetzung) return 'uebersetzung';
+    if (m === 'original') return '';                      // da steht der gedruckte Eintrag offen da
+    return (d.fields || []).some(f => m === 'vorlage' ? f.decken && f.type !== 'check' : deckfeld(f)) ? 'deckfeld' : '';   // in der leeren Vorlage ist jedes Deckfeld leer
+  }
+  const VERDECKT = { uebersetzung: 'Enthält verdeckt auch den Originaltext.', deckfeld: 'Unter geänderten Feldern steckt verdeckt noch der alte gedruckte Text.', vorlage: 'In der leeren Vorlage steckt unter den Feldern noch der alte gedruckte Text.' };
+  const verdecktSatz = art => VERDECKT[art] || '';
+  const verdecktSaetze = arten => [...new Set(arten)].map(a => `<p>${verdecktSatz(a)}</p>`).join('');
+  const verdecktHtml = (arten, an) => `<div class="hinweis" data-verdeckt>${verdecktSaetze(arten)}<label style="font-weight:400"><input type="checkbox" data-ohne-original${an ? ' checked' : ''}> ${arten.includes('uebersetzung') ? 'Ohne Originaltext ausgeben (Seiten als Bild: Text nicht markierbar, Datei größer)' : 'Ohne den alten Text ausgeben (betroffene Seiten als Bild: Text nicht markierbar, Datei größer)'}</label></div>`;
+  async function verdecktMerken(ids, w) { for (const id of [].concat(ids)) await WFP.dokSetzen(S, DB, id, x => { x.verdecktWahl = w; }); }
+  /* Seiten als Bild. Die Formularfelder der Datei kommen vorher heraus (sie stehen im eigenen Feldmodell); Stempel und Notizen des Originals
+     bleiben zu sehen. Übersetzung: alles neu, nichts vom Original bleibt. Deckfeld: nur die betroffenen Seiten, an Ort und Stelle —
+     die übrigen behalten ihren Text, Lesezeichen und Links zeigen weiter richtig. */
+  async function alsBilder(doc, bytes, m, alle) {
+    const L = window.PDFLib, N = s => L.PDFName.of(s), ganz = !!(alle || doc.uebersetzung);
+    if (m !== 'original') { const q = await L.PDFDocument.load(bytes, { ignoreEncryption: true }), form = q.getForm(); for (const f of form.getFields()) { try { form.removeField(f); } catch (_) { /* bleibt zu sehen, exportieren meldet es */ } } bytes = await q.save(); }
+    const deckt = f => f.decken && f.type !== 'check', betroffen = n => ganz || doc.fields.some(f => f.page === n && (m === 'vorlage' ? deckt(f) : deckfeld(f)));
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise, bilder = [], pages = doc.pages.slice();
+    try {
+      for (let n = 0; n < pdf.numPages; n++) {
+        if (!betroffen(n)) continue;
+        const p = await pdf.getPage(n + 1), v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: BILD_DPI / 72 }), c = document.createElement('canvas');
+        c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        await p.render({ canvasContext: x, viewport: vp, intent: 'print', annotationMode: 1 }).promise;
+        if (m !== 'original') EX.deckenMalen(x, doc.fields.filter(f => f.page === n), c.width, c.height);
+        bilder.push({ n, bytes: new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9))).arrayBuffer()), seite: [v1.width, v1.height] });
+        pages[n] = Object.assign({}, doc.pages[n], { w: v1.width, h: v1.height, t: [1, 0, 0, -1, 0, v1.height], rot: 0 });   // aufrecht, die Felder sitzen wie auf der angezeigten Seite
+        c.width = c.height = 0; p.cleanup();
+      }
+    } finally { pdf.destroy(); }
+    const neu = Object.assign({}, doc, { pages });
+    if (ganz) return { doc: neu, bytes: await EX.bilderZuPdf(bilder) };
+    const z = await L.PDFDocument.load(bytes, { ignoreEncryption: true });
+    ['StructTreeRoot', 'MarkInfo'].forEach(k => z.catalog.delete(N(k)));   // die Vorlese-Struktur wiederholt den alten Text
+    for (const b of bilder) {
+      const s = z.getPage(b.n), k = s.node; for (const [name] of k.entries()) if (name !== N('Type') && name !== N('Parent')) k.delete(name);
+      for (const box of ['MediaBox', 'CropBox']) k.set(N(box), z.context.obj([0, 0, b.seite[0], b.seite[1]]));
+      k.set(N('Rotate'), z.context.obj(0)); k.set(N('Resources'), z.context.obj({}));
+      s.drawImage(await z.embedJpg(b.bytes), { x: 0, y: 0, width: b.seite[0], height: b.seite[1] });
+    }
+    return { doc: neu, bytes: await z.save() };
+  }
+  /* Steht der Vermerk am Dokument (d.pdfRest), geht die Warnung mit jeder Ausgabe mit, auch wenn der letzte Bau nichts mehr fand — außer die Seiten
+     sind ganz neu als Bild gebaut. Ein nachmessbarer Grund (PdfRein.bleibt) gilt nur für das Original;
+     findet sich dort nichts mehr, geht auch der Vermerk. Scheitert das Aufräumen erst hier, wird es am Dokument vermerkt. */
+  async function ausgabeBytes(doc, bytes, m, opt) {
+    const r = await ausgabeBauen(doc, bytes, m, opt), W = WFP.PdfRein.WARNUNG, neuGebaut = !!(opt && (opt.alsBilder || (doc.uebersetzung && opt.ohneOriginal)));
+    r.hinweise = r.hinweise || [];
+    if (WFP.PdfRein.bleibt(doc)) { if (!neuGebaut && !r.hinweise.includes(W)) r.hinweise.push(W); }
+    else if (doc.pdfRest && m === 'original' && !neuGebaut && !r.grund && doc.id) await restMerken(doc.id, '');
+    if (r.grund && !doc.pdfRest && doc.id && S.docs.some(x => x.id === doc.id)) await restMerken(doc.id, r.grund);
+    return r;
+  }
+  /* Vor dem Weitergeben fragen, nicht hinterher melden. → 'bilder' (Seiten neu als Bild bauen: danach steckt nichts Altes mehr darin), true (trotzdem),
+     false (abbrechen). Ohne Warnung in den Hinweisen sofort true. Auch für die Pro-Hülle: WFP.pdfRestFrage. */
+  const restWarnt = hinweise => (hinweise || []).filter(x => x.includes(WFP.PdfRein.WARNUNG));
+  const BILDER_INFO = '<details class="hinweis" data-bilder-info><summary>ⓘ Als Bilder ausgeben</summary><p>Jede Seite wird neu als Bild gebaut, dann ist nichts Gelöschtes mehr darin. Gedruckter Text lässt sich danach nicht mehr markieren oder durchsuchen, Formularfelder des Originals nicht mehr ausfüllen. Das Original in der App bleibt unverändert.</p></details>';
+  const restFrage = hinweise => !restWarnt(hinweise).length ? Promise.resolve(true) : new Promise(res => {
+    const raus = w => { zu(); res(w); }, zu = dialog(`<h2>⚠ Nicht aufgeräumt</h2>${restWarnt(hinweise).map(x => '<p>' + h(x) + '</p>').join('')}${BILDER_INFO}
+      <div class="zeile"><button class="knopf primaer" data-rest="bilder">Als Bilder ausgeben</button><button class="knopf" data-rest="trotzdem">Trotzdem weitergeben</button><button class="knopf" data-rest="nein">Abbrechen</button></div>`, d => {
+      d.querySelectorAll('[data-rest]').forEach(b => { b.onclick = () => raus(b.dataset.rest === 'bilder' ? 'bilder' : b.dataset.rest === 'trotzdem'); }); d.querySelector('[data-rest="bilder"]').focus();
+      // Mit Esc oder daneben getippt geschlossen = abgebrochen
+      const g = d.parentElement, mo = new MutationObserver(() => { if (!g.isConnected) { mo.disconnect(); res(false); } }); mo.observe($('modals'), { childList: true }); });
+  });
+  async function ausgabeBauen(doc, bytes, m, opt) {
+    let vorher = [];
+    if (opt && (opt.alsBilder || (opt.ohneOriginal && verdeckterText(doc, m)))) {
+      if (m === 'original') return WFP.PdfRein.bauen(async () => ({ bytes: (await alsBilder(doc, bytes, m, opt.alsBilder)).bytes, hinweise: [] }));
+      const b = await WFP.PdfRein.bauen(() => alsBilder(doc, bytes, m, opt.alsBilder)); doc = b.doc; bytes = b.bytes; vorher = b.hinweise || [];
+    }
+    const geteilt = !!(doc.teilVon || doc.stapelVon);
+    if (m === 'original') return WFP.PdfRein.original(doc, bytes);   // unverändert, nur ohne früher gelöschte Seiten
+    // Ein Teil von vor 1.2.9 kann noch Seiten seines Ganzen tragen: erst gründlich nachsehen, dann bauen
+    if (geteilt && !(opt && opt.alsBilder)) { const o = await WFP.PdfRein.original(doc, bytes); bytes = o.bytes; vorher.push(...o.hinweise); }
     // Kyrillische Einträge (oder ein Formular zum Ausfüllen auf Russisch) brauchen
     // eine Unicode-Schrift — die Standardschrift machte daraus „?".
     const kyr = !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') || doc.fields.some(f => typeof f.value === 'string' && /[^\u0000-\u024F\u2000-\u206F€]/.test(f.value));
     let schrift = null; if (kyr) { try { schrift = await UE.schriftLaden('vendor/'); } catch (_) {} }
-    return EX.exportieren(doc, bytes, m, { schrift, unicodeFelder: !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') });
+    const r = await WFP.PdfRein.bauen(() => EX.exportieren(doc, bytes, m, { schrift, unicodeFelder: !!(doc.uebersetzung && doc.uebersetzung.nach === 'ru') }));
+    r.hinweise = [...new Set(vorher.concat(r.hinweise || []))]; return r;
   }
+  Object.assign(WFP, { pdfRestMerken: restMerken, verdeckterText, verdecktSatz, verdecktMerken, ausgabeOhneOriginal: (d, bytes, m) => ausgabeBytes(d, bytes, m, { ohneOriginal: true }),
+    ausgabeAlsBilder: (d, bytes, m) => ausgabeBytes(d, bytes, m, { alsBilder: true }), pdfRestFrage: restFrage });
   /* Einen ganzen Ordner ausgeben (Klaus 2026-09-26: „dass der Ordner als Ganzes mit den
      integrierten PDFs freigegeben werden kann"). Reihenfolge = die gewählte Sortierung.
      Drei Wege: ZIP (ein Ordner, jede Datei einzeln), alle Dateien teilen, oder zu EINEM PDF
@@ -2703,31 +2818,43 @@
       <p class="hinweis">Reihenfolge wie in der Bibliothek (${h(SORTIERUNG[EINST.sortierung])}):</p>
       <ol class="hinweis aus-liste" data-liste>${docs.map(d => `<li>${nm(d.name)}</li>`).join('')}</ol>
       <label>Jedes Dokument als <select data-m><option value="fest">festes PDF (Einträge fest auf der Seite)</option><option value="ausfuellbar">ausfüllbares PDF</option><option value="vorlage">leere ausfüllbare Vorlage</option><option value="original">Original, unverändert</option></select></label>
+      <div data-verdeckt-platz></div>
       <button class="wahl" data-weg="zip"><b>🗜 Als ZIP-Datei (ein Ordner)</b><span>Eine Datei mit allen PDFs darin, benannt wie der Ordner. Zum Verschicken, Ablegen, Sichern.</span></button>
       ${navigator.canShare ? '<button class="wahl" data-weg="teilen"><b>📤 Alle Dateien teilen</b><span>Alle PDFs auf einmal an eine App geben (Mail, Messenger, Drive …). Manche Apps nehmen nur eine Datei — dann die ZIP-Datei nehmen.</span></button>' : ''}
       <button class="wahl" data-weg="eins"><b>📚 Zu einem PDF zusammenfügen</b><span>Alle Seiten hintereinander in EINEM PDF, in der Reihenfolge oben — z. B. die übersetzten Teile eines Handbuchs wieder als ein Buch. Ausfüllbare Felder werden dabei fest.</span></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
+      const art = d.querySelector('[data-m]'), verdeckte = m => docs.filter(x => verdeckterText(x, m));
+      const zeigen = () => { const l = verdeckte(art.value); d.querySelector('[data-verdeckt-platz]').innerHTML = l.length ? verdecktHtml(l.map(x => art.value === 'vorlage' && !verdeckterText(x) ? 'vorlage' : verdeckterText(x)), l.every(x => x.verdecktWahl === 'ohne')) : ''; };
+      art.onchange = zeigen; zeigen();
       d.querySelectorAll('[data-weg]').forEach(b => b.onclick = async () => {
-        const weg = b.dataset.weg, m = weg === 'eins' && d.querySelector('[data-m]').value !== 'original' ? 'fest' : d.querySelector('[data-m]').value;
+        const weg = b.dataset.weg, m = weg === 'eins' && art.value !== 'original' ? 'fest' : art.value, haken = d.querySelector('[data-ohne-original]'), ohneOriginal = !!(haken && haken.checked);
+        if (haken) verdecktMerken(verdeckte(m).map(x => x.id), ohneOriginal ? 'ohne' : 'mit');
         zu();
         const fb = fortschritt('Ordner „' + o.name + '" wird ausgegeben');
         try {
           const zusatz = { fest: '', ausfuellbar: ' (ausfuellbar)', vorlage: ' (Vorlage)', original: '' }[m];
-          const dateien = [], hinweise = [], quellen = [];
-          const eins = weg === 'eins' ? await PDFLib.PDFDocument.create() : null;
-          for (let i = 0; i < docs.length; i++) {
-            fb.setze(i / docs.length, 'Dokument ' + (i + 1) + ' von ' + docs.length);
-            const bytes = await DB.getFile(docs[i].id);
-            if (!bytes) { hinweise.push('„' + docs[i].name + '" hat keine Datei mehr — übersprungen.'); continue; }
-            const r = await ausgabeBytes(docs[i], bytes, m);
-            quellen.push(docs[i].id);
-            if (eins) { const q = await PDFLib.PDFDocument.load(r.bytes, { ignoreEncryption: true }); (await eins.copyPages(q, q.getPageIndices())).forEach(p => eins.addPage(p)); }
-            else dateien.push({ name: dateiName(docs[i].name) + zusatz + '.pdf', bytes: r.bytes, quellen: [docs[i].id] });
-          }
+          let dateien, hinweise, quellen, eins, einsBytes; const mitRest = new Set();
+          const bauen = async alsBild => {
+            dateien = []; hinweise = []; quellen = []; eins = weg === 'eins' ? await PDFLib.PDFDocument.create() : null;
+            for (let i = 0; i < docs.length; i++) {
+              fb.setze(i / docs.length, 'Dokument ' + (i + 1) + ' von ' + docs.length);
+              const bytes = await DB.getFile(docs[i].id);
+              if (!bytes) { hinweise.push('„' + docs[i].name + '" hat keine Datei mehr — übersprungen.'); continue; }
+              const r = await ausgabeBytes(docs[i], bytes, m, { ohneOriginal, alsBilder: alsBild.has(docs[i].id) }); hinweise.push(...r.hinweise.map(x => '„' + docs[i].name + '“: ' + x)); if (restWarnt(r.hinweise).length) mitRest.add(docs[i].id);
+              quellen.push(docs[i].id);
+              if (eins) { const q = await PDFLib.PDFDocument.load(r.bytes, { ignoreEncryption: true }); (await eins.copyPages(q, q.getPageIndices())).forEach(p => eins.addPage(p)); }
+              else dateien.push({ name: dateiName(docs[i].name) + zusatz + '.pdf', bytes: r.bytes, quellen: [docs[i].id] });
+            }
+            if (eins) { const g = await WFP.PdfRein.bauen(async () => ({ bytes: await eins.save(), hinweise: [] })); einsBytes = g.bytes; if (!restWarnt(hinweise).length) { hinweise.push(...g.hinweise); if (g.hinweise.length) docs.forEach(x => mitRest.add(x.id)); } }
+          };
+          await bauen(mitRest);
+          // Gefragt wird vor dem Zusammensetzen; nur die betroffenen Dokumente werden zu Bildern
+          const rest = await restFrage(hinweise); if (!rest) { fb.zu(); return; }
+          if (rest === 'bilder') await bauen(new Set(mitRest));
           fb.setze(0.95, 'Datei wird gebaut …');
           let aus;
-          if (eins) aus = [{ name: dateiName(o.name) + '.pdf', bytes: await eins.save(), typ: 'application/pdf', quellen }];
+          if (eins) aus = [{ name: dateiName(o.name) + '.pdf', bytes: einsBytes, typ: 'application/pdf', quellen }];
           else if (weg === 'zip') aus = [{ name: dateiName(o.name) + '.zip', bytes: WFP.Zip.zip(dateien), typ: 'application/zip', quellen }];
           else aus = dateien.map(f => Object.assign({ typ: 'application/pdf' }, f));
           fb.zu();
@@ -2752,6 +2879,7 @@
     const n = offeneVorschlaege(S.doc);
     dialog(`<h2>⬇ PDF ausgeben</h2>
       ${n ? `<p class="ki-hinweis">🤖 ${n} Vorschläge sind noch nicht geprüft. Sie werden mit ausgegeben.</p>` : ''}
+      ${verdeckterText(S.doc, 'vorlage') ? verdecktHtml([verdeckterText(S.doc) || 'vorlage'], S.doc.verdecktWahl === 'ohne') : ''}
       <button class="wahl" data-m="fest"><b>📄 Festes PDF</b><span>Die eingetragenen Inhalte werden Teil der Seite. Zum Verschicken, Ablegen, Drucken.</span></button>
       <button class="wahl" data-m="ausfuellbar"><b>📝 Ausfüllbares PDF</b><span>Echte PDF-Formularfelder, vorbelegt mit deinen Einträgen. Der Empfänger kann sie ändern und speichern. Ausfüllen geht in Adobe Acrobat Reader oder Chrome am Computer; die PDF-Anzeige von „Dateien" oder Google Drive am Handy zeigt oft nur die Kästchen — dafür gibt es die HTML-Fassung.</span></button>
       <button class="wahl" data-m="vorlage"><b>📝 Leere ausfüllbare Vorlage</b><span>Echte Formularfelder, alle leer. Der Empfänger füllt selbst aus.</span></button>
@@ -2767,7 +2895,7 @@
         const m = b.dataset.m; b.disabled = true;
         try {
           await speichernJetzt();
-          const doc = S.doc, sourceBytes = S.bytes;
+          const doc = S.doc, sourceBytes = S.bytes, haken = d.querySelector('[data-ohne-original]'), ohne = !!(haken && haken.checked);
           if (m === 'html') {
             const html = await WFP.HtmlExport.htmlFormular(doc, sourceBytes);
             const name = dateiName(doc.name) + ' (zum Ausfuellen).html';
@@ -2778,7 +2906,10 @@
             else toast('✅ HTML gespeichert — im Browser öffnen, ausfüllen, dann „Als PDF speichern".');
             return;
           }
-          const { bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m);
+          let { bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m, { ohneOriginal: ohne });
+          if (haken && m !== 'druck' && verdeckterText(doc, m)) await verdecktMerken(doc.id, ohne ? 'ohne' : 'mit');
+          const rest = await restFrage(hinweise); if (!rest) return;
+          if (rest === 'bilder') ({ bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m, { alsBilder: true }));
           const zusatz = { fest: '', ausfuellbar: ' (ausfuellbar)', vorlage: ' (Vorlage)', druck: '' }[m];
           if (m === 'druck') {
             const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
@@ -3362,7 +3493,7 @@
         const nameNeu = d.name + ' [' + nach.toUpperCase() + (teil ? ', Teil ' + r.fertig + ' von ' + r.n : '') + ']';
         const out = await UE.pdfBauen(bytes, r.stand.seiten, schrift, { titel: nameNeu, nach });
         const zielO = await ergebnisOrdner(d, nach, nach.toUpperCase());
-        const neu = await neuesDok(nameNeu, out.bytes, 'uebersetzung', zielO.id);
+        const neu = await neuesDok(nameNeu, out.bytes, 'uebersetzung', zielO.id, null, false, WFP.PdfRein.erben(d));
         zeile.ordner = zielO.name; zeile.neuId = neu.id;
         neu.uebersetzung = { von, nach, quelle: d.id, weg, am: jetzt() };
         if (teil) {
@@ -3388,7 +3519,7 @@
           if (rs.seiten.some(s => s && !s.u)) { zeile.hinweise.push('Gegenprobe angehalten — ein neuer Lauf setzt sie fort.'); bericht.push(zeile); break; }
           const ro = await UE.pdfBauen(bytes, rs.seiten, schrift, { titel: d.name + ' [' + nach.toUpperCase() + '→' + von.toUpperCase() + ' Gegenprobe]', nach: von });
           const gpO = await ergebnisOrdner(d, 'gp:' + nach + '-' + von, 'Gegenprobe ' + nach.toUpperCase() + '→' + von.toUpperCase());
-          const gp = await neuesDok(d.name + ' [' + nach.toUpperCase() + '→' + von.toUpperCase() + ' Gegenprobe]', ro.bytes, 'uebersetzung', gpO.id);
+          const gp = await neuesDok(d.name + ' [' + nach.toUpperCase() + '→' + von.toUpperCase() + ' Gegenprobe]', ro.bytes, 'uebersetzung', gpO.id, null, false, WFP.PdfRein.erben(d));
           gp.uebersetzung = { von: nach, nach: von, quelle: d.id, weg, gegenprobe: true, am: jetzt() }; await DB.put('docs', gp);
           await DB.del('files', rid);
         }
@@ -3497,6 +3628,7 @@
     const zuletzt = lsLies(SICH_ZULETZT);
     dialog(`<h2>🔐 Bibliothek sichern</h2>
       <p class="hinweis">Alle Ordner, Dokumente (mit Feldern und Einträgen) und PDF-Dateien in <b>eine Datei</b>, verschlüsselt mit einem eigenen Passwort. In der Datei steht kein lesbarer Text. Mit dabei: die Originalfotos noch ungeprüfter Dokumente, im Namen als „Original, ungeprüft“ vermerkt. Nicht mit dabei: KI-Schlüssel und Einstellungen.</p>
+      ${S.docs.some(x => x.pdfRest) ? `<div class="hinweis" data-rest-hinweis><p>⚠️ Diese PDFs ließen sich nicht aufräumen. Gelöschte Seiten oder Einträge gehen in die Sicherung mit:</p><ul>${S.docs.filter(x => x.pdfRest).slice(0, 8).map(x => `<li>${nm(x.name)}</li>`).join('')}</ul></div>` : ''}
       <p class="hinweis" data-sich-zuletzt>${zuletzt ? 'Letzte Sicherung: ' + h(new Date(zuletzt).toLocaleDateString('de-DE')) + '.' : 'Noch keine Sicherung erstellt.'}</p>
       <h3 style="margin:12px 0 0;font-size:1rem">Sicherung erstellen</h3>
       <label>Passwort (mindestens ${SI ? SI.MIN_PW : 8} Zeichen)</label><input type="password" id="siPw1" autocomplete="new-password">
@@ -3827,6 +3959,17 @@
     $('edSpeichern').onclick = speichernDialog;
     // Beim Schließen oder Wechseln der App sofort sichern — sonst ginge verloren,
     // was in den letzten 0,35 s getippt wurde (Befund Klaus 2026-09-25).
+    /* Bildschirmtastatur (1.2.9): liegt sie über der Seite, statt das Fenster kleiner zu machen, steht ihre Höhe in --tastatur — Fuß, Dialoge und
+       Meldungen rücken darüber (style.css). Unter 100 px ist es keine Tastatur; beim Aufziehen mit zwei Fingern gilt nichts. */
+    const vv = window.visualViewport;
+    if (vv) {
+      let alt = 0; const messen = () => {
+        const t = vv.scale > 1.05 ? 0 : Math.round(window.innerHeight - vv.offsetTop - vv.height), h1 = t >= 100 ? t : 0; if (Math.abs(h1 - alt) < 2) return;
+        alt = h1; document.documentElement.style.setProperty('--tastatur', h1 + 'px');
+        const f = document.activeElement; if (h1 && f && f.closest && f.closest('#sc-ed,.dlg')) f.scrollIntoView({ block: 'nearest' });
+      };
+      vv.addEventListener('resize', messen); vv.addEventListener('scroll', messen);
+    }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { notstandSchreiben(); speichernJetzt(true); } else neueFassungPruefen(); });
     setTimeout(neueFassungPruefen, 1500);
     window.addEventListener('pagehide', () => { notstandSchreiben(); speichernJetzt(true); });

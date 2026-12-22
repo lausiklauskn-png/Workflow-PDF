@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const A = 'assets/app.js', E = 'assets/eingang.js';
 const FAELLE = [
-  { name: 'KERN_STAND passt nicht zum Prüfkern', datei: E, a: 'const KERN_STAND = 2;', e: 'const KERN_STAND = 3;', trifft: /A: KERN_STAND|nach dem Neuladen läuft/ },
+  { name: 'KERN_STAND passt nicht zum Prüfkern', datei: E, a: 'const KERN_STAND = 3;', e: 'const KERN_STAND = 2;', trifft: /A: KERN_STAND|nach dem Neuladen läuft/ },
   { name: 'der Stand steht nicht am Befund', datei: E, a: 'kern: A.REGELSTAND || 1, ', e: '', trifft: /B: .*(einmal erneuert|nichts mehr)/ },
   { name: 'alte Befunde werden nicht erneuert', datei: A, a: 'if (pruefungAlt(akt()) && !PRUEF.erneuert.has(d.id) && n <= AUTO_PRUEF_MAX) {', e: 'if (false) {', trifft: /B: beim Öffnen einmal erneuert/ },
   { name: 'große Dokumente werden von selbst neu geprüft', datei: A, a: 'if (pruefungAlt(akt()) && !PRUEF.erneuert.has(d.id) && n <= AUTO_PRUEF_MAX) {', e: 'if (pruefungAlt(akt()) && !PRUEF.erneuert.has(d.id)) {', trifft: /E: 61 Seiten/ },

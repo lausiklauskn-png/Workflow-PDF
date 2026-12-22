@@ -22,6 +22,59 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧹 Ausgegebene PDFs tragen nichts Gelöschtes und nichts Verdecktes mehr (1.2.9, Datenschutz, 2026-12-22)
+
+Befund: pdf-lib schreibt beim Speichern alles mit, was im Speicher liegt, und `copyPages` folgt jedem Verweis. Wer Seite 1 allein weitergab, gab unsichtbar
+auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und früher gelöschte Seiten. Auf 1.2.8 waren 32 von 76 Zeilen der Probe rot.
+- **Baustein `assets/pro-pdf-rein.js`** (`WFPPdfRein`) ist byte-gleich aus Workflow-PDF-Pro (`native/pro-pdf-rein.js`, Beschreibung dort `docs/PDF-REIN.md`; Pin
+  `pdf-rein-herkunft.json`, `tests/herkunft.mjs`). **Nie hier ändern.** Er hängt sich selbst um jedes `PDFDocument.save`. Anschluss: `assets/pdf-rein-anschluss.js`
+  (`WFP.PdfRein`: `bauen` für alles neu Gebaute, `original` für ein unverändert weitergegebenes PDF). Gespeichert wird immer.
+  **Wer eine neue Ausgabe baut, geht durch `ausgabeBytes`.**
+- **Nicht aufgeräumt** (`d.pdfRest = { grund, zeit }`): scheitert das Aufräumen, steht es dauerhaft am Dokument, als Marke „⚠ Nicht aufgeräumt“ an der Karte und im Editor
+  (`[data-pdf-rest]`) — ein Toast ginge unter dem nächsten „Rückgängig“ verloren. Vor Teilen, Herunterladen und Drucken wird gefragt (`restFrage`), am
+  Arbeitsstand und in „Bibliothek sichern“ steht es da. Die Frage bietet zuerst **„Als Bilder ausgeben“** an (`opt.alsBilder`, 200 dpi: 4-pt-Schrift liest die
+  Texterkennung noch): jede Seite neu als Bild, danach steckt nichts Altes mehr darin. Erst eine sauber geschriebene Fassung nimmt es weg. **Wer die Datei eines Dokuments ersetzt, ruft
+  `WFP.PdfRein.vermerken(d, bytes)`.** Eine lesbare Kopie, die sich nicht aufräumen lässt, wird nicht geschrieben. Teile von vor 1.2.9 werden vor der Ausgabe gründlich angesehen.
+- **Fassung 7 des Bausteins** (Pro @ `3596e9a2…`). **Eine nie geänderte Datei bleibt Byte für Byte:** `neuesDok` merkt beim Einlesen eines PDFs `d.einSumme` (SHA-256), `original(d, bytes)`
+  vergleicht und sagt dem Baustein `unberuehrt` oder `geaendert`. Ohne Fingerabdruck (eingelesen vor 1.2.9) sagt es keines von beiden.
+- **`gemeinsam`:** ein Bild, das keine behaltene Seite benutzt, steht in Ressourcen, die sich Seiten teilen; der Baustein nimmt es nicht weg, er sagt es. ⚠ **Einmal gespeichert ist das der
+  Datei nicht mehr anzusehen, nur der Vermerk weiß es:** wer eine Datei lädt und neu speichert, prüft mit `await PdfRein.erledigt(d, bytes)` und gibt das Ergebnis an `vermerken`;
+  wer daraus ein neues Dokument baut, gibt `PdfRein.erben(d)` als `vorSpeichern` mit. Vorher blieben Übersetzung und lesbare Kopie still. (Seite anhängen merkt es auch so: `copyPages` lässt den Baustein von sich aus nachsehen.)
+- **`angehaengt`, `unterschrieben`** stecken in der eingelesenen Datei selbst: gewarnt wird nur beim Original, bei jeder Weitergabe neu nachgesehen; stimmt es nicht mehr, geht die Marke von selbst.
+  Bekannt: bei unterschriebenen Originalen kann das ein Fehlalarm sein (kommt mit Fassung 8).
+- **Verdeckter Text** (`WFP.verdeckterText(d, modus?)` → '' | 'uebersetzung' | 'deckfeld'): unter einer Übersetzung liegt der ganze Originaltext; unter einem
+  erkannten Feld mit Deckfarbe der gedruckte Eintrag. `f.gedruckt` merkt, was dort stand — ein Hinweis kommt nur, wenn der Wert davon abweicht (Leerzeichen
+  zählen nicht), in der leeren Vorlage immer. Felder von früher ohne `f.gedruckt` gelten als geändert.
+- **Ohne verdeckten Text** (`alsBilder`, 200 dpi): die betroffenen Seiten werden Bild, bei einer Übersetzung alle. Die Deckflächen kommen VOR dem JPEG in das
+  Bild (`EX.deckenMalen`), sonst stünde der alte Eintrag weiter in den Bildpunkten — auch im HTML zum Ausfüllen. Stempel bleiben zu sehen, Links auf der
+  Seite selbst und ihr markierbarer Text nicht; Links von anderen Seiten dorthin stimmen weiter. Die Vorlese-Struktur fällt dabei ganz weg.
+- **Einmal fragen:** die Wahl steht am Dokument (`d.verdecktWahl` 'ohne' | 'mit'). Danach geht das Teilen sofort los, der Hinweis steht klein im Toast mit
+  „Ändern“. Ein geleertes Deckfeld gibt nicht mehr still das Original weiter (`nimmEintraege`).
+- **Für die Pro-Hülle:** `WFP.verdeckterText`, `WFP.verdecktSatz(art)`, `WFP.ausgabeOhneOriginal(d, bytes, modus)` → `{ bytes, hinweise }`,
+  `WFP.verdecktMerken(ids, 'ohne' | 'mit')`, `WFP.pdfRestMerken(id, grund | '')`,
+  `WFP.pdfRestFrage(hinweise)` → 'bilder' | true | false, `WFP.ausgabeAlsBilder(d, bytes, modus)` → `{ bytes, hinweise }`. Ihre eigene Ausgabezeile zeigt den Hinweis noch nicht.
+- **Ränder am Gerät** (Klaus: nichts unter der Drei-Tasten-Leiste): `--sicher-oben/-unten/-links/-rechts` am Ende von `style.css` ist die EINE Stelle (env() oder
+  `--safe-area-inset-*` der Hülle); wer etwas am Rand festmacht, rechnet damit, nie selbst mit env(). `:root[data-sicher="aussen"]` = alles 0, wenn die
+  einbettende App die Ränder freihält. `--tastatur` setzt app.js, solange die Tastatur über der Seite liegt. Probe `tests/tastenleiste.mjs` · Gegenprobe
+  `gegenprobe_tastenleiste.mjs` (14 Fälle). Nicht dabei: die SBKIM-Fenster (Kanon-Module aus Sage).
+- **KI-Richter im Mycel-Fenster gesperrt** (`assets/richter-sperre.js`, muss vor allen anderen Skripten stehen): gemessen auf 1.2.8 schickte er Frage und Titel der Treffer im Klartext
+  an den gewählten Anbieter, Vorgabe api.anthropic.com. Jetzt ist er unsichtbar (`style.css`) und tut auch mit Schalter und Schlüssel nichts; der Schlüssel bleibt, der Vergleich
+  nach Bedeutung auch. Die gepinnten SBKIM-Dateien sind unverändert. Gilt, bis Sage an der Quelle eine Maske davorsetzt. Probe `tests/ki-richter.mjs` · Gegenprobe
+  `gegenprobe_ki-richter.mjs` (7 Fälle).
+- **Prüfkern** aus Auslieferung-Pruefer **#70** (main `8495c1a7…`): Anweisungen auch hinter unsichtbaren Zeichen und Trennzeichen, `REGELSTAND` 3. Alte Befunde erneuern sich beim
+  Öffnen einmal still (bis 60 Seiten).
+- **Worker in der Windows-Hülle** (`sw.js`, `TAURI` = Hostname `tauri.localhost`): dort liegen alle Dateien im Programm; kurz nach dem Start scheiterte der Abruf des Workers manchmal,
+  und Dateien der Hülle fehlten (in BookLedgerPro gemessen, dort #511). Er fasst dort nichts Eigenes mehr an und legt keine Schale ab; nur das Programm fürs Sprachmodell bleibt sein
+  Vorrat — **dieser Zweig muss vor dem Ausstieg stehen.** Android unverändert. Im Browser wird ein gescheiterter Abruf nach 250 ms einmal wiederholt (`holen`); steht etwas im
+  Vorrat, wird nicht gewartet. Probe `tests/worker-start.mjs` (gestellter Hostname, Vorrat und Netz) · Gegenprobe `gegenprobe_worker-start.mjs` (8 Fälle). Unter Windows hier nicht gemessen.
+- **Einordnen abbrechen** ging nicht, solange „Fertig geprüft“ noch in derselben Leiste stand; behoben.
+- **Mit Absicht unverändert:** 💾 Arbeitsstand und verschlüsselte Sicherung tragen das Original samt allem Gelöschten (Sicherung, keine Weitergabe); am Arbeitsstand steht
+  das hinter ⓘ.
+- Version **1.2.9**, Cache **v126**, `app.js?v=88`, `export.js?v=9`, `html-export.js?v=4`, `sprache-texte.js?v=61`, `style.css?v=50`, `eingang.js?v=9`, `stapel.js?v=3`, `pruefer-mail.js?v=3`,
+  `pruefer-anhang.js?v=8`, `sbkim-init.js?v=2`. Probe `tests/pdf-rein.mjs` (in `npm test`; sucht ein erfundenes Wort und Bild in
+  den entpackten Bytes und in den Bildpunkten) · Gegenprobe `node tests/gegenprobe_pdf-rein.mjs` (56 Fälle). ⚠ Am Tablet nicht gemessen, nicht an echten Dokumenten;
+  Dateigröße und Dauer von „als Bild“ bei vielen Seiten ungemessen.
+
 ## ⌨ Weitertippen beim Drehen, Teilen und Neuöffnen (1.2.8, 2026-12-22)
 
 Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wird → „Mara Te“ statt „Mara Testfeld“: das Neuzeichnen warf das Eingabefeld weg.

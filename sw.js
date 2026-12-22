@@ -2,7 +2,7 @@
    Cacht die SCHALE (App-Dateien), niemals Dokumente: die liegen in IndexedDB.
    Wer eine Datei aus SCHALE ändert, erhöht CACHE_VERSION — sonst liefert der
    Worker die alte Fassung weiter. */
-const CACHE_VERSION = 'workfloh-pdf-v125';
+const CACHE_VERSION = 'workfloh-pdf-v126';
 /* CacheStorage gehört dem GANZEN Ursprung (github.io: Private Brain, BookLedger, Sage …). Beim Aktivieren werden
    deshalb NUR eigene alte Schalen (workfloh-pdf-v…) gelöscht — nie fremde Vorräte (Klaus 2026-10-26: „darf auf gar
    keinen Fall passieren"). tests/vorrat-isolation.mjs misst es am echten Worker. */
@@ -20,13 +20,19 @@ const GETEILT_VORRAT = 'workfloh-pdf-geteilt';
 const BLEIBT = [MODELL_VORRAT, 'transformers-cache', GETEILT_VORRAT];
 const SCHALE = [
   './', './index.html', './impressum.html', './manifest.webmanifest',
-  './assets/style.css?v=49', './assets/db.js?v=9', './assets/suche.js?v=2', './assets/bedeutung.js?v=2', './assets/zip.js?v=1', './assets/erkennung.js?v=6', './assets/blatt.js?v=1', './assets/scan-bild.js?v=7', './assets/scanner.js?v=13', './assets/export.js?v=8', './assets/html-export.js?v=3', './assets/uebersetzung.js?v=13', './assets/strich.js?v=1', './assets/sprache-texte.js?v=60', './assets/sprache.js?v=4', './assets/sprechen.js?v=3', './assets/briefkopf.js?v=1', './assets/briefkopf-ansicht.js?v=2', './assets/bildbeschreibung.js?v=4', './assets/schieber.js?v=1', './assets/eingang.js?v=8', './assets/reinigung.js?v=1', './assets/pruefer-formate.js?v=2', './assets/pruefer-mail.js?v=2', './assets/pruefer-anhang.js?v=7', './assets/schluesseltresor.js?v=1', './assets/sicherung.js?v=3', './assets/netz.js?v=1', './assets/lesekern/seite-putzen.js?v=2', './assets/lesekern/paddle-leser.js?v=1', './assets/lesekern-anschluss.js?v=1', './assets/stapel.js?v=2', './assets/stapel/erkennung.js', './assets/stapel/lesbar.js', './assets/stapel/trennblatt.pdf', './assets/app.js?v=87', './assets/sbkim-init.js?v=1', './assets/siegel-inhalt.js?v=1',
+  './assets/style.css?v=50', './assets/richter-sperre.js?v=1', './assets/db.js?v=9', './assets/pro-pdf-rein.js?v=1', './assets/pdf-rein-anschluss.js?v=1', './assets/suche.js?v=2', './assets/bedeutung.js?v=2', './assets/zip.js?v=1', './assets/erkennung.js?v=6', './assets/blatt.js?v=1', './assets/scan-bild.js?v=7', './assets/scanner.js?v=13', './assets/export.js?v=9', './assets/html-export.js?v=4', './assets/uebersetzung.js?v=13', './assets/strich.js?v=1', './assets/sprache-texte.js?v=61', './assets/sprache.js?v=4', './assets/sprechen.js?v=3', './assets/briefkopf.js?v=1', './assets/briefkopf-ansicht.js?v=2', './assets/bildbeschreibung.js?v=4', './assets/schieber.js?v=1', './assets/eingang.js?v=9', './assets/reinigung.js?v=1', './assets/pruefer-formate.js?v=2', './assets/pruefer-mail.js?v=3', './assets/pruefer-anhang.js?v=8', './assets/schluesseltresor.js?v=1', './assets/sicherung.js?v=3', './assets/netz.js?v=1', './assets/lesekern/seite-putzen.js?v=2', './assets/lesekern/paddle-leser.js?v=1', './assets/lesekern-anschluss.js?v=1', './assets/stapel.js?v=3', './assets/stapel/erkennung.js', './assets/stapel/lesbar.js', './assets/stapel/trennblatt.pdf', './assets/app.js?v=88', './assets/sbkim-init.js?v=2', './assets/siegel-inhalt.js?v=1',
   './vendor/pdfjs/pdf.min.js', './vendor/pdfjs/pdf.worker.min.js', './vendor/pdf-lib.min.js', './vendor/qrcode.js', './vendor/fontkit.umd.min.js', './vendor/fonts/NotoSans-Regular.ttf',
   './icons/w-floh-160.png', './icons/w-floh-120.webp', './icons/favicon-32.png?v=1', './icons/favicon-64.png?v=1',
   './icons/icon-192.png?v=1', './icons/icon-512.png?v=1', './icons/icon-512-maskable.png?v=1', './icons/apple-touch-icon.png?v=1'
 ];
+/* Windows-Hülle (Tauri, 1.2.9): dort liegen alle Dateien im Programm. Kurz nach dem Start scheitert der Abruf des Workers manchmal, und was nicht im Vorrat
+   steht (die Dateien der Hülle, auch der Tresor), fehlte dann ganz — in BookLedgerPro bei rund jedem dritten Neustart gemessen. Deshalb fasst der Worker
+   dort die eigenen Dateien nicht an und legt keine Schale ab; nur das Programm fürs Sprachmodell bleibt sein Vorrat. Android ('localhost') unverändert. */
+const TAURI = self.location.hostname === 'tauri.localhost';
+// Scheitert ein Abruf, einmal kurz warten und noch einmal versuchen — erst dann geht der Fehler durch
+const nochmal = r => new Promise(w => setTimeout(w, 250)).then(() => fetch(r)), holen = r => fetch(r).catch(() => nochmal(r));
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE_VERSION).then(c => Promise.all(SCHALE.map(u => c.add(u).catch(() => null)))));
+  if (!TAURI) e.waitUntil(caches.open(CACHE_VERSION).then(c => Promise.all(SCHALE.map(u => c.add(u).catch(() => null)))));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {
@@ -35,9 +41,10 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method === 'GET' && r.url.startsWith(MODELL_PREFIX)) {                       // Programm fürs Sprachmodell: feste Fassung, Vorrat zuerst
-    e.respondWith(caches.open(MODELL_VORRAT).then(c => c.match(r).then(m => m || fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }))));
+    e.respondWith(caches.open(MODELL_VORRAT).then(c => c.match(r).then(m => m || holen(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }))));
     return;
   }
+  if (TAURI) return;                                                                // Windows-Hülle: alles andere kommt aus dem Programm selbst
   if (r.method === 'POST' && new URL(r.url).pathname.endsWith('/teilen-empfang')) {   // Teilen aus einer anderen App
     e.respondWith(teilenEmpfangen(r));
     return;
@@ -46,10 +53,10 @@ self.addEventListener('fetch', e => {
   if (new URL(r.url).pathname.endsWith('/version.json')) return;                    // Update-Fähnchen: die ausgelieferte Fassung, NIE aus dem Vorrat
   if (new URL(r.url).pathname.includes('/Workfloh-PDF-Page/')) return;             // Erklärvideo der Webseite: nie in den Vorrat (groß, Range-Antworten 206)
   if (r.mode === 'navigate') {                                                      // Seite: Netz zuerst, offline aus dem Vorrat
-    e.respondWith(fetch(r).then(res => { const k = res.clone(); caches.open(CACHE_VERSION).then(c => c.put(r, k)); return res; }).catch(() => caches.match(r).then(m => m || caches.match('./index.html'))));
+    e.respondWith(fetch(r).then(res => { const k = res.clone(); caches.open(CACHE_VERSION).then(c => c.put(r, k)); return res; }).catch(() => caches.match(r).then(m => m || caches.match('./index.html')).then(m => m || nochmal(r))));
     return;
   }
-  e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => {
+  e.respondWith(caches.match(r).then(m => m || holen(r).then(res => {
     if (res.ok) { const k = res.clone(); caches.open(CACHE_VERSION).then(c => c.put(r, k)); }
     return res;
   })));

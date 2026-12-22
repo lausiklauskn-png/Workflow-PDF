@@ -21,7 +21,7 @@ const FAELLE = [
   { name: 'Sortier-Wahl wird nicht gespeichert', datei: 'assets/app.js', anker: 'EINST.sortierung = e.target.value; einstSpeichern();', ersatz: 'EINST.sortierung = e.target.value;', trifft: /Neuladen/ },
   { name: 'Knopf „Ordner ausgeben" fehlt', datei: 'assets/app.js', anker: 'o && S.docs.some(d => d.folderId === o.id) ? `<button class="knopf" data-ausgabe>', ersatz: 'false ? `<button class="knopf" data-ausgabe>', trifft: /steht beim gewählten Ordner/ },
   { name: 'Ausgabe folgt nicht der Sortierung', datei: 'assets/app.js', anker: 'const docs = sortiere(S.docs.filter(d => d.folderId === o.id));', ersatz: 'const docs = S.docs.filter(d => d.folderId === o.id);', trifft: /Reihenfolge der Bibliothek|Reihenfolge Teil 1|beginnt mit Teil 10/ },
-  { name: '„Original" wird trotzdem neu gebaut', datei: 'assets/app.js', anker: "if (m === 'original') return { bytes, hinweise: [] };", ersatz: '', trifft: /eingelesenen Bytes/ },
+  { name: '„Original" wird trotzdem neu gebaut', datei: 'assets/app.js', anker: "if (m === 'original') return WFP.PdfRein.original(doc, bytes);", ersatz: '', trifft: /eingelesenen Bytes/ },
   { name: 'Zusammenfügen nimmt nur die erste Seite je Dokument', datei: 'assets/app.js', anker: '(await eins.copyPages(q, q.getPageIndices())).forEach(p => eins.addPage(p));', ersatz: '(await eins.copyPages(q, [0])).forEach(p => eins.addPage(p));', trifft: /6 Seiten/ },
   { name: 'ZIP: falsche Prüfsumme', datei: 'assets/zip.js', anker: 'crc = crc32(daten);', ersatz: 'crc = 0;', trifft: /Prüfsumme stimmt/ },
   { name: 'ZIP: Namen ohne UTF-8-Marke', datei: 'assets/zip.js', anker: 'k.setUint16(6, 0x0800, true);', ersatz: 'k.setUint16(6, 0, true);', trifft: /UTF-8-Marke/ },

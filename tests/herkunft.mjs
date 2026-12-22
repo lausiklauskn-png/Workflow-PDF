@@ -38,6 +38,12 @@ const eing = fs.readFileSync(path.join(WURZEL, 'tests/eingang.mjs'), 'utf8');
 ok('dieselben Pins auch in tests/eingang.mjs', Object.entries(ppin.dateien).every(([n, d]) => eing.includes(`'${n}': '${d.sha256}'`)));
 ok('Prüfkern mit Seitengrenze als Einstellung (pruefe(name, bytes, opt), ocrSeitenMax)', /function pruefe\(name, bytes, opt\)/.test(fs.readFileSync(path.join(WURZEL, 'assets/pruefer-anhang.js'), 'utf8')) && /ocrSeitenMax/.test(fs.readFileSync(path.join(WURZEL, 'assets/pruefer-anhang.js'), 'utf8')));
 
+console.log('— PDFs ohne Reste (Workflow-PDF-Pro)');
+const rpin = JSON.parse(fs.readFileSync(path.join(WURZEL, 'pdf-rein-herkunft.json'), 'utf8'));
+ok('Quelle benannt: Workflow-PDF-Pro mit vollem Commit', rpin.quelle && rpin.quelle.repo === 'lausiklauskn-png/Workflow-PDF-Pro' && /^[0-9a-f]{40}$/.test(rpin.quelle.commit), rpin.quelle);
+ok('pro-pdf-rein.js byte-gleich mit pdf-rein-herkunft.json', sha(fs.readFileSync(path.join(WURZEL, 'assets/pro-pdf-rein.js'))) === rpin.sha256, rpin.sha256);
+{ const h0 = fs.readFileSync(path.join(WURZEL, 'index.html'), 'utf8'), wo = s => h0.indexOf('<script defer src="' + s); ok('Reihenfolge: pdf-lib, Baustein, Anschluss', wo('vendor/pdf-lib.min.js') > 0 && wo('vendor/pdf-lib.min.js') < wo('assets/pro-pdf-rein.js') && wo('assets/pro-pdf-rein.js') < wo('assets/pdf-rein-anschluss.js')); }
+
 console.log('— Anschluss');
 const html = fs.readFileSync(path.join(WURZEL, 'index.html'), 'utf8');
 const pos = (s) => html.indexOf(s);
