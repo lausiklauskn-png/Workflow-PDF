@@ -113,7 +113,7 @@ else {
     r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
   }); s.listen(0, '127.0.0.1', () => res(s)); });
   const url = `http://127.0.0.1:${srv.address().port}/`;
-  const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+  const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
   const browser = await pw.chromium.launch(exe ? { executablePath: exe } : {});
   try {
     for (const [w, handy] of [[1280, false], [520, true], [380, true], [360, true], [320, true]]) {

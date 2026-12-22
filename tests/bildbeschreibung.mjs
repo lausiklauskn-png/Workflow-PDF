@@ -80,7 +80,7 @@ const srv = await new Promise(res => { const s = http.createServer((q, r2) => {
   r2.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r2);
 }); s.listen(0, '127.0.0.1', () => res(s)); });
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-const exe = [process.env.CB_CHROMIUM, '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].filter(Boolean).find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || process.env.CB_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].filter(Boolean).find(fs.existsSync);
 const browser = await pw.chromium.launch(exe ? { executablePath: exe } : {});
 const fremd = [];
 async function seite(ctx) {

@@ -33,7 +33,7 @@ const srv = http.createServer((q, r) => {
 });
 await new Promise(res => srv.listen(0, '127.0.0.1', res));
 let browser;
-try { const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync); browser = await chromium.launch(exe ? { executablePath: exe } : {}); } catch (e) { console.log('  ⊘ nicht lauffähig: kein Browser (' + e.message.split('\n')[0] + ')'); srv.close(); process.exit(0); }
+try { const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync); browser = await chromium.launch(exe ? { executablePath: exe } : {}); } catch (e) { console.log('  ⊘ nicht lauffähig: kein Browser (' + e.message.split('\n')[0] + ')'); srv.close(); process.exit(0); }
 
 /* ---------- Bytes durchsuchen ---------- */
 const WORT = 'ZEBRAKUCHEN', BLEIBT = 'APFELBAUM';

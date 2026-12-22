@@ -80,7 +80,7 @@ fs.writeFileSync(path.join(TMP, 'Testformular.pdf'), bytes);
 fs.writeFileSync(path.join(TMP, 'Grauformular.pdf'), grauBytes);
 const srv = await server();
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
 const page = await ctx.newPage();

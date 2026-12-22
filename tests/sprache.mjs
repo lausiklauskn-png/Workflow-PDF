@@ -32,7 +32,7 @@ function server() {
 
 const srv = await server();
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 
 const zu = p => p.evaluate(() => { for (const g of document.querySelectorAll('.dlg-grund')) g.remove(); document.getElementById('toast').classList.remove('an'); });

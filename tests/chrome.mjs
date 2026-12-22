@@ -38,7 +38,7 @@ function server() {
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'wfp-chrome-'));
 fs.writeFileSync(path.join(TMP, 'Chrome.pdf'), await dok());
 const srv = await server();
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
 await ctx.addInitScript(() => {
