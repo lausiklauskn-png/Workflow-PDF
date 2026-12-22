@@ -26,8 +26,7 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 
 Gerätetest: ein digital erzeugter Behördenbrief meldete „Unsichtbarer Text im PDF“; es waren nur Ziffern einer Vorgangsnummer, die senkrecht
 und sichtbar am Rand stand. Der Prüfkern nahm jedes Textstück waagerecht an und sah an der falschen Stelle nach.
-- **Prüfkern** byte-gleich aus Auslieferung-Pruefer **#69** (`601d1a5d…`, beim Bau noch Entwurf; nach dessen Merge den Commit in
-  `pruefer-herkunft.json` nachziehen, die SHA-256 bleibt): Kästen aus der ganzen Textmatrix, gedrehte Wörter gedreht nachgelesen, eine kurze
+- **Prüfkern** byte-gleich aus Auslieferung-Pruefer **#69** (main `1c48d1c4…`): Kästen aus der ganzen Textmatrix, gedrehte Wörter gedreht nachgelesen, eine kurze
   unsichtbare Nummer nur aus Ziffern ist kein Befund, sondern ein Satz unter „Was geprüft wurde“. Regeln und Grenzen stehen dort in CLAUDE.md.
 - **Alte Befunde** (`pruefungAlt`): jedes Ergebnis trägt `kern` (= `REGELSTAND` des Prüfkerns); `KERN_STAND` in eingang.js muss gleich sein, die Probe
   hält beide zusammen. ⚠ **Wer den Prüfkern mit neuem `REGELSTAND` übernimmt, zieht `KERN_STAND` nach.** Ein PDF-Befund mit anderem Stand wird beim
