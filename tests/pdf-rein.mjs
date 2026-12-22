@@ -7,6 +7,7 @@
    B  das Behaltene bleibt heil: Seitenzahl, Text, Bild, Link nach außen, Formularfeld
    A  Ausgeben: fest, ausfüllbar, Vorlage, Teilen des Originals, Zusammenfügen, Seite anhängen
    D  Felder mit Deckfarbe: ein geänderter gedruckter Eintrag steckt nicht mehr darunter — auch nicht in den Bildpunkten
+   W  lässt sich ein PDF nicht aufräumen, steht das dauerhaft am Dokument und VOR Teilen, Herunterladen und Sichern da
    U  Übersetzung: ruhiger Hinweis auf den verdeckten Originaltext, Fassung ohne ihn; ⓘ am Arbeitsstand
    WURZEL=<Ordner> prüft einen anderen Stand. Gegenprobe: node tests/gegenprobe_pdf-rein.mjs */
 import http from 'node:http';
@@ -177,6 +178,43 @@ await teil('D', async () => {
   // Felder erkennen merkt sich, was gedruckt stand
   const er = await page.evaluate(async ({ f }) => { const d = await window.__ablegen('deck', 'Deck erkannt'), x = await WFP.DB.get('docs', d.id); x.fields = [Object.assign({}, f, { value: '', gedruckt: undefined, decken: undefined })]; await window.__wfpdf.erkenneDok(x, await WFP.DB.getFile(d.id), false, () => {}); const g = x.fields.find(y => y.id === 'd1'); return { value: g.value, gedruckt: g.gedruckt, decken: g.decken, art: WFP.verdeckterText(x) }; }, { f: FELD });
   ok('D: „Felder erkennen“ merkt sich den gedruckten Eintrag', er.value === WORT && er.gedruckt === WORT && !!er.decken && er.art === '', er);
+});
+await teil('W', async () => {
+  const stören = an => page.evaluate(an => { const P = PDFLib.PDFDocument.prototype; if (an) { const sp = P.save, fl = P.flush; let wirft = false; window.__heil = () => { P.save = sp; P.flush = fl; }; P.save = function () { wirft = true; return sp.apply(this, arguments); }; P.flush = async function () { if (wirft) { wirft = false; throw new Error('Probe'); } return fl.apply(this, arguments); }; for (const k of ['__wfpRein', '__kern']) P.save[k] = sp[k]; } else window.__heil(); }, an);
+  const anhängen = id => page.evaluate(async id => { const S = window.__wfpdf.S, q = await PDFLib.PDFDocument.create(); q.__wfpStill = true; q.addPage([595, 842]); const n = S.doc.pages.length, dt = new DataTransfer(); dt.items.add(new File([await q.save()], 'A.pdf', { type: 'application/pdf' })); const i = document.getElementById('inAnhang'); i.files = dt.files; i.dispatchEvent(new Event('change')); for (let k = 0; k < 200 && S.doc.pages.length === n; k++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 600)); return { db: (await WFP.DB.get('docs', id)).pdfRest || null, marke: !!document.querySelector('#edPruefung [data-pdf-rest]') }; }, id);
+  const d = await page.evaluate(async () => { const d = await window.__ablegen('ganz', 'Rest'); await window.__wfpdf.oeffneDok(d.id); window.__geteilt = null; navigator.canShare = () => true; navigator.share = async x => { window.__geteilt = x.files[0]; }; return d; });
+  ok('W: Ausgangslage: keine Marke', await page.evaluate(id => !document.querySelector('[data-pdf-rest]') && !window.__wfpdf.S.docs.find(x => x.id === id).pdfRest, d.id));
+  await stören(true); let r = await anhängen(d.id); await stören(false);
+  ok('W: das Aufräumen scheitert beim Anhängen: gespeichert ist trotzdem, und es steht am Dokument', !!r.db && r.db.grund === 'rest' && r.marke && await page.evaluate(() => window.__wfpdf.S.doc.pages.length) === 4, r);
+  ok('W: ein „Rückgängig“ überdeckt es nicht', await page.evaluate(async () => { const f = window.__wfpdf.S.doc.fields[0]; window.__wfpdf.dlg.toast('🗑 Feld gelöscht', { text: 'Rückgängig', tun() {} }); await new Promise(r => setTimeout(r, 200)); const m = document.querySelector('#edPruefung [data-pdf-rest]'), g = m && m.getBoundingClientRect(); return !!f && !!g && g.width > 20 && m.contains(document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2)); }));
+  await page.click('#edPruefung [data-pdf-rest]'); ok('W: ein Tipp auf die Marke sagt, was sie bedeutet', await page.evaluate(() => /Gelöschte Seiten oder Einträge/.test(document.querySelector('.dlg').textContent))); await page.click('.dlg [data-x]');
+  const zu = () => page.evaluate(() => document.querySelectorAll('.dlg-grund').forEach(g => g.remove()));
+  await page.evaluate(id => window.__wfpdf.dlg.teilenDocs([id]), d.id);
+  ok('W: vor dem Teilen steht es da, geteilt ist noch nichts', await page.evaluate(() => /ließ sich nicht aufräumen/.test((document.querySelector('.dlg') || {}).textContent || '') && !window.__geteilt)); await zu();
+  // Herunterladen: erst die Frage
+  const lädt = async (tun, knopf) => { let da = null; const h = x => { da = x; }; page.on('download', h); await tun(); await page.waitForSelector('.dlg [data-j]', { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(400); const vorher = !!da, frage = await page.evaluate(() => { const l = [...document.querySelectorAll('.dlg')].pop(); return l && l.querySelector('[data-j]') ? l.textContent : ''; }); if (frage) await page.evaluate(k => { [...document.querySelectorAll('.dlg')].pop().querySelector(k).click(); }, knopf); await page.waitForTimeout(1500); page.off('download', h); return { vorher, frage, danach: !!da }; };
+  await page.evaluate(() => document.getElementById('edExport').click()); await page.waitForSelector('.dlg [data-m="fest"]');
+  for (const [knopf, soll] of [['[data-n]', false], ['[data-j]', true]]) { const l = await lädt(() => page.click('.dlg [data-m="fest"]'), knopf); ok(`W: „PDF ausgeben“: erst die Frage, dann ${soll ? 'mit „Trotzdem herunterladen“ die Datei' : 'mit „Abbrechen“ keine Datei'}`, !l.vorher && /nicht aufräumen/.test(l.frage) && l.danach === soll, l); }
+  await zu();
+  const ord = await page.evaluate(async id => { const o = { id: 'o-rest', name: 'Restordner' }; await WFP.dokSetzen(window.__wfpdf.S, WFP.DB, id, x => { x.folderId = o.id; }); await window.__wfpdf.dlg.ordnerAusgabe(o); return !!document.querySelector('.dlg [data-weg="zip"]'); }, d.id);
+  { const l = await lädt(() => page.click('.dlg [data-weg="zip"]'), '[data-n]'); ok('W: Ordner als ZIP: erst die Frage, „Abbrechen“ lädt nichts', ord && !l.vorher && /„Rest“/.test(l.frage) && !l.danach, l); } await zu();
+  await page.evaluate(() => document.getElementById('edSpeichern').click()); await page.waitForSelector('.dlg [data-dl]'); ok('W: am Arbeitsstand steht es vor dem Sichern', await page.evaluate(() => !!document.querySelector('.dlg [data-rest-hinweis]'))); await zu();
+  await page.evaluate(() => window.__wfpdf.dlg.sicherungDialog()); ok('W: in „Bibliothek sichern“ steht es mit dem Namen', await page.evaluate(() => /Rest/.test((document.querySelector('.dlg [data-rest-hinweis] li') || {}).textContent || ''))); await zu();
+  // Neu laden: die Marke steht weiter da, auch an der Karte
+  await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.PDFLib && window.__wfpdf.S.docs.length); await page.evaluate(bauen);
+  ok('W: nach dem Neuladen steht die Marke an der Karte', await page.waitForSelector(`.dok[data-id="${d.id}"] [data-pdf-rest]`, { timeout: 10000 }).then(() => true, () => false));
+  await page.evaluate(id => window.__wfpdf.oeffneDok(id), d.id); r = await anhängen(d.id);
+  ok('W: eine sauber geschriebene Fassung nimmt den Vermerk weg', r.db === null && !r.marke, r);
+  // lesbare Kopie aus dem Stapel
+  await stören(true); const k = await page.evaluate(async id => { window.showDirectoryPicker = undefined; const by = await WFP.DB.getFile(id), alt = WFP.Zip.zip; let n = 0; WFP.Zip.zip = f => { n = f.length; return new Uint8Array(1); }; const e = await window.__kopien([{ bytes: by, name: 'Brief.pdf', zeilen: [null], angaben: { titel: 'Brief', stichwoerter: [], scan: new Date() } }]); WFP.Zip.zip = alt; return { n, namen: e.namen, fehler: e.fehler }; }, d.id); await stören(false);
+  ok('W: eine lesbare Kopie, die sich nicht aufräumen lässt, wird nicht geschrieben und genannt', !k.n && !k.namen.length && /nicht aufräumen/.test(k.fehler.join()), k);
+  // Ein Teil von vor 1.2.9: nackt geschnitten, das Bild der weggelassenen Seite steckt in den gemeinsamen Ressourcen
+  const t = await bau.evaluate(async () => { const d = await window.__bauen('ressourcen'), q = await PDFLib.PDFDocument.load(Uint8Array.from(atob(d.original), c => c.charCodeAt(0))), z = await PDFLib.PDFDocument.create(); z.addPage((await z.copyPages(q, [0]))[0]); return Object.assign(d, { teil: window.__b64(await z.save()) }); });
+  ok('W: Kontrolle: im alten Teil steckt das Bild der weggelassenen Seite', lesen(t.teil).bild(t.geheim));
+  for (const [wo, felder] of [['ohne Einträge', []], ['mit Einträgen', [{ id: 'f', page: 0, type: 'text', label: 'N', x: 10, y: 80, w: 40, h: 3, value: 'BIRNENMUS', geprueft: true }]]]) {
+    const e = await page.evaluate(async ({ b, felder }) => { const [n] = await window.__wfpdf.importDateien([new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'Alter Teil.pdf', { type: 'application/pdf' })], null, { still: true }); await WFP.dokSetzen(window.__wfpdf.S, WFP.DB, n.id, x => { x.teilVon = 'x'; x.fields = felder; }); window.__geteilt = null; navigator.canShare = () => true; navigator.share = async x => { window.__geteilt = x.files[0]; }; await window.__wfpdf.dlg.teilenDocs([n.id]); const f = window.__geteilt, w = /nicht aufräumen/.test((document.querySelector('.dlg') || {}).textContent || ''); document.querySelectorAll('.dlg-grund').forEach(g => g.remove()); return { b: f && window.__b64(new Uint8Array(await f.arrayBuffer())), w }; }, { b: t.teil, felder });
+    ok(`W: ein alter Teil (${wo}): das Bild ist weg, oder es wird vor dem Teilen gewarnt`, e.w ? !e.b : !!e.b && !lesen(e.b).bild(t.geheim), { warnung: e.w, bild: e.b && lesen(e.b).bild(t.geheim) });
+  }
 });
 await teil('U', async () => {
   /* Übersetzung: das Original steht verdeckt darunter (gebaut wie in uebersetzung.js: Deckfläche, darüber der neue Text) */

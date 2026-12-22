@@ -28,8 +28,12 @@ Befund: pdf-lib schreibt beim Speichern alles mit, was im Speicher liegt, und `c
 auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und früher gelöschte Seiten. Auf 1.2.8 waren 32 von 76 Zeilen der Probe rot.
 - **Baustein `assets/pro-pdf-rein.js`** (`WFPPdfRein`) ist byte-gleich aus Workflow-PDF-Pro (`native/pro-pdf-rein.js`, Beschreibung dort `docs/PDF-REIN.md`; Pin
   `pdf-rein-herkunft.json`, `tests/herkunft.mjs`). **Nie hier ändern.** Er hängt sich selbst um jedes `PDFDocument.save`. Anschluss: `assets/pdf-rein-anschluss.js`
-  (`WFP.PdfRein`: `bauen` für alles neu Gebaute, `original` für ein unverändert weitergegebenes PDF). Lässt sich eine Datei nicht aufräumen, wird vor dem
-  Weitergeben gewarnt; gespeichert wird immer. **Wer eine neue Ausgabe baut, geht durch `ausgabeBytes`.**
+  (`WFP.PdfRein`: `bauen` für alles neu Gebaute, `original` für ein unverändert weitergegebenes PDF). Gespeichert wird immer.
+  **Wer eine neue Ausgabe baut, geht durch `ausgabeBytes`.**
+- **Nicht aufgeräumt** (`d.pdfRest = { grund, zeit }`): scheitert das Aufräumen, steht es dauerhaft am Dokument, als Marke „⚠ Nicht aufgeräumt“ an der Karte und im Editor
+  (`[data-pdf-rest]`) — ein Toast ginge unter dem nächsten „Rückgängig“ verloren. Vor Teilen, Herunterladen und Drucken wird gefragt (`restFrage`), am
+  Arbeitsstand und in „Bibliothek sichern“ steht es da. Erst eine sauber geschriebene Fassung nimmt es weg. **Wer die Datei eines Dokuments ersetzt, ruft
+  `WFP.PdfRein.vermerken(d, bytes)`.** Eine lesbare Kopie, die sich nicht aufräumen lässt, wird nicht geschrieben. Teile von vor 1.2.9 werden vor der Ausgabe gründlich angesehen.
 - **Verdeckter Text** (`WFP.verdeckterText(d, modus?)` → '' | 'uebersetzung' | 'deckfeld'): unter einer Übersetzung liegt der ganze Originaltext; unter einem
   erkannten Feld mit Deckfarbe der gedruckte Eintrag. `f.gedruckt` merkt, was dort stand — ein Hinweis kommt nur, wenn der Wert davon abweicht (Leerzeichen
   zählen nicht), in der leeren Vorlage immer. Felder von früher ohne `f.gedruckt` gelten als geändert.
@@ -39,11 +43,11 @@ auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und fr�
 - **Einmal fragen:** die Wahl steht am Dokument (`d.verdecktWahl` 'ohne' | 'mit'). Danach geht das Teilen sofort los, der Hinweis steht klein im Toast mit
   „Ändern“. Ein geleertes Deckfeld gibt nicht mehr still das Original weiter (`nimmEintraege`).
 - **Für die Pro-Hülle:** `WFP.verdeckterText`, `WFP.verdecktSatz(art)`, `WFP.ausgabeOhneOriginal(d, bytes, modus)` → `{ bytes, hinweise }`,
-  `WFP.verdecktMerken(ids, 'ohne' | 'mit')`. Ihre eigene Ausgabezeile zeigt den Hinweis noch nicht.
+  `WFP.verdecktMerken(ids, 'ohne' | 'mit')`, `WFP.pdfRestMerken(id, grund | '')`. Ihre eigene Ausgabezeile zeigt den Hinweis noch nicht.
 - **Mit Absicht unverändert:** 💾 Arbeitsstand und verschlüsselte Sicherung tragen das Original samt allem Gelöschten (Sicherung, keine Weitergabe); am Arbeitsstand steht
   das hinter ⓘ.
 - Version **1.2.9**, Cache **v126**, `app.js?v=88`, `export.js?v=9`, `html-export.js?v=4`, `sprache-texte.js?v=61`. Probe `tests/pdf-rein.mjs` (in `npm test`; sucht ein erfundenes Wort und Bild in
-  den entpackten Bytes und in den Bildpunkten) · Gegenprobe `node tests/gegenprobe_pdf-rein.mjs` (30 Fälle). ⚠ Am Tablet nicht gemessen, nicht an echten Dokumenten;
+  den entpackten Bytes und in den Bildpunkten) · Gegenprobe `node tests/gegenprobe_pdf-rein.mjs` (41 Fälle). ⚠ Am Tablet nicht gemessen, nicht an echten Dokumenten;
   Dateigröße und Dauer von „als Bild“ bei vielen Seiten ungemessen.
 
 ## ⌨ Weitertippen beim Drehen, Teilen und Neuöffnen (1.2.8, 2026-12-22)

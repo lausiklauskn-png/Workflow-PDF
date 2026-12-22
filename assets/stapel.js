@@ -370,6 +370,8 @@
       try {
         let bytes = await L.lesbareKopie(b.bytes, b.angaben, b.zeilen, window.PDFLib);
         const p = await window.PDFLib.PDFDocument.load(bytes); p.setProducer('Workfloh PDF'); p.setCreator('Workfloh PDF · lesbare Kopie'); bytes = await p.save({ useObjectStreams: false });
+        // Die Kopie ist zum Weitergeben da: lässt sie sich nicht aufräumen, wird sie nicht geschrieben
+        if (WFP.PdfRein && WFP.PdfRein.grundVon(bytes)) throw new Error('sie ließ sich nicht aufräumen, gelöschte Seiten könnten noch darin stecken – nicht geschrieben');
         const name = L.eindeutigerName(b.name, belegt); belegt.add(name);
         if (ordner) { const fh = await ordner.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(bytes); await w.close(); }
         dateien.push({ name, bytes }); namen.push(name);

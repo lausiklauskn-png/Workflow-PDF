@@ -11,11 +11,11 @@ const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
 const FAELLE = [
   { name: 'der Baustein legt sich nicht um das Speichern', datei: B, a: 'if (!P || !P.prototype) return false; var jetzt', e: 'if (!P || !P.prototype) return false; if (P) return true; var jetzt', trifft: /S: In Teile aufteilen: Link/ },
   { name: 'index.html lädt den Baustein nicht', datei: 'index.html', a: '<script defer src="assets/pro-pdf-rein.js?v=', e: '<script defer data-weg="', trifft: /S: Stapel-Brief: Link/ },
-  { name: 'der Baustein kappt keine Verweise auf fehlende Seiten', datei: B, a: '    verweiseKappen(doc, L, bericht, streng);', e: '', trifft: /S: .*(Link|Formularfeld)/ },
+  { name: 'der Baustein kappt keine Verweise auf fehlende Seiten', datei: B, a: 'if (!doc.isEncrypted) verweiseKappen(doc, L, bericht, streng);', e: '', trifft: /S: .*(Link|Formularfeld)/ },
   { name: 'der Baustein lässt verwaiste Objekte stehen', datei: B, a: 'ab.forEach(function (x) { ctx.delete(x[0]);', e: 'ab.forEach(function (x) {', trifft: /alte Feldinhalt|früher gelöschte Seite/ },
-  { name: 'das Original wird unbesehen weitergegeben', datei: A, a: 'return WFP.PdfRein.original(bytes, doc.pages.length);', e: 'return { bytes, hinweise: [] };', trifft: /Teilen des Originals/ },
-  { name: 'scheitert das Aufräumen, bleibt es still (mit Einträgen)', datei: N, a: 'if (!da || !R.letzter || R.letzter.rest) erg.hinweise', e: 'if (false) erg.hinweise', trifft: /scheitert das Aufräumen/ },
-  { name: 'scheitert das Aufräumen, bleibt es still (Original)', datei: N, a: 'return { bytes, hinweise: [WARNUNG] };', e: 'return { bytes, hinweise: [] };', trifft: /scheitert das Aufräumen/ },
+  { name: 'das Original wird unbesehen weitergegeben', datei: A, a: 'return WFP.PdfRein.original(bytes, doc.pages.length, geteilt);', e: 'return { bytes, hinweise: [] };', trifft: /Teilen des Originals/ },
+  { name: 'scheitert das Aufräumen, bleibt es still (mit Einträgen)', datei: N, a: 'if (!da || !erg.bytes || !R.istSauber(erg.bytes)) {', e: 'if (false) {', trifft: /scheitert das Aufräumen/ },
+  { name: 'scheitert das Aufräumen, bleibt es still (Original)', datei: N, a: "return { bytes, hinweise: [WARNUNG], grund: 'rest' };", e: 'return { bytes, hinweise: [] };', trifft: /scheitert das Aufräumen/ },
   { name: 'Hinweise der Ausgabe kommen beim Teilen nicht an', datei: A, a: "if (r.hinweise.length) hinweise.push(...r.hinweise.map(x => '„' + d.name + '“: ' + x));", e: '', trifft: /scheitert das Aufräumen/ },
   { name: 'eine Übersetzung wird ohne Hinweis geteilt', datei: A, a: 'if (teilbar && !hinweise.length && !offeneFrage) {', e: 'if (teilbar && !hinweise.length) {', trifft: /erst der ruhige Hinweis|läuft durch/ },
   { name: '„ohne Originaltext“ gibt doch die gewöhnliche Fassung', datei: A, a: 'if (opt && opt.ohneOriginal && verdeckterText(doc, m)) {', e: 'if (false) {', trifft: /der Originaltext steht nicht mehr/ },
@@ -38,10 +38,21 @@ const FAELLE = [
   { name: 'DECK: die leere Vorlage gilt als unbedenklich', datei: A, a: "m === 'vorlage' ? f.decken && f.type !== 'check' : deckfeld(f)) ? 'deckfeld'", e: "deckfeld(f)) ? 'deckfeld'", trifft: /Vorlage/ },
   { name: 'DECK: „Felder erkennen“ merkt sich den gedruckten Eintrag nicht', datei: A, a: 'f.value = f.gedruckt = f.inhalt;', e: 'f.value = f.inhalt;', trifft: /merkt sich den gedruckten/ },
   { name: 'DECK: der Hinweis im Ordner folgt der Art nicht', datei: A, a: 'art.onchange = zeigen; zeigen();', e: 'zeigen();', trifft: /Ordner ausgeben/ },
+  { name: 'MARKE: das Scheitern steht nicht am Dokument', datei: N, a: 'd.pdfRest = { grund: g, zeit: new Date().toISOString() }; return true;', e: 'return true;', trifft: /W: das Aufräumen scheitert beim Anhängen/ },
+  { name: 'MARKE: im Editor nicht zu sehen', datei: A, a: "w.innerHTML = d ? pruefMarke(d) + restMarke(d) : '';", e: "w.innerHTML = d ? pruefMarke(d) : '';", trifft: /W: das Aufräumen scheitert|überdeckt/ },
+  { name: 'MARKE: an der Karte nicht zu sehen', datei: A, a: '${pruefMarke(d)}${restMarke(d)}', e: '${pruefMarke(d)}', trifft: /an der Karte/ },
+  { name: 'MARKE: Teilen vergisst den Vermerk', datei: A, a: 'if (doc.pdfRest && !neuGebaut && !r.hinweise.includes(W)) r.hinweise.push(W);', e: '', trifft: /vor dem Teilen steht es da/ },
+  { name: 'MARKE: Herunterladen fragt nicht vorher', datei: A, a: "if (!await restFrage(hinweise, m === 'druck' ? 'Trotzdem öffnen' : 'Trotzdem herunterladen')) return;", e: '', trifft: /„PDF ausgeben“: erst die Frage/ },
+  { name: 'MARKE: der Ordner fragt nicht vorher', datei: A, a: "if (!await restFrage(hinweise, weg === 'teilen' ? 'Trotzdem teilen' : 'Trotzdem herunterladen')) return;", e: '', trifft: /Ordner als ZIP/ },
+  { name: 'MARKE: am Arbeitsstand steht nichts', datei: A, a: "${S.doc.pdfRest ? '<p class=\"hinweis\" data-rest-hinweis>", e: "${false ? '<p class=\"hinweis\" data-rest-hinweis>", trifft: /Arbeitsstand steht es/ },
+  { name: 'MARKE: in der Sicherung steht nichts', datei: A, a: '${S.docs.some(x => x.pdfRest) ? `', e: '${false ? `', trifft: /Bibliothek sichern/ },
+  { name: 'MARKE: der Vermerk geht nie wieder weg', datei: N, a: 'if (d.pdfRest && da && R.istSauber(bytes)) { delete d.pdfRest; return true; }', e: '', trifft: /nimmt den Vermerk weg/ },
+  { name: 'MARKE: die lesbare Kopie wird trotzdem geschrieben', datei: 'assets/stapel.js', a: 'if (WFP.PdfRein && WFP.PdfRein.grundVon(bytes)) throw', e: 'if (false) throw', trifft: /lesbare Kopie, die sich nicht/ },
+  { name: 'MARKE: alte Teile werden nicht gründlich angesehen', datei: A, a: 'const geteilt = !!(doc.teilVon || doc.stapelVon);', e: 'const geteilt = false;', trifft: /ein alter Teil/ },
   { name: 'kein ⓘ am Arbeitsstand', datei: A, a: '<details class="hinweis" data-stand-info>', e: '<details class="hinweis">', trifft: /Arbeitsstand/ },
 ];
 // Welche Abschnitte der Probe ein Fall braucht (die ganze Probe dauert Minuten); die Ausgangslage läuft ganz
-const teil = f => /^DECK/.test(f.name) ? 'D' : /Baustein|Original wird unbesehen/.test(f.name) ? 'SA' : 'U';
+const teil = f => /^DECK/.test(f.name) ? 'D' : /^MARKE/.test(f.name) ? 'W' : /Baustein|Original wird unbesehen/.test(f.name) ? 'SA' : 'U';
 const zahl = f => fs.readFileSync(path.join(WURZEL, f.datei), 'utf8').split(f.a).length - 1;
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
 if (process.env.NUR_ANKER) {
