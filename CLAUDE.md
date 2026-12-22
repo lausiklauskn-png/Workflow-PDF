@@ -22,6 +22,18 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 📐 Lesekern Fassung 3: Höhe und Winkel der Schrift (1.2.10, 2026-12-22)
+
+`assets/lesekern/` byte-gleich aus Workflow-PDF-Pro @ `9f51849c…` (beim Übernehmen noch Zweig; nach dem Merge dort den Commit in `lesekern-herkunft.json` nachziehen).
+Auf einer schiefen Seite wächst `bbox` mit der Zeilenlänge. Neu tragen jede Zeile, jedes Wort und `data.woerter` zusätzlich
+`schrift = { winkel, hoehe, breite, ecken }`, `data.winkel` = Schräglage der Seite, für Tesseract und PaddleOCR gleich. `bbox`, `baseline` und Text sind unverändert.
+- ⚠ **Der Kern benutzt `schrift` noch nicht, gemessen und gemeldet, nicht behoben** (erfundener Brief, 11 pt, 8 Zeilen, Schräglage 0 / 1,5 / 3°, „Schnell“):
+  Seitentext → `zeilenAusSeiten` (Briefkopf) setzt 8 / 4 / 2 Zeilen richtig zusammen, bei 3° fehlt die Kundennummer, bei −3° ist der Absender nur „GmbH“ ·
+  Übersetzen einer Scan-Seite: größte Schriftgröße 0,75 / 1,58 / 2,35 × 11 pt · Stapel, Zeilenkasten: 0,92 / 1,93 / 2,86 × 11 pt.
+  Scanner (durchsuchbares PDF): Länge 98–99 %, Größe und Winkel richtig; mit „Genau“ fehlt die Grundlinie, der Winkel der Textebene bleibt 0°.
+- Version **1.2.10**, Cache **v127**, `seite-putzen.js?v=3`, `paddle-leser.js?v=2`. Probe `tests/lesekern.mjs` D · Gegenprobe `NUR_FALL="LESEKERN"` und
+  `NUR_FALL="HERKUNFT"` in `gegenprobe_stapel.mjs`. ⚠ Am Tablet und an echten Scans nicht gemessen.
+
 ## 🧹 Ausgegebene PDFs tragen nichts Gelöschtes und nichts Verdecktes mehr (1.2.9, Datenschutz, 2026-12-22)
 
 Befund: pdf-lib schreibt beim Speichern alles mit, was im Speicher liegt, und `copyPages` folgt jedem Verweis. Wer Seite 1 allein weitergab, gab unsichtbar
@@ -221,7 +233,7 @@ Reihenfolge (verbindlich): PDF herein → Seiten putzen → Texterkennung → St
 Termine) — alles im Hintergrund, Seite für Seite, Fortschritt in `#stapelLeiste`, man arbeitet weiter → Meldung „n Briefe bereit zum
 Prüfen“ → ERST DANN bestätigt der Mensch Schnitte und Einordnung → Ablegen. Start: Dateien in „✂️ Stapel prüfen“ wählen (landen im
 Ordner **„Eingang“**) oder Tipp auf den Ordner „Eingang“. Keine Daueraufsicht; nach dem Neuladen nur „▶ Fortsetzen“, nichts von selbst.
-- **Lesekern** `assets/lesekern/` = `native/lesekern/` aus Workflow-PDF-Pro @ `83eb1f56…` (Fassung 2 seit 1.2.2: fast leere Seite wird nicht mehr schwarz geputzt, #109), **byte-gleich, nie hier ändern**
+- **Lesekern** `assets/lesekern/` = `native/lesekern/` aus Workflow-PDF-Pro @ `9f51849c…` (Fassung 2 seit 1.2.2: fast leere Seite wird nicht mehr schwarz geputzt; Fassung 3 seit 1.2.10, siehe oben), **byte-gleich, nie hier ändern**
   (Werkzeug `tools/lesekern-uebernehmen.mjs <Pro-Pfad> <Commit>`, Pins `lesekern-herkunft.json` + `HERKUNFT.json` der Quelle).
   Anschluss `assets/lesekern-anschluss.js` (Vorlage `native/native-lesekern.js`): `fensterAnbinden` vor jedem Tesseract (Scanner,
   Übersetzen, Stapel), Prüfkern ausgelassen, PSM 3. ⚙️ → „Texterkennung“ Genau/Schnell (`wfp_texterkennung_v1`, wirkt sofort).
