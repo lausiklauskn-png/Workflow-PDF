@@ -137,7 +137,9 @@ try {
     // Rückweg der Einträge: Beschriftung des ORIGINALS
     const en = await page.evaluate(i => { const d = window.__wfpdf.S.docs.find(x => x.uebersetzung && x.uebersetzung.quelle === i && !x.uebersetzung.gegenprobe); return { id: d.id, label: d.fields[0].label }; }, Z.ids.Brief);
     await page.evaluate(() => { window.__info = []; }); vor = Z.raus.length;
-    await page.evaluate(i => window.__wfpdf.dlg.rueckwegDialog(i), en.id); await page.waitForSelector('.dlg [data-weg="ki"]:not([disabled])');
+    // Der Browser prüft seinen Übersetzer manchmal lange (in der CI gefunden): der Tipp auf „Mit KI“ gilt trotzdem sofort
+    await page.evaluate(() => { Object.defineProperty(self, 'Translator', { configurable: true, value: { availability: () => new Promise(r => setTimeout(() => r('unavailable'), 45000)) } }); });
+    await page.evaluate(i => { window.__wfpdf.dlg.rueckwegDialog(i); }, en.id); await page.waitForSelector('.dlg [data-weg="ki"]:not([disabled])');
     ok('B: auch am Rückweg der Einträge steht „verdeckt“', /· verdeckt/.test(await page.textContent('.dlg [data-weg="ki"]')));
     await page.click('.dlg [data-weg="ki"]'); await page.waitForFunction(() => window.__wfpdfRueckweg, null, { timeout: 30000 }).catch(() => {});
     const r = (await page.evaluate(() => window.__info))[0] || {};

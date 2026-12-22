@@ -37,6 +37,7 @@ const FAELLE = [
   { name: 'B: bei Einträgen fehlt, was sie sind', datei: A, a: "dok: dok || null, felder: was }", e: 'dok: dok || null }', trifft: /B: je Eintrag|läuft durch/ },
   { name: 'B: der Rückweg nennt die übersetzte Beschriftung', datei: A, a: 'false, src.id, imOriginal)', e: 'false, src.id)', trifft: /B: Rückweg: verdeckt/ },
   { name: 'B: der Rückweg nennt das falsche Dokument', datei: A, a: 'false, src.id, imOriginal)', e: 'false, d.id, imOriginal)', trifft: /B: Rückweg: verdeckt/ },
+  { name: 'B: die Knöpfe am Rückweg warten auf den Browser', datei: A, a: "      if (dl.querySelector('[data-tabreihe]')) chromeTabKnoepfe(dl.querySelector('[data-tabreihe]'), () => ({ rueck: id }));", e: '      await UE.browserVerfuegbar(von, nach);', trifft: /B: Rückweg: verdeckt/ },
   { name: 'B: der Bericht verschweigt Unübersetztes', datei: A, a: 'if (n) zeile.hinweise.push(n + ', e: 'if (false) zeile.hinweise.push(n + ', trifft: /B: verliert die KI/ },
   { name: 'C: ohne Maske nur einmal gefragt', datei: A, a: "    if (!maske) {\n      if (!await frage(", e: "    if (!maske) {\n      if (!EINST.kiOk.x && !(EINST.kiOk.x = await frage(", dazu: [A, "'Ohne Maske senden')) return null;", "'Ohne Maske senden'))) return null;"], trifft: /C: der nächste Auftrag fragt wieder/ },
   { name: 'C: „Abbrechen“ sendet trotzdem', datei: A, a: "'Ohne Maske senden')) return null;", e: "'Ohne Maske senden')) { /* weiter */ }", trifft: /C: „Abbrechen“ sendet nichts/ },
