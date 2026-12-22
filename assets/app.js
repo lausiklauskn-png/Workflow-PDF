@@ -4004,13 +4004,15 @@
     window.addEventListener('appinstalled', () => { _inst = null; $('btnInstall').hidden = true; installHinweis(true); });
     // ⟳ Hard-Reload: Vorrat des Service-Workers weg, Worker abmelden, mit geänderter Adresse neu laden.
     // Nur eine geänderte Adresse ist für den HTTP-Cache eine andere Datei. IndexedDB (deine Dokumente) bleibt unberührt.
+    // Vorräte und Worker gehören der GANZEN Adresse (github.io), also auch den Nachbar-Apps: nur die eigenen Programmdateien und der Worker mit genau
+    // unserem Bereich gehen weg (1.2.14). Sprachmodelle und eben geteilte Dateien bleiben, sie hängen nicht an der Fassung.
     $('btnNeu').onclick = async () => {
       $('btnNeu').disabled = true; toast('Neueste Fassung wird geladen …');
       try { await speichernJetzt(); } catch (_) {}
       // Weitermachen, wo man war (Klaus 2026-11-03: „Aktualisierung der App während des Betriebes … ich fange schon an einzugeben")
       try { if (S.doc) sessionStorage.setItem(WEITER_KEY, JSON.stringify({ id: S.doc.id, modus: S.modus, oben: ($('edFlaeche') || {}).scrollTop || 0, zoom: S.zoom || 1, alt: versionNummer(), zeit: S.doc.updatedAt || '' })); } catch (_) {}
-      try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (_) {}
-      try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (_) {}
+      try { if (window.caches) for (const k of await caches.keys()) if (k.startsWith('workfloh-pdf-v')) await caches.delete(k); } catch (_) {}
+      try { const bereich = new URL('./', location.href).href; if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === bereich) await r.unregister(); } catch (_) {}
       const u = new URL(location.href); u.searchParams.set('neu', Date.now().toString(36)); location.replace(u.href);
     };
     if (new URLSearchParams(location.search).has('neu')) { const u = new URL(location.href); u.searchParams.delete('neu'); history.replaceState(null, '', u.pathname + u.search + u.hash); }

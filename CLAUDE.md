@@ -37,6 +37,9 @@ Klaus erwartet bei der KI-Übersetzung „natürlich mit Maske“. Der Kern hat 
 - **Sprache von außen:** `uebersetzenDialog(ids, false, { nach, von })` nimmt Kürzel oder Namen (`UE.sprachCode`); unbekannt → gesagt, nicht geraten. Gilt nur für diesen Auftrag,
   `EINST.ueNach` bleibt.
 - ⚠ „Mit Chrome übersetzen“ geht weiter unverdeckt an Google (steht am Knopf). ⚠ `uebersetzung.js` ist geändert → in den WorkFlohs neu kopieren; ohne `cfg.maske` ändert sich dort nichts.
+- **⟳ löscht nur noch Eigenes:** der Knopf nahm ALLE Vorräte und ALLE Service Worker der Adresse `lausiklauskn-png.github.io` weg, also auch die der Nachbar-Apps (deren
+  Offline-Dateien, geteilte Belege, Modelle). Jetzt nur Namen mit `workfloh-pdf-v` und den Worker mit genau unserem Bereich; Sprachmodelle und eben geteilte Dateien bleiben.
+  Dokumente waren nie betroffen. Probe `tests/vorrat-isolation.mjs` · Gegenprobe `node tests/gegenprobe_vorrat-isolation.mjs` (8 Fälle).
 - Version **1.2.14**, Cache **v131**, `app.js?v=92`, `uebersetzung.js?v=15`, `sprache-texte.js?v=63`, `impressum.html` Abschnitte 4 und 4a. Probe `tests/ki-maske.mjs` (in `npm test`,
   `NUR_TEIL=A|B|C|D`) · Gegenprobe `node tests/gegenprobe_ki-maske.mjs` (41 Fälle, 41 gefangen). ⚠ KI und Maske sind gestellt; ob eine echte KI die Platzhalter treu übernimmt, ist nicht gemessen.
 
