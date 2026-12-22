@@ -9,7 +9,7 @@
    E  Name im Kopf und „Inhalt“ im Fuß beim Neuöffnen
    F  im Hintergrund gesetzte Felder (Erkennung) und Seite anhängen, während getippt wird
    H  die Datei wird während des Öffnens neu geschrieben (Texterkennung, Strich): im Editor liegt danach die neue Fassung
-   I  A wird im Hintergrund neu geöffnet, während B lädt: B geht trotzdem auf; lässt sich B nicht lesen, zeigt A den neuen Stand
+   I  A wird im Hintergrund aufgefrischt, während B lädt: B geht trotzdem auf; ausdrücklich geöffnet gewinnt der letzte Aufruf; lässt sich B nicht lesen, zeigt A den neuen Stand
    G  eine Ablage, die langsam schreibt (Tresor der Pro-App): das Neuöffnen liest nie den Stand davor
    WURZEL=<Ordner> prüft einen anderen Stand. Gegenprobe: node tests/gegenprobe_weitertippen.mjs */
 import http from 'node:http';
@@ -166,10 +166,12 @@ await teil('H', async () => {
   }
 });
 await teil('I', async () => {
-  await vorbereiten(); await pdfHängt(B); await page.evaluate(A => window.__wfpdf.oeffneDok(A), A); await weiter(); await page.waitForTimeout(300);
+  await vorbereiten(); await pdfHängt(B); await page.evaluate(A => window.__wfpdf.oeffneDok(A, null, { auffrischen: true }), A); await weiter(); await page.waitForTimeout(300);
   gleich('I: A im Hintergrund neu geöffnet, während B lädt: B geht auf', await page.evaluate(() => [window.__wfpdf.S.doc.id, document.getElementById('edName').value]), [B, 'Erfundenes-B']);
+  await vorbereiten(); await pdfHängt(B); await page.evaluate(A => { window.__auf = window.__wfpdf.oeffneDok(A); return window.__auf; }, A); await weiter(); await page.waitForTimeout(500);
+  gleich('I: A ausdrücklich geöffnet, während B lädt: der letzte Aufruf gewinnt, A bleibt offen', await page.evaluate(() => [window.__wfpdf.S.doc.id, document.getElementById('edName').value]), [A, 'Erfundenes-A']);
   await vorbereiten(); const heil = await page.evaluate(async B => Array.from(await WFP.DB.getFile(B)), B); await page.evaluate(B => WFP.DB.put('files', { id: B, bytes: new TextEncoder().encode('kein PDF') }), B);
-  await hängen(B); await page.evaluate(B => { window.__neu = window.__wfpdf.oeffneDok(B); }, B); await page.waitForFunction(() => window.__haengt); await neueFassung(A, 'Neu fuer A'); await page.evaluate(A => window.__wfpdf.oeffneDok(A), A); await weiter(); const neuA = ['Neu fuer A', 'Neu fuer A', 'Neu fuer A'];
+  await hängen(B); await page.evaluate(B => { window.__neu = window.__wfpdf.oeffneDok(B); }, B); await page.waitForFunction(() => window.__haengt); await neueFassung(A, 'Neu fuer A'); await page.evaluate(A => window.__wfpdf.oeffneDok(A, null, { auffrischen: true }), A); await weiter(); const neuA = ['Neu fuer A', 'Neu fuer A', 'Neu fuer A'];
   gleich('I: B lässt sich nicht lesen: A bleibt offen, mit dem neuen Stand', [await bis(fassung, neuA), await page.evaluate(() => window.__wfpdf.S.doc.id)], [neuA, A]);
   await page.evaluate(({ B, heil }) => WFP.DB.put('files', { id: B, bytes: new Uint8Array(heil) }), { B, heil });
 });

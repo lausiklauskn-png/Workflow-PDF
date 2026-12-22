@@ -25,7 +25,8 @@ const FAELLE = [
   { name: 'im Hintergrund neu gezeichnete Felder nehmen den Fokus weg', a: '    markiere();\n    tippZurueck(tipp);\n', e: '    markiere();\n', trifft: /F: Felder der Seite/ },
   { name: 'Seite anhängen nimmt den Fokus weg', a: "if (tipp && !neu) { $('edFlaeche').scrollTop = rolle; tippZurueck(tipp); }", e: '', trifft: /F: Seite angehängt/ },
   { name: 'eine beim Öffnen neu geschriebene Datei wird übersehen', a: "    dateiNachsehen(id, b).catch(e => console.warn('Datei nachsehen', e));\n", e: '', trifft: /H: .*neue Fassung/ },
-  { name: 'ein Neuöffnen im Hintergrund bricht das Öffnen von B ab', a: '{ _danach = id; return; }', e: '{}', trifft: /B geht auf/ },
+  { name: 'ein Neuöffnen im Hintergrund bricht das Öffnen von B ab', a: 'if (S.doc && S.doc.id === id) _danach = id; return; }', e: '}', trifft: /B geht auf/ },
+  { name: 'auch ein ausdrückliches Öffnen von A wird verschluckt', a: 'if (opt && opt.auffrischen && _laedt', e: 'if (_laedt', trifft: /der letzte Aufruf gewinnt/ },
   { name: 'lässt sich B nicht lesen, bleibt A auf dem alten Stand', a: 'if (a && S.doc && S.doc.id === a) await oeffneDok(a);', e: '', trifft: /B lässt sich nicht lesen/ },
   { name: 'jedes Neuöffnen legt einen Eintrag im Verlauf an', a: "history[location.hash === '#dok' ? 'replaceState' : 'pushState']", e: 'history.pushState', trifft: /Verlauf/ },
 ];

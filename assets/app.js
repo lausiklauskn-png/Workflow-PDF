@@ -1530,10 +1530,11 @@
   // Öffnen ist asynchron (PDF laden): wer inzwischen zurück tippt oder ein anderes
   // Dokument öffnet, darf nicht von einem verspäteten Öffnen überholt werden.
   let _oeffnenNr = 0, _laedt = null, _danach = null;   // _laedt: dieses Dokument wird gerade geladen und ist noch nicht zu sehen
-  async function oeffneDok(id, fund) {
-    /* Während B lädt, ist A noch offen (1.2.8). Wird A dann im Hintergrund neu geöffnet (Texterkennung, Seiten geordnet), darf das B nicht
-       abbrechen: gespeichert ist der neue Stand von A schon. Nur wenn sich B nicht öffnen lässt, wird A danach neu gezeichnet. */
-    if (_laedt && _laedt !== id && !fund && S.doc && S.doc.id === id) { _danach = id; return; }
+  async function oeffneDok(id, fund, opt) {
+    /* Der letzte Aufruf gewinnt. Ausnahme { auffrischen: true }: das offene Dokument A soll nur seinen neuen Stand zeigen (Texterkennung, Seiten
+       geordnet). Lädt gerade B, darf das B nicht abbrechen; gespeichert ist der Stand von A schon. Nur wenn sich B nicht öffnen lässt, wird A
+       danach neu gezeichnet. Ohne die Angabe lässt sich ein Auffrischen nicht von einem gewollten Öffnen unterscheiden. */
+    if (opt && opt.auffrischen && _laedt && _laedt !== id) { if (S.doc && S.doc.id === id) _danach = id; return; }
     const nr = ++_oeffnenNr; _laedt = id;
     try { return await oeffneLauf(nr, id, fund); }
     finally { if (nr === _oeffnenNr && _laedt) { const a = _danach; _laedt = _danach = null; if (a && S.doc && S.doc.id === a) await oeffneDok(a); } }

@@ -33,8 +33,9 @@ Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wir
 - **`oeffneDok`** schaltet erst um, wenn das PDF gelesen, alles gespeichert UND der Datensatz danach noch einmal gelesen ist, dann ohne `await` in einem Zug.
   Vorher wechselte `S.doc` schon vor dem Lesen des PDFs: was in dieser Zeit getippt wurde, war weg, beim Neuöffnen desselben Dokuments wie beim Wechsel zu einem
   anderen. ⚠ `S.doc` ist während des Ladens also noch das bisherige Dokument (oder `null`). `gespeichertSein` wartet auch ein schon laufendes Speichern ab.
-- **Während B lädt, ist A noch offen.** Wird A dann im Hintergrund neu geöffnet, bricht das B nicht ab (`_laedt`, `_danach`; nur wenn B sich nicht lesen lässt,
-  wird A danach neu gezeichnet). Wird die Datei während des Lesens neu geschrieben (Textschicht, Strich), merkt es `dateiNachsehen` gleich nach dem Umschalten und
+- **Während B lädt, ist A noch offen.** Der letzte Aufruf von `oeffneDok` gewinnt. Wer A nur auffrischt, ruft `oeffneDok(id, null, { auffrischen: true })`: das
+  bricht B nicht ab (`_laedt`, `_danach`; nur wenn B sich nicht lesen lässt, wird A danach neu gezeichnet). ⚠ Ohne die Angabe zu raten war falsch: es verschluckte
+  ein gewolltes Öffnen, und der Copilot der Pro-App schrieb ins andere Dokument (deren Probe V fand es). Wird die Datei während des Lesens neu geschrieben (Textschicht, Strich), merkt es `dateiNachsehen` gleich nach dem Umschalten und
   öffnet die neue Fassung; sonst trüge `S.bytes` die alte, und die nächste Änderung schriebe sie zurück. Kostet ein zweites Lesen (50 MB: 0,36 s, im
   Hintergrund). Neuöffnen legt keinen weiteren Eintrag im Verlauf an.
 - **`dbAendern` ohne `DB.aendern`** (Rückfall mit `get` und `put`): der Editor wartet mit dem Speichern, solange einer läuft (`WFP.dbRuhe`). Damit ist das in 1.2.5
@@ -42,8 +43,8 @@ Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wir
 - **Pro-App:** ihre Tipp-Brücke (`WPPCursorMerken`, `.wpp-bruecke` außerhalb der Seiten) hält den Fokus selbst; `tippStelle` findet dann nichts, der Kern hält sich
   heraus. Geprüft mit dem Bündel der Pro-App (Sammelstand 1.0.31) und diesem Kern: deren ganze Dokumentprobe (36 grün) und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
   Deren Probe A pinnt die Zeilen von `zoom()` und `resize` im Kern — beide unverändert.
-- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 32) · Gegenprobe
-  `node tests/gegenprobe_weitertippen.mjs` (19 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
+- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 33) · Gegenprobe
+  `node tests/gegenprobe_weitertippen.mjs` (20 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
 
 ## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
 
