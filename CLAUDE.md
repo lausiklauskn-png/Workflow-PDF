@@ -49,11 +49,11 @@ auch Seite 2 mit, wenn Seite 1 darauf verlinkte; ebenso alte Feldinhalte und fr�
   `WFP.PdfRein.vermerken(d, bytes)`.** Eine lesbare Kopie, die sich nicht aufräumen lässt, wird nicht geschrieben. Teile von vor 1.2.9 werden vor der Ausgabe gründlich angesehen.
 - **Fassung 7 des Bausteins** (Pro @ `3596e9a2…`). **Eine nie geänderte Datei bleibt Byte für Byte:** `neuesDok` merkt beim Einlesen eines PDFs `d.einSumme` (SHA-256), `original(d, bytes)`
   vergleicht und sagt dem Baustein `unberuehrt` oder `geaendert`. Ohne Fingerabdruck (eingelesen vor 1.2.9) sagt es keines von beiden.
-- **`gemeinsam`:** ein Bild, das keine behaltene Seite benutzt, steht in Ressourcen, die sich Seiten teilen; der Baustein nimmt es nicht weg, er sagt es. ⚠ **Einmal gespeichert ist das der
+- **`gemeinsam`:** ein Bild, das keine behaltene Seite benutzt, steht in Ressourcen, die sich Seiten teilen; der Baustein nimmt es nicht weg, er sagt es. Endgültig so: das Kürzen nahm in der Abnahme sichtbare Bilder mit. ⚠ **Einmal gespeichert ist das der
   Datei nicht mehr anzusehen, nur der Vermerk weiß es:** wer eine Datei lädt und neu speichert, prüft mit `await PdfRein.erledigt(d, bytes)` und gibt das Ergebnis an `vermerken`;
   wer daraus ein neues Dokument baut, gibt `PdfRein.erben(d)` als `vorSpeichern` mit. Vorher blieben Übersetzung und lesbare Kopie still. (Seite anhängen merkt es auch so: `copyPages` lässt den Baustein von sich aus nachsehen.)
 - **`angehaengt`, `unterschrieben`** stecken in der eingelesenen Datei selbst: gewarnt wird nur beim Original, bei jeder Weitergabe neu nachgesehen; stimmt es nicht mehr, geht die Marke von selbst.
-  Bekannt: bei unterschriebenen Originalen kann das ein Fehlalarm sein (kommt mit Fassung 8).
+  Bekannt: bei unterschriebenen Originalen kann das ein Fehlalarm sein (wird mit der nächsten Fassung behoben).
 - **Verdeckter Text** (`WFP.verdeckterText(d, modus?)` → '' | 'uebersetzung' | 'deckfeld'): unter einer Übersetzung liegt der ganze Originaltext; unter einem
   erkannten Feld mit Deckfarbe der gedruckte Eintrag. `f.gedruckt` merkt, was dort stand — ein Hinweis kommt nur, wenn der Wert davon abweicht (Leerzeichen
   zählen nicht), in der leeren Vorlage immer. Felder von früher ohne `f.gedruckt` gelten als geändert.

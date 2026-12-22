@@ -112,8 +112,8 @@ await teil('S', async () => {
       ok(`B: ${weg}: ${was}: das Behaltene ist heil (Text, Bild, Link nach außen)`, heil.n === n && /APFELBAUM/.test(heil.t) && heil.blau && heil.url && r.bild(d.gut), heil); }
   }
 });
-/* Gemeinsames Verzeichnis: ein Bild, das keine behaltene Seite benutzt, steht in Ressourcen, die sich die Seiten teilen. Der Baustein nimmt es (noch) nicht
-   weg, sondern sagt es: jeder Weg warnt, und „Als Bilder ausgeben“ gibt wirklich nichts mit. Wird das Kürzen freigegeben, gehört die Art zurück nach S. */
+/* Gemeinsames Verzeichnis: ein Bild, das keine behaltene Seite benutzt, steht in Ressourcen, die sich die Seiten teilen. Der Baustein nimmt es nicht
+   weg, sondern sagt es: jeder Weg warnt, und „Als Bilder ausgeben“ gibt wirklich nichts mit. Endgültig so (Fassung 8, die kürzte, nahm sichtbare Bilder mit). */
 await teil('G', async () => {
   const d = await page.evaluate(() => window.__ablegen('ressourcen', 'Gemeinsam')), o = lesen(d.original); ok('G: Kontrolle, im Original stehen Wort und Bild', o.hat(WORT) && o.bild(d.geheim) && o.bild(d.gut));
   const g = await page.evaluate(async id => {
