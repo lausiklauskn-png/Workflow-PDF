@@ -40,13 +40,17 @@ Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wir
   ein gewolltes Öffnen, und der Copilot der Pro-App schrieb ins andere Dokument (deren Probe V fand es). Wird die Datei während des Lesens neu geschrieben (Textschicht, Strich), merkt es `dateiNachsehen` gleich nach dem Umschalten und
   öffnet die neue Fassung; sonst trüge `S.bytes` die alte, und die nächste Änderung schriebe sie zurück. Kostet ein zweites Lesen (50 MB: 0,36 s, im
   Hintergrund). Neuöffnen legt keinen weiteren Eintrag im Verlauf an.
+- **Ein Speichern nach dem anderen** (`speichernLauf`): dauert das Schreiben Sekunden, kam sonst ein früherer Stand nach einem späteren an und lag
+  obenauf (gemessen mit 2–6 s je Schreiben: 7 Zeichen, danach 1). Wartet für dasselbe Dokument schon eines, genügt das. Beim Verlassen der Seite steht
+  bei der eigenen Datenbank nichts an (`speichernJetzt(true)`); eine Ablage ohne `aendern` bleibt auch dann der Reihe nach.
+- **`importDateien` ist erst fertig, wenn das eingelesene Dokument offen ist.** Wer danach `S.doc` las, bekam sonst das bisherige (drei Proben der Pro-App fanden es).
 - **`dbAendern` ohne `DB.aendern`** (Rückfall mit `get` und `put`): der Editor wartet mit dem Speichern, solange einer läuft (`WFP.dbRuhe`). Damit ist das in 1.2.5
   benannte Fenster für den Editor zu; gefunden, weil die CI einmal genau dort hineintraf.
 - **Pro-App:** ihre Tipp-Brücke (`WPPCursorMerken`, `.wpp-bruecke` außerhalb der Seiten) hält den Fokus selbst; `tippStelle` findet dann nichts, der Kern hält sich
   heraus. Geprüft mit dem Bündel der Pro-App (Sammelstand 1.0.31) und diesem Kern: deren ganze Dokumentprobe (36 grün) und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
   Deren Probe A pinnt die Zeilen von `zoom()` und `resize` im Kern — beide unverändert.
-- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 35) · Gegenprobe
-  `node tests/gegenprobe_weitertippen.mjs` (23 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
+- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 40; J mit 2–6 s je Schreiben und gedrosseltem Rechner) · Gegenprobe
+  `node tests/gegenprobe_weitertippen.mjs` (27 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
 
 ## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
 

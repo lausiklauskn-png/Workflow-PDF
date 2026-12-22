@@ -32,6 +32,10 @@ const FAELLE = [
   { name: 'auch ein ausdrückliches Öffnen von A wird verschluckt', a: 'if (opt && opt.auffrischen && _laedt', e: 'if (_laedt', trifft: /der letzte Aufruf gewinnt/ },
   { name: 'lässt sich B nicht lesen, bleibt A auf dem alten Stand', a: 'if (a && S.doc && S.doc.id === a) await oeffneDok(a);', e: '', trifft: /B lässt sich nicht lesen/ },
   { name: 'jedes Neuöffnen legt einen Eintrag im Verlauf an', a: "history[location.hash === '#dok' ? 'replaceState' : 'pushState']", e: 'history.pushState', trifft: /Verlauf/ },
+  { name: 'LANGSAM: zwei Speichern laufen zugleich, das ältere kommt zuletzt an', a: 'const nach = sofort === true && typeof DB.aendern === \'function\' ? null : _ende;', e: 'const nach = null;', trifft: /in ihrer Reihenfolge/, teil: 'J' },
+  { name: 'LANGSAM: das Öffnen wartet, bis niemand mehr tippt', a: 'await gespeichertSein(); d = await DB.get(\'docs\', id);', e: 'do { await gespeichertSein(); } while (_st); d = await DB.get(\'docs\', id);', trifft: /J: .*geht auf|ohne Pause getippt/, teil: 'GJ' },
+  { name: 'LANGSAM: was während des Öffnens getippt wird, wird nicht nachgetragen', a: 'const dazu = vor && S.doc === vor && nachtragen(d, vor, stand);', e: 'const dazu = false;', trifft: /J: .*kein Zeichen fehlt/, teil: 'J' },
+  { name: 'Einlesen ist fertig, bevor das Dokument offen ist', a: 'toast(msg); await oeffneDok(neu[0].id); }', e: 'toast(msg); oeffneDok(neu[0].id); }', trifft: /K: eingelesen/ },
 ];
 const heil = fs.readFileSync(path.join(WURZEL, DATEI), 'utf8'), paare = f => [[f.a, f.e], ...(f.auch || [])], lebt = f => paare(f).every(([a]) => heil.split(a).length === 2);
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
@@ -41,15 +45,16 @@ if (process.env.NUR_ANKER) {
 }
 const kopieAnlegen = () => { const k = fs.mkdtempSync(path.join(os.tmpdir(), 'wfpdf-gp-tippen-'));
   for (const e of fs.readdirSync(WURZEL)) { if (e === '.git') continue; if (['node_modules', 'vendor'].includes(e)) fs.symlinkSync(path.join(WURZEL, e), path.join(k, e)); else fs.cpSync(path.join(WURZEL, e), path.join(k, e), { recursive: true }); } return k; };
-const lauf = k => new Promise(fertig => { const p = spawn('node', [path.join(k, 'tests/weitertippen.mjs')], { env: { ...process.env, WURZEL: k }, timeout: 400000 }); let aus = ''; p.stdout.on('data', x => { aus += x; }); p.on('close', status => fertig({ status, aus })); });
-{ const k = kopieAnlegen(), b = await lauf(k); fs.rmSync(k, { recursive: true, force: true }); if (b.status !== 0) { console.log('Ausgangslage ist schon rot.\n' + b.aus.slice(-1500)); process.exit(2); } }
+const OHNE_J = 'ABCDEFGHIK';   // J dauert eine Minute und läuft nur für seine Fälle
+const lauf = (k, teil = OHNE_J) => new Promise(fertig => { const p = spawn('node', [path.join(k, 'tests/weitertippen.mjs')], { env: { ...process.env, WURZEL: k, NUR_TEIL: teil }, timeout: 400000 }); let aus = ''; p.stdout.on('data', x => { aus += x; }); p.on('close', status => fertig({ status, aus })); });
+{ const k = kopieAnlegen(), b = await lauf(k, ''); fs.rmSync(k, { recursive: true, force: true }); if (b.status !== 0) { console.log('Ausgangslage ist schon rot.\n' + b.aus.slice(-1500)); process.exit(2); } }
 const rest = FAELLE.filter(f => !process.env.NUR_FALL || f.name.includes(process.env.NUR_FALL));
 await Promise.all(Array.from({ length: Math.max(1, +(process.env.PARALLEL || 3)) }, async () => {
   const k = kopieAnlegen();
   try { while (rest.length) {
     const f = rest.shift(); if (!lebt(f)) { tot++; console.log('  ☠ TOTER ANKER: ' + f.name); continue; }
     fs.writeFileSync(path.join(k, DATEI), paare(f).reduce((t, [a, e]) => t.replace(a, () => e), heil));
-    const rote = (await lauf(k)).aus.split('\n').filter(l => l.includes('✗ ROT'));
+    const rote = (await lauf(k, f.teil)).aus.split('\n').filter(l => l.includes('✗ ROT'));
     if (!rote.length) { durch++; console.log('  ✗ DURCHGERUTSCHT: ' + f.name); }
     else if (!rote.some(l => f.trifft.test(l))) { falsch++; console.log('  ⚠ AUS FALSCHEM GRUND: ' + f.name + '\n      ' + rote.join('\n      ').slice(0, 600)); }
     else { gefangen++; console.log('  ✓ gefangen: ' + f.name + '  (' + rote.length + ' rot)'); }

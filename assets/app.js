@@ -1430,7 +1430,7 @@
     }
     await ladeBibliothek();
     if (fehler.length) dialog(`<h2>Arbeitsstand nicht eingelesen</h2><ul>${fehler.map(x => '<li>' + h(x) + '</li>').join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
-    if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) oeffneDok(neu[0].d.id); }
+    if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) await oeffneDok(neu[0].d.id); }
     else if (neu.length) toast('📂 ' + neu.length + ' Arbeitsstände eingelesen');
     return neu.map(item => item.d);
   }
@@ -1486,7 +1486,7 @@
     const msg = neu.length + ' Dokument' + (neu.length === 1 ? '' : 'e') + ' eingelesen' + (uebrig > 0 ? ' · ' + uebrig + ' andere Dateien übersprungen' : '');
     if (opt.still) { toast(msg); return neu; }
     if (neu.length > 1) toast(msg, { text: '🤖 Felder erkennen', tun: () => erkennenDialog(neu.map(d => d.id)) });
-    else if (neu.length === 1) { toast(msg); oeffneDok(neu[0].id); }
+    else if (neu.length === 1) { toast(msg); await oeffneDok(neu[0].id); }   // eingelesen heißt offen: bis dahin zeigt S.doc noch das bisherige Dokument
     return neu;
   }
 
@@ -1775,8 +1775,19 @@
     return etwas;
   }
   function speichern() { if (!S.doc) return; S.doc.updatedAt = jetzt(); clearTimeout(_st); _st = setTimeout(speichernJetzt, 350); }
-  function speichernJetzt() { const lauf = speichernLauf(); _sp = Promise.all([_sp, lauf]); return lauf; }
-  async function speichernLauf() { clearTimeout(_st); _st = null; if (S.doc) { const d = S.doc, st = d.updatedAt; try { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r; await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } } }
+  /* Ein Speichern nach dem anderen (1.2.8): dauert das Schreiben Sekunden (Tresor), kam sonst ein früheres nach einem späteren an und legte
+     den älteren Stand obenauf. Wartet für dasselbe Dokument schon eines, genügt das: es schreibt den Stand von dann.
+     sofort: beim Verlassen der Seite nicht anstehen — die eigene Datenbank hält die Reihenfolge selbst ein, eine andere Ablage (ohne aendern) nicht. */
+  let _ende = null, _wartet = null;
+  function speichernJetzt(sofort) { const lauf = speichernLauf(sofort); _sp = Promise.all([_sp, lauf]); return lauf; }
+  function speichernLauf(sofort) {
+    clearTimeout(_st); _st = null; const d = S.doc; if (!d) return Promise.resolve();
+    const nach = sofort === true && typeof DB.aendern === 'function' ? null : _ende; if (nach && _wartet && _wartet.d === d) return _wartet.lauf;
+    const w = { d }, schreiben = async () => { if (_wartet === w) _wartet = null; const st = d.updatedAt; try { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r; await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } };
+    if (nach) _wartet = w;
+    const lauf = w.lauf = (nach ? nach.then(schreiben) : schreiben()).finally(() => { if (_ende === lauf) _ende = null; });
+    return _ende = lauf;
+  }
   /* Notstand (Klaus 2026-11-03: „ich fange schon an einzugeben"): IndexedDB schreibt asynchron — wird die Seite gleich nach der
      letzten Änderung neu geladen oder geschlossen, kann der letzte Schreibvorgang verloren gehen (die Probe fand das). Beim
      Verstecken und Verlassen der Seite liegt deshalb zusätzlich ein synchroner Schnappschuss der Felder in localStorage; beim
@@ -3809,9 +3820,9 @@
     $('edSpeichern').onclick = speichernDialog;
     // Beim Schließen oder Wechseln der App sofort sichern — sonst ginge verloren,
     // was in den letzten 0,35 s getippt wurde (Befund Klaus 2026-09-25).
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { notstandSchreiben(); speichernJetzt(); } else neueFassungPruefen(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { notstandSchreiben(); speichernJetzt(true); } else neueFassungPruefen(); });
     setTimeout(neueFassungPruefen, 1500);
-    window.addEventListener('pagehide', () => { notstandSchreiben(); speichernJetzt(); });
+    window.addEventListener('pagehide', () => { notstandSchreiben(); speichernJetzt(true); });
     $('zMinus').onclick = () => zoom(1 / 1.2); $('zPlus').onclick = () => zoom(1.2);
     window.addEventListener('popstate', () => { if (S.doc && location.hash !== '#dok') schliesseEditor(true); });
     // Nur neu zeichnen, wenn sich die BREITE ändert. Die Bildschirmtastatur macht

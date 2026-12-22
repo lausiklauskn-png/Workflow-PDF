@@ -11,6 +11,9 @@
    H  die Datei wird während des Öffnens neu geschrieben (Texterkennung, Strich): im Editor liegt danach die neue Fassung
    I  A wird im Hintergrund aufgefrischt, während B lädt: B geht trotzdem auf; ausdrücklich geöffnet gewinnt der letzte Aufruf; lässt sich B nicht lesen, zeigt A den neuen Stand
    G  eine Ablage, die langsam schreibt (Tresor der Pro-App): das Neuöffnen liest nie den Stand davor
+   J  jedes Schreiben dauert 2–6 s (gedrosselter Rechner), es wird ohne Pause weitergetippt: das Dokument geht auf, nichts fehlt, kein älterer Stand
+      kommt nach einem neueren an
+   K  Einlesen, während ein anderes Dokument offen ist: danach ist das eingelesene offen
    WURZEL=<Ordner> prüft einen anderen Stand. Gegenprobe: node tests/gegenprobe_weitertippen.mjs */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -187,6 +190,30 @@ await teil('I', async () => {
   await hängen(B); await page.evaluate(B => { window.__neu = window.__wfpdf.oeffneDok(B); }, B); await page.waitForFunction(() => window.__haengt); await neueFassung(A, 'Neu fuer A'); await page.evaluate(A => window.__wfpdf.oeffneDok(A, null, { auffrischen: true }), A); await weiter(); const neuA = ['Neu fuer A', 'Neu fuer A', 'Neu fuer A'];
   gleich('I: B lässt sich nicht lesen: A bleibt offen, mit dem neuen Stand', [await bis(fassung, neuA), await page.evaluate(() => window.__wfpdf.S.doc.id)], [neuA, A]);
   await page.evaluate(({ B, heil }) => WFP.DB.put('files', { id: B, bytes: new Uint8Array(heil) }), { B, heil });
+});
+await teil('J', async () => {
+  for (const [wo, ziel] of [['dasselbe', A], ['ein anderes', B]]) {
+    await vorbereiten(); await insFeld(); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    try {
+      const r = await page.evaluate(async ({ A, ziel }) => {
+        /* Die Ablage hält selbst keine Reihenfolge ein: ein kurzes Schreiben überholt ein langes, wenn der Kern beide zugleich losschickt */
+        const D = WFP.DB, p = D.put, S = window.__wfpdf.S, dauer = [6000, 2000, 4000, 2000, 3000], an = []; let k = 0, laufend = 0, zugleich = 0;
+        D.put = async function (st, w) { if (st !== 'docs') return p.apply(D, arguments); const kopie = JSON.parse(JSON.stringify(w)); zugleich = Math.max(zugleich, ++laufend); try { await new Promise(r => setTimeout(r, dauer[k++ % dauer.length])); if (kopie.id === A) an.push(kopie.fields[0].value.length); return await p.call(D, st, kopie); } finally { laufend--; } };
+        let soll = '', n = 0, auf = false; const taste = () => { const i = document.activeElement; if (S.doc.id !== A || !i || !i.closest('#seiten .feld')) return; const c = 'abcdefghij'[n++ % 10]; soll += c; i.setRangeText(c, i.selectionStart, i.selectionEnd, 'end'); i.dispatchEvent(new Event('input', { bubbles: true })); };
+        const t0 = performance.now(), alt = S.doc; taste(); await new Promise(r => setTimeout(r, 500)); const uhr = setInterval(taste, 90);   // 500 ms: das erste, längste Schreiben läuft schon
+        await new Promise(r => setTimeout(r, 700)); const lauf = window.__wfpdf.oeffneDok(ziel).then(() => { auf = true; });
+        await Promise.race([lauf, new Promise(r => setTimeout(r, 60000))]); const offen = auf && S.doc !== alt && S.doc.id === ziel, nachMs = Math.round(performance.now() - t0); for (let i = 0; i < 5; i++) taste(); clearInterval(uhr);
+        let d; for (let i = 0; i < 300; i++) { d = await D.get('docs', A); if (!laufend && d.fields[0].value === soll) break; await new Promise(r => setTimeout(r, 100)); } await new Promise(r => setTimeout(r, 7000)); d = await D.get('docs', A); D.put = p;
+        return { offen, nachMs, n, fehlt: soll.length - d.fields[0].value.length, gleich: d.fields[0].value === soll, sichtbar: ziel !== A || document.querySelector('.feld[data-id="f1"] input').value === soll, folge: an, zugleich };
+      }, { A, ziel });
+      ok(`J: jedes Schreiben dauert 2–6 s, ohne Pause getippt: ${wo} Dokument geht auf, kein Zeichen fehlt`, r.offen && r.n > 20 && r.gleich && r.sichtbar, r);
+      ok(`J: … die Stände kommen in ihrer Reihenfolge an (${wo})`, r.folge.length > 1 && r.folge.every((x, i) => !i || x >= r.folge[i - 1]) && r.zugleich === 1, r);
+    } finally { await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); }
+  }
+});
+await teil('K', async () => {
+  await vorbereiten(); const r = await page.evaluate(async A => { const S = window.__wfpdf.S, d = await PDFLib.PDFDocument.create(); d.addPage([595, 842]); const vor = S.doc.id === A, [n] = await window.__wfpdf.importDateien([new File([await d.save()], 'Erfundenes-C.pdf', { type: 'application/pdf' })], null, {}); return { vor, offen: S.doc && S.doc.id === n.id, seiten: document.querySelectorAll('#seiten > .seite').length }; }, A);
+  gleich('K: eingelesen, während A offen ist: nach dem Einlesen ist das neue Dokument offen, nicht mehr A', r, { vor: true, offen: true, seiten: 1 });
 });
 ok('keine Skriptfehler, nichts in der Konsole', !fehler.length, fehler);
 await browser.close(); srv.close();
