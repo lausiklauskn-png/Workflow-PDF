@@ -102,7 +102,18 @@ try {
     ok(wo + 'Briefkopf: Name und Feldwert aus dem Editor bleiben', s4.name === 'Brief Vier umbenannt' && s4.wert[0] === 'Musterstadt', s4);
     ok(wo + 'Briefkopf: gelesen, gespeichert, am offenen Dokument und am Knopf zu sehen', s4.neu && s4.datum === '2026-09-03' && s4.offen && /03\.09\.2026/.test(s4.knopf), s4);
 
-    if (pro) { await ctx.close(); continue; }
+    if (pro) {
+      // der Rückfall steht zwischen get und put, da tippt jemand im Editor: gespeichert wird erst danach, das put nimmt nichts zurück
+      const s6 = await page.evaluate(async id => {
+        const P = __probe, D = WFP.DB, p = D.put; await P.offen(id); await P.bis(() => !__wfpdf.eingang.PRUEF.laufend.size && !WFP.dbRuhe?.());
+        let los; const auf = new Promise(r => { los = r; }), s = { da: false }; D.put = async function (st, x) { D.put = p; s.da = true; const k = structuredClone(x); await auf; return p.call(D, st, k); };
+        const lauf = WFP.dbAendern(D, 'docs', id, x => { x.probe = 'Hintergrund'; }); const erreicht = await P.bis(() => s.da);
+        const n = document.getElementById('edName'); n.value = 'Im Editor umbenannt'; n.dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 800)); los(); await lauf; await new Promise(r => setTimeout(r, 300));
+        return { erreicht, name: (await P.doc(id)).name };
+      }, s4.id);
+      ok(wo + 'getippt zwischen Lesen und Schreiben des Rückfalls: der Name bleibt', s6.erreicht && s6.name === 'Im Editor umbenannt', s6);
+      await ctx.close(); continue;
+    }
 
     const s2 = await page.evaluate(async () => {
       const P = __probe; P.halt = 'Brief-Zwei.pdf'; const id = await P.neu('Brief-Zwei.pdf', 1);

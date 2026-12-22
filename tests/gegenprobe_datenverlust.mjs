@@ -45,6 +45,8 @@ const FAELLE = [
     ersetzen: [["    if (typeof db.aendern === 'function') return db.aendern(store, id, fn);\n", '']] },
   { name: 'DATENSATZ: ohne DB.aendern (Pro-App) gibt es keinen Rückfall', datei: D, probe: DA, trifft: /Pro-App/,
     ersetzen: [["if (typeof db.aendern === 'function') return", 'return']] },
+  { name: 'DATENSATZ: der Editor speichert mitten in den Rückfall hinein', datei: A, probe: DA, trifft: /Lesen und Schreiben des Rückfalls/,
+    ersetzen: [['if (r) await r; ', '']] },
   { name: 'HINTERGRUND: das Modell schreibt den Stand von vor dem Rechnen zurück', datei: BI, probe: DH, trifft: /Bildbeschreibung: Name und Eintrag/,
     ersetzen: [['const jetzt = await WFP.dokSetzen(A.S, A.DB, d.id, x => { x.bild = Object.assign({}, x.bild || {}, neu); });', "d.bild = Object.assign({}, d.bild || {}, neu); await A.DB.put('docs', d); const jetzt = d;"]] },
   { name: 'HINTERGRUND: die Worte des Modells kommen nicht in den Editor', datei: D, probe: DH, trifft: /überleben das nächste Speichern/,

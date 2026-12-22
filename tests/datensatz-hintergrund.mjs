@@ -45,7 +45,8 @@ const helfer = () => {
     zu: async () => { document.getElementById('edZurueck').click(); return P.bis(() => !__wfpdf.S.doc && document.getElementById('sc-bib').classList.contains('on')); },
     doc: id => WFP.DB.get('docs', id),
     // wie der Editor: Name und ein Eintrag von Hand am offenen Dokument, ganzer Datensatz gespeichert
-    tippen(name) { const d = __wfpdf.S.doc; d.name = name; d.fields.push({ id: 'hand-' + name, page: 0, type: 'text', label: 'Notiz', x: 70, y: 90, w: 20, h: 3, value: 'Musterstadt', geprueft: true }); d.updatedAt = new Date().toISOString(); return WFP.DB.put('docs', d); },
+    async tippen(name) { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r;   // wie speichernLauf in app.js
+      const d = __wfpdf.S.doc; d.name = name; d.fields.push({ id: 'hand-' + name, page: 0, type: 'text', label: 'Notiz', x: 70, y: 90, w: 20, h: 3, value: 'Musterstadt', geprueft: true }); d.updatedAt = new Date().toISOString(); return WFP.DB.put('docs', d); },
     // dieselbe Änderung an der Datenbank vorbei am Arbeitsspeicher dieses Fensters (zweites Fenster, anderer Tab)
     async anderswo(id, name) { const d = await P.doc(id); d.name = name; d.fields.push({ id: 'hand-' + name, page: 0, type: 'text', label: 'Notiz', x: 70, y: 90, w: 20, h: 3, value: 'Musterstadt', geprueft: true }); await WFP.DB.put('docs', d); },
     hand: d => !!d && d.fields.some(f => f.value === 'Musterstadt'),

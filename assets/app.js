@@ -1529,9 +1529,25 @@
   /* ---------- Editor ---------- */
   // Öffnen ist asynchron (PDF laden): wer inzwischen zurück tippt oder ein anderes
   // Dokument öffnet, darf nicht von einem verspäteten Öffnen überholt werden.
-  let _oeffnenNr = 0;
+  let _oeffnenNr = 0, _laedt = null, _danach = null;   // _laedt: dieses Dokument wird gerade geladen und ist noch nicht zu sehen
   async function oeffneDok(id, fund) {
-    const nr = ++_oeffnenNr;
+    /* Während B lädt, ist A noch offen (1.2.8). Wird A dann im Hintergrund neu geöffnet (Texterkennung, Seiten geordnet), darf das B nicht
+       abbrechen: gespeichert ist der neue Stand von A schon. Nur wenn sich B nicht öffnen lässt, wird A danach neu gezeichnet. */
+    if (_laedt && _laedt !== id && !fund && S.doc && S.doc.id === id) { _danach = id; return; }
+    const nr = ++_oeffnenNr; _laedt = id;
+    try { return await oeffneLauf(nr, id, fund); }
+    finally { if (nr === _oeffnenNr && _laedt) { const a = _danach; _laedt = _danach = null; if (a && S.doc && S.doc.id === a) await oeffneDok(a); } }
+  }
+  /* Hat jemand die Datei neu geschrieben, während das PDF gelesen wurde (unsichtbare Textschicht, Strich)? S.bytes trüge sonst weiter die alte
+     Fassung, und die nächste Änderung am PDF schriebe sie zurück. Nachgesehen wird erst NACH dem Umschalten: wer ab da schreibt, sieht S.doc
+     und setzt S.bytes selbst — dazwischen bleibt keine Lücke. */
+  async function dateiNachsehen(id, b) {
+    let x = null; try { x = await DB.getFile(id); } catch (_) {}
+    if (!x || !S.doc || S.doc.id !== id || S.bytes !== b || _laedt) return;
+    let gleich = x.length === b.length; for (let i = 0; gleich && i < b.length; i++) if (x[i] !== b[i]) gleich = false;
+    if (!gleich) await oeffneDok(id);
+  }
+  async function oeffneLauf(nr, id, fund) {
     S.funde = []; S.fundIdx = -1;
     // Aus der Bibliothek-Suche geöffnet: dieselben Wörter stehen im Suchfeld des Dokuments
     $('edSuche').value = fund ? String(S.suche || '') : ''; zeichneSuchZahl();
@@ -1552,15 +1568,16 @@
     if (d.pages.length !== seiten) { try { pdf.destroy(); } catch (_) {} return oeffneDok(id, fund); }   // inzwischen Seiten angehängt: die Datei ist eine andere
     const tipp = S.doc && S.doc.id === id ? tippStelle() : null, modus = S.modus, sel = S.sel;
     if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
-    S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1;
+    S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1; _laedt = _danach = null;
     S.modus = d.fields.length && !offeneVorschlaege(d) ? 'ausfuellen' : 'bearbeiten';
     if (tipp) { S.modus = modus; S.sel = sel; }   // dasselbe Dokument, und es wird gerade getippt: das Feld muss es weiter geben
     S.pdf = pdf;
     $('sc-bib').classList.remove('on'); $('sc-ed').classList.add('on');
     if (!tipp || tipp.wo !== 'edName') $('edName').value = d.name;
     edPruefungZeigen(); $('kopfSub').setAttribute('data-kein-ue', ''); $('kopfSub').textContent = d.name;
-    history.pushState({ ed: 1 }, '', '#dok');
+    history[location.hash === '#dok' ? 'replaceState' : 'pushState']({ ed: 1 }, '', '#dok');   // schon im Editor: kein zweiter Eintrag, sonst braucht „Zurück“ zwei Tipps
     zeichneSeiten(true); zeichneModus(); tippZurueck(tipp);
+    dateiNachsehen(id, b).catch(e => console.warn('Datei nachsehen', e));
     scanTextPruefen(d, b).catch(e => { console.warn('Texterkennung', e); OCR_LAUF.id = null; ocrHinweis(); });   // gescannte Seiten: Text im Hintergrund erkennen
     autoPruefen(d);   // Prüfung auf versteckte Anweisungen: bis 60 Seiten von selbst, danach (Klaus 2026-12-10)
     if (window.WFP && WFP.Bild) WFP.Bild.editor(d);
@@ -1730,7 +1747,7 @@
     }
   }
   async function schliesseEditor(ohneHistory) {
-    _oeffnenNr++;
+    _oeffnenNr++; _laedt = _danach = null;
     await speichernJetzt();
     $('sc-ed').classList.remove('on'); $('sc-bib').classList.add('on');
     $('kopfSub').removeAttribute('data-kein-ue'); $('kopfSub').textContent = 'Formulare einlesen · Felder setzen · übersetzen · PDF ausgeben';
@@ -1744,7 +1761,7 @@
   async function gespeichertSein() { do { if (_st) speichernJetzt(); await _sp; } while (_st); }
   function speichern() { if (!S.doc) return; S.doc.updatedAt = jetzt(); clearTimeout(_st); _st = setTimeout(speichernJetzt, 350); }
   function speichernJetzt() { const lauf = speichernLauf(); _sp = Promise.all([_sp, lauf]); return lauf; }
-  async function speichernLauf() { clearTimeout(_st); _st = null; if (S.doc) { const d = S.doc, st = d.updatedAt; try { await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } } }
+  async function speichernLauf() { clearTimeout(_st); _st = null; if (S.doc) { const d = S.doc, st = d.updatedAt; try { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r; await DB.put('docs', d); notstandErledigt(d.id, st); } catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + e.message); } } }
   /* Notstand (Klaus 2026-11-03: „ich fange schon an einzugeben"): IndexedDB schreibt asynchron — wird die Seite gleich nach der
      letzten Änderung neu geladen oder geschlossen, kann der letzte Schreibvorgang verloren gehen (die Probe fand das). Beim
      Verstecken und Verlassen der Seite liegt deshalb zusätzlich ein synchroner Schnappschuss der Felder in localStorage; beim

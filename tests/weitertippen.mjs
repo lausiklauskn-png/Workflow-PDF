@@ -8,6 +8,8 @@
    D  … dabei ein anderes Dokument geöffnet: der Text gehört zu A, B unberührt; auch wenn B hängt und in A weitergetippt wird
    E  Name im Kopf und „Inhalt“ im Fuß beim Neuöffnen
    F  im Hintergrund gesetzte Felder (Erkennung) und Seite anhängen, während getippt wird
+   H  die Datei wird während des Öffnens neu geschrieben (Texterkennung, Strich): im Editor liegt danach die neue Fassung
+   I  A wird im Hintergrund neu geöffnet, während B lädt: B geht trotzdem auf; lässt sich B nicht lesen, zeigt A den neuen Stand
    G  eine Ablage, die langsam schreibt (Tresor der Pro-App): das Neuöffnen liest nie den Stand davor
    WURZEL=<Ordner> prüft einen anderen Stand. Gegenprobe: node tests/gegenprobe_weitertippen.mjs */
 import http from 'node:http';
@@ -83,6 +85,8 @@ const pdfHängt = async id => { await page.evaluate(async id => {
 const weiter = () => page.evaluate(async () => { window.__weiter(); await window.__neu; });
 /* hat das Blatt Tinte, und in der Auflösung seiner Breite? */
 const blatt = () => page.waitForFunction(() => { const s = document.querySelector('.seite'), c = s.querySelector('canvas'); if (s.querySelectorAll('canvas').length !== 1 || Math.abs(c.width - s.clientWidth * Math.min(devicePixelRatio || 1, 2.5)) > 2) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, Math.round(c.height / 5)).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 90) return true; return false; }, null, { timeout: 8000 }).then(() => true).catch(() => false);
+/* wartet auf den Zustand, nicht auf die Uhr; gibt nach 10 s den letzten Stand zurück */
+const bis = async (lesen, soll) => { let ist; for (let i = 0; i < 100; i++) { ist = await lesen().catch(e => String(e)); if (JSON.stringify(ist) === JSON.stringify(soll)) break; await page.waitForTimeout(100); } return ist; };
 const teil = async (n, f) => { if (process.env.NUR_TEIL && !process.env.NUR_TEIL.includes(n)) return; try { await f(); } catch (e) { ok(n + ': der Abschnitt läuft durch', false, String(e).slice(0, 300)); } };
 
 await teil('A', async () => {
@@ -150,6 +154,24 @@ await teil('G', async () => {
   await insFeld(); await tippen('Mara Test'); await page.evaluate(A => { document.activeElement.blur(); window.__neu = window.__wfpdf.oeffneDok(A); }, A); await page.waitForTimeout(1500); await page.evaluate(() => { window.__putAuf(); return window.__neu; });
   gleich('G: langsame Ablage: neu geöffnet steht der letzte Stand da', await page.evaluate(() => document.querySelector('.feld input').value), 'Mara Test');
   await page.evaluate(() => { WFP.DB.put = window.__putAlt; });
+});
+/* Neue Fassung der Datei, wie die Hülle sie schreibt: erst die Datei, dann — nur wenn das Dokument offen ist — S.bytes */
+const neueFassung = (id, titel) => page.evaluate(async ({ id, titel }) => { const S = window.__wfpdf.S, D = WFP.DB, d = await PDFLib.PDFDocument.load(await D.getFile(id)); d.setTitle(titel); const neu = await d.save(); await D.put('files', { id, bytes: neu }); if (S.doc && S.doc.id === id) S.bytes = neu; return neu.length; }, { id, titel });
+const fassung = () => page.evaluate(async () => { const S = window.__wfpdf.S, da = S.pdf && (await S.pdf.getMetadata()).info.Title, by = (await PDFLib.PDFDocument.load(S.bytes)).getTitle(), db = (await PDFLib.PDFDocument.load(await WFP.DB.getFile(S.doc.id))).getTitle(); return [da, by, db]; });
+await teil('H', async () => {
+  for (const [wo, lage] of [['aus der Bibliothek', async () => { await schliessen(); }], ['neu geöffnet', async () => { await insFeld(); await tippen('Mara'); }]]) {
+    const t = 'Fassung ' + wo; await vorbereiten(); const lang = await page.evaluate(() => history.length); await lage(); await pdfHängt(A); await neueFassung(A, t); if (wo === 'neu geöffnet') await tippen(' Test'); await weiter();
+    gleich('H: ' + wo + ', die Datei wird beim Lesen des PDFs neu geschrieben: Anzeige, Speicher und Datenbank haben die neue Fassung', await bis(fassung, [t, t, t]), [t, t, t]);
+    if (wo === 'neu geöffnet') { await tippen('feld'); const s = await stand(); gleich('H: … und das Getippte ist da', [s.datenbank[0], s.fokus], ['Mara Testfeld', 'f1']); ok('H: … ohne weitere Einträge im Verlauf (Zurück schließt mit einem Tipp)', await page.evaluate(l => history.length === l, lang), await page.evaluate(() => history.length)); }
+  }
+});
+await teil('I', async () => {
+  await vorbereiten(); await pdfHängt(B); await page.evaluate(A => window.__wfpdf.oeffneDok(A), A); await weiter(); await page.waitForTimeout(300);
+  gleich('I: A im Hintergrund neu geöffnet, während B lädt: B geht auf', await page.evaluate(() => [window.__wfpdf.S.doc.id, document.getElementById('edName').value]), [B, 'Erfundenes-B']);
+  await vorbereiten(); const heil = await page.evaluate(async B => Array.from(await WFP.DB.getFile(B)), B); await page.evaluate(B => WFP.DB.put('files', { id: B, bytes: new TextEncoder().encode('kein PDF') }), B);
+  await hängen(B); await page.evaluate(B => { window.__neu = window.__wfpdf.oeffneDok(B); }, B); await page.waitForFunction(() => window.__haengt); await neueFassung(A, 'Neu fuer A'); await page.evaluate(A => window.__wfpdf.oeffneDok(A), A); await weiter(); const neuA = ['Neu fuer A', 'Neu fuer A', 'Neu fuer A'];
+  gleich('I: B lässt sich nicht lesen: A bleibt offen, mit dem neuen Stand', [await bis(fassung, neuA), await page.evaluate(() => window.__wfpdf.S.doc.id)], [neuA, A]);
+  await page.evaluate(({ B, heil }) => WFP.DB.put('files', { id: B, bytes: new Uint8Array(heil) }), { B, heil });
 });
 ok('keine Skriptfehler, nichts in der Konsole', !fehler.length, fehler);
 await browser.close(); srv.close();

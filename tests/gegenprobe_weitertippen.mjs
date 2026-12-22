@@ -24,6 +24,10 @@ const FAELLE = [
   { name: 'beim Neuöffnen springt der Modus und die Auswahl weg', a: 'if (tipp) { S.modus = modus; S.sel = sel; }', e: '', trifft: /E: „Inhalt“/ },
   { name: 'im Hintergrund neu gezeichnete Felder nehmen den Fokus weg', a: '    markiere();\n    tippZurueck(tipp);\n', e: '    markiere();\n', trifft: /F: Felder der Seite/ },
   { name: 'Seite anhängen nimmt den Fokus weg', a: "if (tipp && !neu) { $('edFlaeche').scrollTop = rolle; tippZurueck(tipp); }", e: '', trifft: /F: Seite angehängt/ },
+  { name: 'eine beim Öffnen neu geschriebene Datei wird übersehen', a: "    dateiNachsehen(id, b).catch(e => console.warn('Datei nachsehen', e));\n", e: '', trifft: /H: .*neue Fassung/ },
+  { name: 'ein Neuöffnen im Hintergrund bricht das Öffnen von B ab', a: '{ _danach = id; return; }', e: '{}', trifft: /B geht auf/ },
+  { name: 'lässt sich B nicht lesen, bleibt A auf dem alten Stand', a: 'if (a && S.doc && S.doc.id === a) await oeffneDok(a);', e: '', trifft: /B lässt sich nicht lesen/ },
+  { name: 'jedes Neuöffnen legt einen Eintrag im Verlauf an', a: "history[location.hash === '#dok' ? 'replaceState' : 'pushState']", e: 'history.pushState', trifft: /Verlauf/ },
 ];
 const heil = fs.readFileSync(path.join(WURZEL, DATEI), 'utf8'), paare = f => [[f.a, f.e], ...(f.auch || [])], lebt = f => paare(f).every(([a]) => heil.split(a).length === 2);
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;

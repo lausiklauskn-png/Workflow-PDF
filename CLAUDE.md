@@ -33,11 +33,17 @@ Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wir
 - **`oeffneDok`** schaltet erst um, wenn das PDF gelesen, alles gespeichert UND der Datensatz danach noch einmal gelesen ist, dann ohne `await` in einem Zug.
   Vorher wechselte `S.doc` schon vor dem Lesen des PDFs: was in dieser Zeit getippt wurde, war weg, beim Neuöffnen desselben Dokuments wie beim Wechsel zu einem
   anderen. ⚠ `S.doc` ist während des Ladens also noch das bisherige Dokument (oder `null`). `gespeichertSein` wartet auch ein schon laufendes Speichern ab.
+- **Während B lädt, ist A noch offen.** Wird A dann im Hintergrund neu geöffnet, bricht das B nicht ab (`_laedt`, `_danach`; nur wenn B sich nicht lesen lässt,
+  wird A danach neu gezeichnet). Wird die Datei während des Lesens neu geschrieben (Textschicht, Strich), merkt es `dateiNachsehen` gleich nach dem Umschalten und
+  öffnet die neue Fassung; sonst trüge `S.bytes` die alte, und die nächste Änderung schriebe sie zurück. Kostet ein zweites Lesen (50 MB: 0,36 s, im
+  Hintergrund). Neuöffnen legt keinen weiteren Eintrag im Verlauf an.
+- **`dbAendern` ohne `DB.aendern`** (Rückfall mit `get` und `put`): der Editor wartet mit dem Speichern, solange einer läuft (`WFP.dbRuhe`). Damit ist das in 1.2.5
+  benannte Fenster für den Editor zu; gefunden, weil die CI einmal genau dort hineintraf.
 - **Pro-App:** ihre Tipp-Brücke (`WPPCursorMerken`, `.wpp-bruecke` außerhalb der Seiten) hält den Fokus selbst; `tippStelle` findet dann nichts, der Kern hält sich
-  heraus. Geprüft mit dem Bündel der Pro-App (main 1.0.30) und diesem Kern: deren Proben ZJ und ZI und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
+  heraus. Geprüft mit dem Bündel der Pro-App (Sammelstand 1.0.31) und diesem Kern: deren ganze Dokumentprobe (36 grün) und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
   Deren Probe A pinnt die Zeilen von `zoom()` und `resize` im Kern — beide unverändert.
-- Version **1.2.8**, Cache **v125**, `app.js?v=87`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot) · Gegenprobe
-  `node tests/gegenprobe_weitertippen.mjs` (15 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
+- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 32) · Gegenprobe
+  `node tests/gegenprobe_weitertippen.mjs` (19 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
 
 ## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
 
@@ -83,8 +89,8 @@ Die Stellen, die 1.2.5 nur benannt hatte: sie hielten ein Dokument über Sekunde
 - **Getippt und sofort gewechselt:** `oeffneDok` speichert eine wartende Änderung (`_st`) zuerst; vorher traf der 350-ms-Wecker schon B.
 - **Nur die eigenen Felder schreiben:** `DB.aendern(store, id, fn)` liest, ändert und schreibt in EINER Transaktion; gelöschte Datensätze
   werden nicht wieder angelegt, `fn` → `false` schreibt nichts, `fn` darf nicht warten. App-Code ruft **`WFP.dbAendern(DB, store, id, fn)`**:
-  kennt die Ablage `aendern` nicht (Tresor der Pro-App, `native/vault-gate.js`, feste Liste von neun Griffen), läuft es wie früher mit
-  `get` und `put` — ⚠ dort bleibt das kleine Fenster zwischen beiden offen, bis die Pro-Ablage `aendern` selbst anbietet.
+  kennt die Ablage `aendern` nicht (Tresor der Pro-App, `native/vault-gate.js`, feste Liste von neun Griffen), läuft es mit
+  `get` und `put`; das Fenster dazwischen ist seit 1.2.8 für den Editor zu (`WFP.dbRuhe`), siehe oben.
   Benutzt von Prüfung, „Großes Dokument“-Frage und Briefkopf (`merken` in `briefkopf-ansicht.js`). Der Wert kommt ZUERST in den
   Arbeitsspeicher (`S.docs`, `S.doc`), sonst überschreibt ihn ein gleichzeitiges Speichern des Editors.
 - ✅ Die übrigen Stellen mit dem alten Muster (Bildbeschreibung, Stapel, Felderkennung, Reinigungs-Vermerk) sind seit 1.2.6 umgestellt, siehe oben.
