@@ -22,12 +22,28 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 📐 Schräg eingelegte Scans: Briefkopf, Übersetzen, Suche, Stapel, Scanner (1.2.11, 2026-12-22)
+
+Auf einer schiefen Seite ist der Kasten einer Zeile höher als ihre Schrift. Alles, was damit rechnete, ging bei 3° daneben: Briefkopf 2 von 8 Zeilen ganz, Übersetzung
+bis 2,35-mal zu groß und waagerecht über der schiefen Schrift. Jetzt gelten die Ecken der Schrift (`schrift.ecken`, Lesekern Fassung 3).
+- **Seitentext** (Fach `texte`): sechstes Feld `[x,y oben links · oben rechts · unten rechts · unten links]` in Prozent der Seite, nur ab 0,05° Neigung, genau wie die
+  Pro-App (`native/native-ocr.js`). ⚠ Wer Stücke kopiert, nimmt es mit. Texte von früher haben es nicht und verhalten sich wie bisher.
+- **Briefkopf** (`geradeRuecken` in `briefkopf.js`): die Stücke werden um die Neigung der Seite zurückgeschert, dann zu Zeilen gesetzt.
+- **Übersetzen** (`uebersetzung.js`): ab 0,3° wird im geraden Rahmen gerechnet (`schraeglage`, `geradesBild`), `pdfBauen` dreht Deckflächen und Text wieder hinein;
+  die Neigung steht je Seite im Stand (`schief`). Ein Zwischenstand von früher wird nicht neu gelesen.
+- **Suchmarkierung** (`WFP.Suche.lageSchief`), **Stapel** (`lageCss`, Zeile trägt `e`) und die **unsichtbare Textebene des Scanners** mit „Genau“ folgen der Schrift.
+  Die lesbare Kopie des Stapels setzt waagerecht, aber in der wahren Höhe (`geradeZeile`; `lesbar.js` ist unverändert).
+- **In andere Apps kopiert:** `briefkopf.js`, `uebersetzung.js`, `scanner.js` — dort neu kopieren und Pins nachziehen. Ohne `schrift` (Leser ohne Lesekern 3) ändert sich dort nichts.
+- Version **1.2.11**, Cache **v128**, `app.js?v=89`, `suche.js?v=3`, `briefkopf.js?v=2`, `stapel.js?v=3`, `scanner.js?v=14`, `uebersetzung.js?v=14`. Probe `tests/schief.mjs` (in `npm test`;
+  auf 1.2.10 30 von 44 rot) · Gegenprobe `node tests/gegenprobe_schief.mjs` (15 Fälle). ⚠ Nur gezeichnete Briefe: am Tablet und an echten Scans nicht gemessen; einzelne
+  schräge Zeilen auf einer geraden Seite (Stempel) und Text in Bildern bekommen beim Übersetzen nur die richtige Größe, nicht die Neigung.
+
 ## 📐 Lesekern Fassung 3: Höhe und Winkel der Schrift (1.2.10, 2026-12-22)
 
 `assets/lesekern/` byte-gleich aus Workflow-PDF-Pro @ `9f51849c…` (beim Übernehmen noch Zweig; nach dem Merge dort den Commit in `lesekern-herkunft.json` nachziehen).
 Auf einer schiefen Seite wächst `bbox` mit der Zeilenlänge. Neu tragen jede Zeile, jedes Wort und `data.woerter` zusätzlich
 `schrift = { winkel, hoehe, breite, ecken }`, `data.winkel` = Schräglage der Seite, für Tesseract und PaddleOCR gleich. `bbox`, `baseline` und Text sind unverändert.
-- ⚠ **Der Kern benutzt `schrift` noch nicht, gemessen und gemeldet, nicht behoben** (erfundener Brief, 11 pt, 8 Zeilen, Schräglage 0 / 1,5 / 3°, „Schnell“):
+- Bis 1.2.10 benutzte der Kern `schrift` noch nicht (behoben in 1.2.11, siehe oben), gemessen (erfundener Brief, 11 pt, 8 Zeilen, Schräglage 0 / 1,5 / 3°, „Schnell“):
   Seitentext → `zeilenAusSeiten` (Briefkopf) setzt 8 / 4 / 2 Zeilen richtig zusammen, bei 3° fehlt die Kundennummer, bei −3° ist der Absender nur „GmbH“ ·
   Übersetzen einer Scan-Seite: größte Schriftgröße 0,75 / 1,58 / 2,35 × 11 pt · Stapel, Zeilenkasten: 0,92 / 1,93 / 2,86 × 11 pt.
   Scanner (durchsuchbares PDF): Länge 98–99 %, Größe und Winkel richtig; mit „Genau“ fehlt die Grundlinie, der Winkel der Textebene bleibt 0°.

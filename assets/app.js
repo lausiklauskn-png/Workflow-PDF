@@ -1725,6 +1725,8 @@
         for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) for (const wo of li.words || []) {
           const t = String(wo.text || '').trim(); if (!t || (wo.confidence != null && wo.confidence < 30) || !/[\p{L}\p{N}]/u.test(t)) continue;
           const b = wo.bbox; items.push([t, r2(b.x0 / c.width * 100), r2(b.y0 / c.height * 100), r2((b.x1 - b.x0) / c.width * 100), r2((b.y1 - b.y0) / c.height * 100)]);
+          // schiefe Seite: der Kasten ist zu hoch — sechstes Feld = die vier Ecken der Schrift (Lesekern Fassung 3), wie in der Pro-App
+          if (wo.schrift && Math.abs(wo.schrift.winkel) >= 0.05) items[items.length - 1].push(wo.schrift.ecken.flatMap(e => [r2(e[0] / c.width * 100), r2(e[1] / c.height * 100)]));
         }
         c.width = c.height = 0; try { p.cleanup(); } catch (_) {}
         seiten[i] = items; erkannt.add(i);
@@ -1762,7 +1764,7 @@
   function fundMarken(fund) {
     const out = [];
     if (!fund) return out;
-    for (const f of fund.funde) for (const b of f.boxen || []) if (f.page != null && b) out.push({ id: uid(), page: f.page, x: b.x, y: b.y, w: b.w, h: b.h, wort: f.wort, art: f.art });
+    for (const f of fund.funde) for (const b of f.boxen || []) if (f.page != null && b) out.push({ id: uid(), page: f.page, x: b.x, y: b.y, w: b.w, h: b.h, e: b.e, wort: f.wort, art: f.art });
     return out;
   }
   function zeichneFunde(i, lage) {
@@ -1771,6 +1773,8 @@
       const el = document.createElement('div'); el.className = 'fund' + (S.funde[S.fundIdx] === m ? ' akt' : ''); el.dataset.fund = m.id; el.dataset.art = m.art;
       el.setAttribute('data-kein-ue', '');   // der Titel ist schon übersetzt (T) und trägt das Suchwort des Nutzers
       el.style.left = (m.x - 0.4) + '%'; el.style.top = (m.y - 0.3) + '%'; el.style.width = (m.w + 0.8) + '%'; el.style.height = (m.h + 0.6) + '%';
+      const p = S.doc && S.doc.pages[i], g = m.e && SU.lageSchief(m.e, p ? p.h / p.w : 1.414);   // schiefe Zeile: die Markierung liegt auf der Schrift
+      if (g) { el.style.left = (g.x - 0.4) + '%'; el.style.top = (g.y - 0.3) + '%'; el.style.width = (g.w + 0.8) + '%'; el.style.height = (g.h + 0.6) + '%'; el.style.transform = `rotate(${g.winkel}deg)`; }
       el.title = T('Gefunden wegen') + ' „' + m.wort + '" — ' + T('antippen blendet es aus');
       // Ein Tipp nimmt die Markierung weg — nur diese; das Feld darunter bleibt, wie es war
       const weg = e => { e.preventDefault(); e.stopPropagation(); S.funde = S.funde.filter(x => x.id !== m.id); el.remove(); S.fundIdx = Math.min(S.fundIdx, S.funde.length - 1); zeichneSuchZahl(); };
