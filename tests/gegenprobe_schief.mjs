@@ -19,7 +19,7 @@ const FAELLE = [
   { name: 'Übersetzen: Schriftgröße aus dem Kasten', teil: 'C', datei: U, a: 'if (li.schrift && (schief || Math.abs(li.schrift.winkel) >= SCHIEF_AB)) {', e: 'if (false) {', trifft: /Schriftgröße stimmt/ },
   { name: 'Übersetzen: Text und Deckfläche waagerecht auf der schiefen Seite', teil: 'C', datei: U, a: 'inv = s.schief ? (x, y)', e: 'inv = false ? (x, y)', trifft: /an seiner Stelle|nichts stehen/ },
   { name: 'Übersetzen: Neigung auf ganze Grad gerundet', teil: 'C', datei: U, a: 'const winkel = s.schief ? grad : Math.round(grad);', e: 'const winkel = Math.round(grad);', trifft: /1.5°: jeder Absatz/ },
-  { name: 'Übersetzen: Farben und Platz am schiefen Bild gemessen', teil: 'C', datei: U, a: 'x.rotate(-schief[0] * Math.PI / 180);', e: '', trifft: /nichts stehen|Stelle|Schriftgröße/ },
+  { name: 'Übersetzen: Farben und Platz am schiefen Bild gemessen', teil: 'C', datei: U, a: 'x.rotate(-schief[0] * Math.PI / 180);', e: '', trifft: /gelben Balken/ },
   { name: 'Übersetzen: die Gegenprobe vergisst die Neigung', teil: 'C', datei: U, a: 'ocr: s.ocr, schief: s.schief })', e: 'ocr: s.ocr })', trifft: /geht in der Gegenprobe mit/ },
   { name: 'Stapel: der Rahmen bleibt der hohe Kasten', teil: 'D', datei: ST, a: 'if (!z.e) return `left:', e: 'if (true) return `left:', trifft: /D: ein unsicheres Wort/ },
   { name: 'Stapel: gedrehte Seite, Ecken nicht mitgedreht', teil: 'D', datei: ST, a: '.flatMap(p => drehPunkt(p, d))', e: '.flatMap(p => p)', trifft: /um 90° gedreht/ },

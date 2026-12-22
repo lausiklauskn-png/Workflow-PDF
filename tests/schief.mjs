@@ -48,9 +48,9 @@ await page.evaluate(() => {
   const PW = 595.28, PH = 841.89, B = 1654, H = 2339, k = B / PW;
   window.Z = [['Beispiel Handel GmbH, Musterweg 1, 12345 Musterstadt', 70, 130], ['Musterstadt, den 03.09.2026', 360, 190], ['Kundennummer: 4711 0815', 70, 230], ['Rechnung Nr. 2026-0042', 70, 270], ['Sehr geehrte Frau Muster,', 70, 310], ['wir berechnen Ihnen die Lieferung vom August wie vereinbart mit folgendem Betrag', 70, 340], ['Zahlbar bis zum 24.09.2026 auf das unten genannte Konto der Beispielbank', 70, 370], ['Mit freundlichen Gruessen aus Musterstadt', 70, 420]];
   window.dreh = (grad, x, y) => { const a = grad * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), u = x - PW / 2, v = y - PH / 2; return [PW / 2 + u * c - v * s, PH / 2 + u * s + v * c]; };
-  window.blatt = async grad => { const c = document.createElement('canvas'); c.width = B; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, B, H); x.translate(B / 2, H / 2); x.rotate(grad * Math.PI / 180); x.translate(-B / 2, -H / 2); x.fillStyle = '#111'; x.font = 11 * k + 'px Arial, sans-serif'; window.breit = {}; for (const [t, X, Y] of Z) { x.fillText(t, X * k, Y * k); breit[t] = x.measureText(t).width / k; } window.wort = (t, w) => x.measureText(t.slice(0, t.indexOf(w))).width / k; window.wbr = w => x.measureText(w).width / k;
+  window.blatt = async (grad, balken) => { const c = document.createElement('canvas'); c.width = B; c.height = H; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, B, H); x.translate(B / 2, H / 2); x.rotate(grad * Math.PI / 180); x.translate(-B / 2, -H / 2); if (balken) { x.fillStyle = '#ffd84d'; x.fillRect(60 * k, 547 * k, 160 * k, 18 * k); } x.fillStyle = '#111'; x.font = 11 * k + 'px Arial, sans-serif'; if (balken) x.fillText('Erfundener Hinweis im Balken', 70 * k, 560 * k); window.breit = {}; for (const [t, X, Y] of Z) { x.fillText(t, X * k, Y * k); breit[t] = x.measureText(t).width / k; } window.wort = (t, w) => x.measureText(t.slice(0, t.indexOf(w))).width / k; window.wbr = w => x.measureText(w).width / k;
     return new Uint8Array(await new Promise(r => c.toBlob(b => b.arrayBuffer().then(r), 'image/jpeg', .92))); };
-  window.scan = async grad => { const doc = await PDFLib.PDFDocument.create(), p = doc.addPage([PW, PH]); p.drawImage(await doc.embedJpg(await blatt(grad)), { x: 0, y: 0, width: PW, height: PH }); return doc.save(); };
+  window.scan = async (grad, balken) => { const doc = await PDFLib.PDFDocument.create(), p = doc.addPage([PW, PH]); p.drawImage(await doc.embedJpg(await blatt(grad, balken)), { x: 0, y: 0, width: PW, height: PH }); return doc.save(); };
 });
 await teil('B', async () => {
   for (const [leser, grad] of [['schnell', 0], ['schnell', 3], ['schnell', -3], ['genau', 3]]) {
@@ -73,18 +73,19 @@ await teil('B', async () => {
 await teil('C', async () => {
   for (const grad of [0, 1.5, 3, -3]) {
     const r = await page.evaluate(async grad => {
-      WFPLesekern.waehlen('schnell'); const U = WFP.Uebersetzung, bytes = await scan(grad), lauf = await U.lauf({ bytes, uebersetzer: async t => t.map(() => 'Ok'), ocr: { basis: 'vendor/', von: 'de' } }), s = lauf.stand.seiten[0], schrift = await U.schriftLaden('vendor/');
+      WFPLesekern.waehlen('schnell'); const U = WFP.Uebersetzung, bytes = await scan(grad, true), lauf = await U.lauf({ bytes, uebersetzer: async t => t.map(() => 'Ok'), ocr: { basis: 'vendor/', von: 'de' } }), s = lauf.stand.seiten[0], schrift = await U.schriftLaden('vendor/');
       const bild = async b => { const p = await (await pdfjsLib.getDocument({ data: b.slice(0) }).promise).getPage(1), vp = p.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; return { c, p, t: (await p.getTextContent()).items.filter(i => i.str.trim()) }; };
       const tinte = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120) n++; return n; };
       const alt = await bild(bytes), neu = await bild((await U.pdfBauen(bytes, [s], schrift, {})).bytes), echt = await bild((await U.pdfBauen(bytes, [Object.assign({}, s, { u: s.b.map(b => b[6]) })], schrift, {})).bytes);
       const lage = echt.t.map(i => ({ s: i.str, x: i.transform[4], y: 841.89 - i.transform[5], w: -Math.atan2(i.transform[1], i.transform[0]) * 180 / Math.PI, g: Math.hypot(i.transform[0], i.transform[1]) }));
       const treffer = Z.map(z => { const l = lage.find(l => l.s.replace(/\W/g, '').startsWith(z[0].replace(/\W/g, '').slice(0, 12))), w = dreh(grad, z[1], z[2]); return l && { dx: l.x - w[0], dy: l.y - w[1], w: l.w, g: l.g / 11 }; });
-      return { bloecke: s.b.length, texte: s.b.map(b => b[6]), groesse: s.b.map(b => +(b[4] / 11).toFixed(2)), rest: tinte(neu.c) / tinte(alt.c), treffer, rueck: (await U.rueck({ seiten: [s] }, async t => t, {})).seiten[0].schief || null, schief: s.schief || null };
+      return { bloecke: s.b.length, texte: s.b.map(b => b[6]), groesse: s.b.map(b => +(b[4] / 11).toFixed(2)), rest: tinte(neu.c) / tinte(alt.c), treffer, rueck: (await U.rueck({ seiten: [s] }, async t => t, {})).seiten[0].schief || null, schief: s.schief || null, balken: (s.b.find(b => /Hinweis im Balken/.test(b[6])) || [])[8] || '' };
     }, grad);
     const da = r.treffer.filter(Boolean), g = Math.max(...r.groesse), kl = Math.min(...r.groesse);
     ok(`C: ${grad}°: die Schriftgröße stimmt, höchstens 1,1 × Original`, g <= 1.1 && kl >= 0.6, r.groesse);
     ok(`C: ${grad}°: jeder Absatz steht für sich an seiner Stelle, mit der Neigung der Seite`, da.length >= 6 && da.every(t => nah(t.dx, 0, 5) && nah(t.dy, 0, 5) && nah(t.w, grad, 0.4)), r.treffer);
     ok(`C: ${grad}°: vom Original bleibt nichts stehen`, r.rest < 0.09, { rest: r.rest, texte: r.texte });
+    { const f = [1, 3, 5].map(i => parseInt(r.balken.slice(i, i + 2), 16)); ok(`C: ${grad}°: die Deckfläche im gelben Balken ist gelb`, nah(f[0], 255, 12) && nah(f[1], 216, 14) && nah(f[2], 77, 24), r.balken); }
     ok(`C: ${grad}°: die Neigung steht am gespeicherten Stand und geht in der Gegenprobe mit`, grad ? !!r.schief && nah(r.schief[0], grad, 0.3) && JSON.stringify(r.rueck) === JSON.stringify(r.schief) : r.schief === null, [r.schief, r.rueck]);
   }
 });

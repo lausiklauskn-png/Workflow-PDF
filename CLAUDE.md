@@ -35,7 +35,7 @@ bis 2,35-mal zu groß und waagerecht über der schiefen Schrift. Jetzt gelten di
   Die lesbare Kopie des Stapels setzt waagerecht, aber in der wahren Höhe (`geradeZeile`; `lesbar.js` ist unverändert).
 - **In andere Apps kopiert:** `briefkopf.js`, `uebersetzung.js`, `scanner.js` — dort neu kopieren und Pins nachziehen. Ohne `schrift` (Leser ohne Lesekern 3) ändert sich dort nichts.
 - Version **1.2.11**, Cache **v128**, `app.js?v=89`, `suche.js?v=3`, `briefkopf.js?v=2`, `stapel.js?v=3`, `scanner.js?v=14`, `uebersetzung.js?v=14`. Probe `tests/schief.mjs` (in `npm test`;
-  auf 1.2.10 30 von 44 rot) · Gegenprobe `node tests/gegenprobe_schief.mjs` (15 Fälle). ⚠ Nur gezeichnete Briefe: am Tablet und an echten Scans nicht gemessen; einzelne
+  auf 1.2.10 30 von 44 rot, jetzt 48) · Gegenprobe `node tests/gegenprobe_schief.mjs` (15 Fälle). ⚠ Nur gezeichnete Briefe: am Tablet und an echten Scans nicht gemessen; einzelne
   schräge Zeilen auf einer geraden Seite (Stempel) und Text in Bildern bekommen beim Übersetzen nur die richtige Größe, nicht die Neigung.
 
 ## 📐 Lesekern Fassung 3: Höhe und Winkel der Schrift (1.2.10, 2026-12-22)
