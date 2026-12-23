@@ -17,6 +17,11 @@ const WURZEL = process.env.WURZEL || path.resolve(path.dirname(fileURLToPath(imp
 let gruen = 0, rot = 0;
 const ok = (name, bed, info) => { if (bed) { gruen++; console.log('  ✓ ' + name); } else { rot++; console.log('  ✗ ROT: ' + name + (info !== undefined ? ' → ' + JSON.stringify(info).slice(0, 800) : '')); } };
 const typ = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.pdf': 'application/pdf', '.onnx': 'application/octet-stream', '.txt': 'text/plain' };
+{ // Die Hilfe und das Fenster zum Erklärvideo sagen, wann wirklich geprüft wird (bis 1.2.15 stand dort „schon beim Einlesen“)
+  const A = fs.readFileSync(path.join(WURZEL, 'assets/app.js'), 'utf8'), max = +(/AUTO_PRUEF_MAX = (\d+)/.exec(A) || [])[1], satz = 'beim ersten Öffnen';
+  const h = /<b>Workflow PDF prüft [^<]*<\/b>[^<]*/.exec(A), v = /Im Hintergrund prüft Workflow PDF [^.]*/.exec(A);
+  ok('Hilfe und Video-Fenster nennen den richtigen Zeitpunkt und dieselbe Seitengrenze wie der Code (' + max + ')', [h, v].every(x => x && x[0].includes(satz) && x[0].includes('ab ' + (max + 1) + ' Seiten') && !/beim Einlesen|jede eingelesene/.test(x[0])), [h && h[0], v && v[0]]);
+}
 const srv = http.createServer((q, r) => {
   let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(WURZEL, p); if (!f.startsWith(WURZEL) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }

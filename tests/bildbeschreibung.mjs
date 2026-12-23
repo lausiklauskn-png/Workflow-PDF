@@ -230,6 +230,22 @@ try {
   await page.click('.dlg [data-bild-entfernen]');
   await warteZustand(page, 'aus');
   ok('Entfernen: Leiste aus, Wahl aus, die Beschreibungen an den Fotos bleiben', await page.evaluate(() => JSON.parse(localStorage.getItem('wfpdf_einst_v1')).bild === false && window.__wfpdf.S.docs.find(x => x.name === 'Urlaub').bild.modell === 'a beach with palm trees'));
+  // Liegt das Modell wirklich im Vorrat, wird gefragt: er gehört der ganzen Adresse, eine Nachbar-App kann dasselbe Modell benutzen (1.2.16)
+  const MEIN = ['https://huggingface.co/Xenova/vit-gpt2-image-captioning/resolve/main/config.json', 'https://huggingface.co/Xenova/vit-gpt2-image-captioning/resolve/main/onnx/decoder.onnx'], FREMD = 'https://huggingface.co/Xenova/erfundenes-nachbarmodell/resolve/main/config.json';
+  const vorrat = () => page.evaluate(async () => (await (await caches.open('transformers-cache')).keys()).map(r => r.url.split('/')[4] + '/' + r.url.split('/').pop()).sort());
+  const wegwollen = async knopf => {
+    await page.evaluate(async l => { const c = await caches.open('transformers-cache'); for (const u of l) await c.put(u, new Response('erfunden')); window.__wfpdf.EINST.bild = true; window.__wfpdf.bild.starten(); }, [...MEIN, FREMD]);
+    await warteZustand(page, 'bereit', 30000); await page.click('#bildLeiste [data-bild-mehr]'); await page.waitForSelector('.dlg [data-bild-entfernen]'); await page.click('.dlg [data-bild-entfernen]');
+    const da = await page.waitForSelector('.dlg [data-bild-loeschfrage]', { timeout: 4000 }).then(() => true, () => false), text = da ? await page.textContent('.dlg [data-bild-loeschfrage]') : '', vorher = await vorrat(), lief = await zustand(page);
+    if (da) await page.click('.dlg ' + knopf); await page.waitForTimeout(400); return { da, text, vorher, lief, nachher: await vorrat(), jetzt: await zustand(page) };
+  };
+  const w1 = await wegwollen('[data-x]');
+  ok('Entfernen mit Modell im Vorrat: erst die Frage, bis dahin ist nichts gelöscht und nichts ausgeschaltet', w1.da && w1.vorher.length === 3 && w1.lief === 'bereit' && /alle Apps dieser Adresse teilen/.test(w1.text) && /256 MB/.test(w1.text), w1);
+  ok('… „Abbrechen“ ändert nichts', w1.da && w1.nachher.length === 3 && w1.jetzt === 'bereit', w1);
+  const w2 = await wegwollen('[data-nur-aus]'); ok('… „Nur ausschalten“ lässt das Modell liegen', w2.da && w2.nachher.length === 3 && w2.jetzt === 'aus', w2);
+  const w3 = await wegwollen('[data-loeschen]'); ok('… „Löschen“ nimmt nur dieses Modell, das der Nachbar-App bleibt', w3.da && w3.jetzt === 'aus' && w3.nachher.length === 1 && /nachbarmodell/.test(w3.nachher[0]), w3);
+  for (const l of ['en', 'ru', 'ar']) { await page.evaluate(l => WFP.Sprache.setzen(l), l); const w = await wegwollen('[data-nur-aus]'), t = w.text + await page.evaluate(() => document.getElementById('toast').textContent); ok('… die Frage steht auf ' + l.toUpperCase(), w.da && /256/.test(t) && !/Adresse|ausschalten|Speicher|ausgeschaltet/.test(t), t); }
+  await page.evaluate(() => WFP.Sprache.setzen('de')); await page.waitForTimeout(200);
   // Sprache
   await page.evaluate(() => WFP.Sprache.setzen('en')); await page.waitForTimeout(300);
   const en = await page.evaluate(() => ({ leiste: document.querySelector('#bildLeiste [data-bild-an] span').textContent, filter: document.querySelector('[data-bild-filter] span').textContent, feld: document.querySelector('#dokGitter .bild-feld-name').textContent }));
