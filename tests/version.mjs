@@ -64,8 +64,8 @@ const seite = async (sprache, html, fassung) => {
   await page.goto(url); await page.waitForFunction(() => window.__wfpdf);
   return { ctx, page, fehler };
 };
-const fuss = page => page.evaluate(() => { const e = document.getElementById('versionFuss'); const r = document.getElementById('rechtFuss');
-  return e ? { text: e.textContent.trim(), sicht: e.checkVisibility(), unterImpressum: !!r && !!(r.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) } : null; });
+const fuss = page => page.evaluate(() => { const e = document.getElementById('versionFuss'); const r = document.getElementById('dokGitter');
+  return e ? { text: e.textContent.trim(), sicht: e.checkVisibility(), unterBibliothek: !!r && !!(r.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) } : null; });
 const einst = async page => { await page.click('#btnEinst'); await page.waitForSelector('.dlg [data-einst-version]');
   return page.evaluate(() => { const e = document.querySelector('.dlg [data-einst-version]'); const alle = [...document.querySelectorAll('.dlg *')].filter(x => x.checkVisibility() && x.children.length === 0);
     return { text: e.textContent.trim(), sicht: e.checkVisibility(), ganzUnten: alle[alle.length - 1] === e || alle.indexOf(e) >= alle.length - 1 }; }); };
@@ -73,7 +73,7 @@ try {
   {
     const { ctx, page, fehler } = await seite();
     const f = await fuss(page);
-    ok('Fuß: „Version ' + nummer + '" steht sichtbar unter „Impressum & Datenschutz"', f && f.sicht && f.text === 'Version ' + nummer && f.unterImpressum, f);
+    ok('Fuß: „Version ' + nummer + '" steht sichtbar unter der Bibliothek', f && f.sicht && f.text === 'Version ' + nummer && f.unterBibliothek, f);
     const e = await einst(page);
     ok('Einstellungen: „Version ' + nummer + '" steht sichtbar ganz unten', e.sicht && e.text === 'Version ' + nummer && e.ganzUnten, e);
     await page.keyboard.press('Escape');

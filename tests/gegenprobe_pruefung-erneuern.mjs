@@ -19,7 +19,7 @@ const FAELLE = [
   { name: 'eine halbe Prüfung ersetzt die alte Warnung', datei: A, a: "(!r.art || vorher.stand !== 'ungeprueft')", e: '!r.art', trifft: /D: nicht ganz geprüft/ },
   { name: 'das Warnfenster geht für den bekannten Fund noch einmal auf', datei: A, a: "r.stand === 'warnung' && !bekannt &&", e: "r.stand === 'warnung' &&", trifft: /kein zweites Fenster/ },
   { name: 'ein Fund neuer Art bleibt still', datei: A, a: 'const bekannt = vorher && r.funde.every(f => (vorher.funde || []).some(v => v.kennung === f.kennung));', e: 'const bekannt = vorher;', trifft: /ANDERE Art Fund/ },
-  { name: 'kein „Neu prüfen“ im Prüfbericht', datei: A, a: `\${pruefungAlt(d) || pruefungFremd(d) ? '<button class="knopf" data-neu-pruefen>↻ Neu prüfen</button>' : ''}`, e: '', trifft: /bietet „↻ Neu prüfen“/ },
+  { name: 'kein „Neu prüfen“ im Prüfbericht', datei: A, a: `\${pruefungAlt(d) || pruefungUeberholt(d) ? '<button class="knopf" data-neu-pruefen>↻ Neu prüfen</button>' : ''}`, e: '', trifft: /bietet „↻ Neu prüfen“/ },
   { name: 'Abbrechen behauptet „noch nicht geprüft“', datei: A, a: "(S.docs.find(x => x.id === id) || {}).pruefung ? 'Prüfung abgebrochen – der bisherige Befund bleibt.' : ", e: '', trifft: /E: Abbrechen/ },
   { name: 'auch Fotos ohne Original werden erneuert', datei: A, a: "d.pruefung.art === 'pdf' && ", e: '', trifft: /F: Foto/ },
 ];

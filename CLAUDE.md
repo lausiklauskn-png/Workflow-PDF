@@ -32,15 +32,17 @@ immer das Original: Geprüft wurde die JSON-Datei, die PDF darin nie, das Dokume
   Arbeitsstand bleibt, bis das Dokument gelöscht wird, und reist in der Sicherung mit.
 - **Zweiter Weg, auch in der PWA:** Ein Arbeitsstand mit der Kennung eines Dokuments, dessen Foto noch auf die Prüfung wartet, ersetzte die PDF, geprüft wurde das alte Foto. `staendeEinlesen` nimmt
   das alte Foto jetzt weg. Auch „schon gefragt“ (`pruefGefragt`) aus der fremden Datei gilt nicht mehr.
-- **Alte Befunde der Art `text`** (`pruefungFremd`) galten nie der PDF: Die Karte zeigt „noch nicht geprüft“, „▶ Prüfen“ zählt sie mit, beim Öffnen wird geprüft (ab 61 Seiten mit einer neuen Frage).
+- **Alte Befunde der Art `text`** (`pruefungUeberholt`) galten nie der PDF: Die Karte zeigt „noch nicht geprüft“, „▶ Prüfen“ zählt sie mit, beim Öffnen wird geprüft (ab 61 Seiten mit einer neuen Frage).
   Eine alte Warnung bleibt bis dahin stehen, ihr Bericht nennt sich veraltet und bietet „↻ Neu prüfen“.
 - Beginnt die Datei eines Dokuments nicht wie eine PDF, ist sie nie „sauber“; der Bericht sagt, dass ihre Seiten nicht geprüft wurden.
-- **Benannte Grenzen, nicht geändert:** `quelle: 'uebersetzung'` oder `'teil'` in einer fremden Datei: Das Dokument trägt gar keine Prüfmarke · Seiten, die an ein schon geprüftes Dokument angehängt
-  werden: Der alte Befund bleibt stehen · Feldinhalte aus einem Arbeitsstand prüft niemand.
+- **Seiten angehängt:** Der alte Befund gilt nicht mehr (`pruefung.ueberholt`), auch nicht der einer Prüfung, die gerade läuft (`PRUEF.angehaengt`). Die Karte zeigt „noch nicht geprüft“, beim nächsten
+  Öffnen wird alles geprüft; eine Warnung bleibt bis dahin stehen. ⚠ Wer sonst Seiten in ein Dokument bringt (Hülle!), setzt `ueberholt` selbst.
+- **Offen, für später notiert** (Hauptsitzung 2026-12-23): `quelle: 'uebersetzung'` oder `'teil'` in einer fremden Datei: Das Dokument trägt gar keine Prüfmarke · Feldinhalte aus einem Arbeitsstand
+  prüft niemand.
 - **Haftungsausschluss** (Klaus 2026-12-23, über die Hauptsitzung): eigener Abschnitt `#haftung` in `impressum.html` nach dem Datenschutz, Vorbild Familienakte. Der Link heißt „Impressum, Datenschutz &
-  Haftung“ (Einstellungen und Fuß der Bibliothek, vier Sprachen). Wer eine Funktion baut, deren Ergebnis falsch sein kann, sieht nach, ob sie dort genannt ist.
-- Version **1.2.17**, Cache **v134**, `app.js?v=95`, `eingang.js?v=10`, `sprache-texte.js?v=66`. Probe `tests/pruefung-original.mjs` (in `npm test`, 28 grün; mit dem alten Kern 21 rot) · Gegenprobe
-  `node tests/gegenprobe_pruefung-original.mjs` (20 von 20 gefangen).
+  Haftung“ und steht nur noch in den Einstellungen (Klaus' Entscheidung vom selben Tag für alle Apps; ⚠ Tafel-Evolution: seit 2026-09-27 stand er auch unter der Bibliothek, `#rechtFuss`). Wer eine Funktion baut, deren Ergebnis falsch sein kann, sieht nach, ob sie dort genannt ist.
+- Version **1.2.17**, Cache **v134**, `app.js?v=95`, `eingang.js?v=10`, `sprache-texte.js?v=66`, `style.css?v=51`. Probe `tests/pruefung-original.mjs` (in `npm test`, 34 grün) · Gegenprobe
+  `node tests/gegenprobe_pruefung-original.mjs` (24 von 24 gefangen).
   In der Pro-App geprüft mit deren Bündel (1.0.33) und diesem Kern: `test-eingang-urfassung.mjs` dort. ⚠ Am Tablet nicht gemessen.
 
 ## 🧾 Hilfe, Datenschutz-Datum, Bildmodell, Speicher (1.2.16, 2026-12-23)

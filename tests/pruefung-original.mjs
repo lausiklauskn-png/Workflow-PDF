@@ -8,6 +8,7 @@
    E  ein Arbeitsstand ersetzt ein Dokument, dessen Foto noch wartet: geprüft wird die neue PDF
    F  alte Befunde der Art „text“: gelten nicht mehr als geprüft, beim Öffnen wird geprüft; eine Warnung bleibt bis dahin stehen; 61 Seiten: Frage
    G  eine PDF, die wie ein Bild beginnt, ist nie „sauber“
+   H  Seiten angehängt: der Befund gilt nicht mehr, auch nicht der einer gerade laufenden Prüfung; beim nächsten Öffnen wird alles geprüft
    Gegenprobe: node tests/gegenprobe_pruefung-original.mjs */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -124,6 +125,24 @@ try {
   await zu(); await oeffne(f2); ok('F: auch die alte Warnung wird beim Öffnen neu geprüft', (await befund(f2)).art === 'pdf' && (await befund(f2)).stand === 'sauber', await befund(f2));
   await zu(); await oeffne(f2); ok('F: danach nicht noch einmal', !(await auf()).length, await auf());
   await zu(); await oeffne(f3); ok('F: 61 Seiten: noch einmal die Frage, nichts von selbst', await page.evaluate(() => !!document.querySelector('.dlg [data-pruef-frage]')) && !(await auf()).length, await auf());
+
+  await zu(); const anh = bytes => page.evaluate(async b => { const vor = window.__wfpdf.S.doc.pages.length, dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(b)], 'Anhang.pdf', { type: 'application/pdf' })); const i = document.getElementById('inAnhang'); i.files = dt.files; i.dispatchEvent(new Event('change')); for (let k = 0; k < 200 && !(window.__wfpdf.S.doc.pages.length > vor); k++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 600)); return window.__wfpdf.S.doc.pages.length; }, bytes);
+  const edMarke = () => page.evaluate(() => document.querySelector('#edPruefung [data-pruefung]')?.dataset.pruefung);
+  const h1 = await einlesen('H1.pdf', 'application/pdf', gut); await oeffne(h1);
+  ok('H: vorher „sauber“', await edMarke() === 'sauber', await befund(h1));
+  const n1 = await anh(boese), vorH = await edMarke(); await neuLaden();
+  ok('H: nach dem Anhängen steht im Editor und nach dem Neuladen an der Karte „noch nicht geprüft“', n1 === 2 && vorH === 'offen' && await marke(h1) === 'offen', [n1, vorH, await marke(h1)]);
+  await oeffne(h1); ok('H: beim nächsten Öffnen wird auch die neue Seite geprüft', arten(await befund(h1)).includes('PDF-KI-ANWEISUNG') && !(await befund(h1)).ueberholt && await edMarke() === 'warnung', await befund(h1));
+  await zu(); await oeffne(h1); await anh(gut);
+  ok('H: eine Warnung bleibt nach dem Anhängen stehen', await edMarke() === 'warnung', await edMarke());
+  await page.evaluate(i => window.__wfpdf.eingang.pruefDialog(i), h1); await page.waitForSelector('.dlg [data-pruefbericht]', { timeout: 15000 });
+  const alt = await page.evaluate(() => { const s = document.querySelector('.dlg [data-pruef-alt]')?.textContent; return [s, !!document.querySelector('.dlg [data-neu-pruefen]'), ['en', 'ru', 'ar'].every(l => window.WFP.SPRACH_TEXTE[l][s])]; });
+  ok('H: ihr Bericht sagt, dass Seiten dazukamen (vier Sprachen), und bietet „↻ Neu prüfen“', /Seiten angehängt/.test(alt[0] || '') && alt[1] && alt[2], alt);
+  await zu(); const h2 = await einlesen('H2.pdf', 'application/pdf', gut);
+  await page.evaluate(() => { window.__halt = new Promise(r => { window.__weiter = r; }); window.__mitten = async () => { window.__mitten = null; window.__drin = true; await window.__halt; }; });
+  await page.evaluate(i => window.__wfpdf.oeffneDok(i), h2); await page.waitForFunction(() => window.__drin, null, { timeout: 20000 });
+  const n2 = await anh(boese); await page.evaluate(() => window.__weiter()); await ruhe();
+  ok('H: angehängt, während geprüft wird: kein „sauber“ für die neue Seite', n2 === 2 && await edMarke() === 'offen', [n2, await edMarke(), await befund(h2)]);
 
   // ein gültiges Foto, in dessen Kommentar die PDF steckt: die App öffnet die PDF, der Prüfkern sieht das Foto
   await zu(); const g1 = await einlesen('G1.pdf', 'application/pdf', [0xFF, 0xD8, 0xFF, 0xFE, (boese.length + 2) >> 8, (boese.length + 2) & 255, ...boese, ...jpg.slice(2)]);

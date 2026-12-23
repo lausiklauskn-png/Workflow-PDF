@@ -1155,7 +1155,7 @@
      Absender nachfragen). Eine Prüfung nach der anderen — zwei Texterkennungen zugleich
      brächten ein Tablet ins Schwitzen. */
   const EINGANG_QUELLEN = ['pdf', 'foto'];
-  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set(), stand: new Map(), erneuert: new Set() };
+  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set(), stand: new Map(), erneuert: new Set(), angehaengt: new Map() };
   /* Wie viele Scan-Seiten der Prüfkern selbst liest (Klaus 2026-12-10, Prüfkern aus Auslieferungsprüfer #67): bis
      AUTO_PRUEF_MAX Seiten alle (ocrSeitenMax 60), größere Dokumente nur auf „Ja“ bzw. Tipp — dann ALLE Seiten (Infinity),
      mit „Seite x von n“ und „■ Abbrechen“. Vorher las der Kern fest nur die ersten 10 Scan-Seiten. */
@@ -1165,7 +1165,7 @@
     abbrechen: () => PRUEF.verwerfen.has(id)
   });
   /* foto: geprüft wird das aufgehobene Originalfoto statt der Datei des Dokuments (pruefungNachholen entscheidet das an den Bytes) */
-  function eingangPruefen(id, name, bytes, foto, seiten) {
+  function eingangPruefen(id, name, bytes, foto, seiten, angehaengt) {
     if (!window.WFP || !WFP.Eingang) return;
     const b = new Uint8Array(bytes).slice(0);
     PRUEF.laufend.add(id);
@@ -1176,9 +1176,10 @@
       if (!foto && r.art && r.art !== 'pdf') { if (r.stand === 'sauber') r.stand = 'ungeprueft'; r.art = 'pdf'; r.hinweise.push('Die Datei beginnt nicht wie eine PDF. Ihre Seiten wurden nicht geprüft.'); }
       // „■ Abbrechen“: der Prüfkern hält vor der nächsten Seite an; das halbe Ergebnis wird verworfen, das Dokument bleibt „noch nicht geprüft“
       if (PRUEF.verwerfen.has(id) || r.abgebrochen) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }
+      if ((PRUEF.angehaengt.get(id) || 0) !== (angehaengt || 0)) r.ueberholt = true;   // währenddessen kamen Seiten dazu, die sie nicht gesehen hat
       // Erneuerung eines alten Befunds: ein schlechteres Ergebnis (Prüfung lief nicht oder nicht ganz) ersetzt ihn nie.
       // Ein Befund, der gar nicht der PDF galt, zählt dabei nur, wenn er gewarnt hat.
-      const da = S.docs.find(x => x.id === id) || {}, vorher = pruefungFremd(da) && da.pruefung.stand !== 'warnung' ? null : da.pruefung;
+      const da = S.docs.find(x => x.id === id) || {}, vorher = pruefungUeberholt(da) && da.pruefung.stand !== 'warnung' ? null : da.pruefung;
       if (vorher && r.stand === 'ungeprueft' && (!r.art || vorher.stand !== 'ungeprueft')) { PRUEF.laufend.delete(id); PRUEF.fertig++; markeErneuern(id); return; }
       // Dasselbe Objekt behalten, nur die Angabe setzen: andere Stellen (Suche, Einordnen) halten es in der Hand.
       // VOR dem Schreiben, sonst überschriebe ein gleichzeitiges Speichern den Befund; danach noch einmal, falls die Liste neu geladen wurde.
@@ -1239,9 +1240,12 @@
     if (ob && gleicheBytes(ob, geprueft || await alsU8(await DB.getFile(id)))) await DB.del('files', id + ORIGINAL);
   }
   /* Ein Befund der Art „text“ galt dem Arbeitsstand, nie der PDF darin (bis 1.2.16): das Dokument ist ungeprüft und wird beim nächsten Öffnen geprüft.
-     Hat er gewarnt, bleibt die Warnung bis dahin stehen. */
-  const pruefungFremd = d => !!(d.pruefung && d.pruefung.art === 'text');
-  const pruefbar = d => (!d.pruefung || pruefungFremd(d)) && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
+     Dasselbe gilt für einen Befund aus der Zeit, bevor Seiten angehängt wurden (ueberholt). Hat er gewarnt, bleibt die Warnung bis dahin stehen. */
+  const pruefungUeberholt = d => !!(d.pruefung && (d.pruefung.art === 'text' || d.pruefung.ueberholt));
+  // Seiten angehängt: der Befund am Dokument gilt ihnen nicht, der einer gerade laufenden Prüfung auch nicht (PRUEF.angehaengt zählt mit)
+  const angehaengtZaehlen = id => { PRUEF.angehaengt.set(id, (PRUEF.angehaengt.get(id) || 0) + 1); PRUEF.erneuert.delete(id); };
+  const befundUeberholt = d => { if (d && d.pruefung) d.pruefung = Object.assign({}, d.pruefung, { ueberholt: true }); };
+  const pruefbar = d => (!d.pruefung || pruefungUeberholt(d)) && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
   /* Ein PDF-Befund nach älteren Prüfregeln (1.2.7, 2026-12-22): wird beim Öffnen einmal erneuert, siehe autoPruefen. Fotos nicht:
      geprüft wurde das Originalfoto, und das ist nach der Prüfung gelöscht. */
   const pruefungAlt = d => !!(d.pruefung && d.pruefung.art === 'pdf' && window.WFP && WFP.Eingang && d.pruefung.kern !== WFP.Eingang.KERN_STAND) && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
@@ -1252,11 +1256,12 @@
       // einen Augenblick lang weiter „jetzt prüfen" da (gemessen von der Gegenprobe, 2026-10-14).
       PRUEF.laufend.add(id); markeErneuern(id);
       const d = S.docs.find(x => x.id === id) || await DB.get('docs', id);
+      const angehaengt = PRUEF.angehaengt.get(id) || 0;   // vor dem Lesen der Datei
       const o = d ? await DB.get('files', id + ORIGINAL) : null, datei = d ? await alsU8(await DB.getFile(id)) : null;
       const ob = o && window.WFP && WFP.Eingang && (d.pages || []).length <= 1 ? await alsU8(o.bytes) : null;
       const foto = !!ob && !!WFP.Eingang.fotoArt(ob) && !gleicheBytes(ob, datei), b = foto ? ob : datei;
       if (!b || !window.WFP || !WFP.Eingang) { PRUEF.laufend.delete(id); markeErneuern(id); continue; }
-      eingangPruefen(id, foto ? o.name : d.name + '.pdf', b, foto, (d.pages || []).length);
+      eingangPruefen(id, foto ? o.name : d.name + '.pdf', b, foto, (d.pages || []).length, angehaengt);
     }
   }
   /* „Alle prüfen" (Klaus 2026-10-22: „Dafür sollte es noch einen Knopf geben: alle Dokumente prüfen.
@@ -1372,7 +1377,7 @@
     if (PRUEF.laufend.has(d.id)) return '<div class="dok-pruefung laeuft" data-pruefung="laeuft" role="status"><span class="pruef-dreh" aria-hidden="true"></span>Wird gelesen und geprüft …'
       + (st && st.n ? ` <span data-pruef-stand>Seite ${st.i} von ${st.n}</span>` : '')
       + ((d.pages || []).length > AUTO_PRUEF_MAX && !PRUEF.verwerfen.has(d.id) ? ' <button class="knopf klein" type="button" data-pruef-abbrechen>■ Abbrechen</button>' : '') + '</div>';
-    if (!p || (pruefungFremd(d) && p.stand !== 'warnung')) return pruefbar(d) ? '<button class="dok-pruefung offen" data-pruef-nachholen data-pruefung="offen">○ Noch nicht geprüft · jetzt prüfen</button>' : '';
+    if (!p || (pruefungUeberholt(d) && p.stand !== 'warnung')) return pruefbar(d) ? '<button class="dok-pruefung offen" data-pruef-nachholen data-pruefung="offen">○ Noch nicht geprüft · jetzt prüfen</button>' : '';
     if (p.stand === 'warnung') return '<button class="dok-pruefung warn" data-pruef data-pruefung="warnung">⚠ Verdächtiger Inhalt — ansehen</button>';
     if (p.stand === 'ungeprueft') return '<button class="dok-pruefung" data-pruef data-pruefung="ungeprueft">? Nicht ganz geprüft</button>';
     // Herkunftsnachweis (C2PA, Klaus 2026-10-14): eine Angabe, keine Warnung — auch bei „sauber" erreichbar
@@ -1434,7 +1439,7 @@
     const kopf = p.stand === 'warnung' ? '⚠ Verdächtiger Inhalt' : p.stand === 'ungeprueft' ? '? Nicht ganz geprüft' : '✓ Beim Einlesen nichts Verdächtiges gefunden';
     dialog(`<p class="pruef-titel" data-pruefbericht>Prüfbericht</p><h2>${h(kopf)}</h2>
       <p class="pruef-name" data-kein-ue>${h(d.name)}</p>
-      ${pruefungAlt(d) || pruefungFremd(d) ? '<p class="hinweis" data-pruef-alt>Dieser Befund stammt aus einer älteren Fassung der Prüfung. Die neue erkennt mehr versteckte Anweisungen und irrt sich seltener.</p>' : ''}
+      ${p.ueberholt ? '<p class="hinweis" data-pruef-alt>Seit dieser Prüfung wurden Seiten angehängt. Sie sind noch nicht geprüft.</p>' : pruefungAlt(d) || pruefungUeberholt(d) ? '<p class="hinweis" data-pruef-alt>Dieser Befund stammt aus einer älteren Fassung der Prüfung. Die neue erkennt mehr versteckte Anweisungen und irrt sich seltener.</p>' : ''}
       ${p.funde.length ? `<p>Beim Einlesen geprüft. Gefunden:</p><ul class="pruef-funde" data-pruef-funde>${p.funde.map(f => `<li data-kennung="${h(f.kennung)}"><b>${h(WFP.Eingang.NAME[f.kennung] || f.kennung)}</b><br><span data-kein-ue>${h(f.satz)}</span></li>`).join('')}</ul>` : ''}
       ${p.markiert ? `<figure class="pruef-markiert" data-pruef-markiert><img alt="Die Stelle im Bild, rot umrandet" src="${h(p.markiert)}"><figcaption>Die Stelle im Bild, rot umrandet. Das ist eine Kopie — das Original bleibt unverändert.</figcaption></figure>` : ''}
       ${tun.length ? `<div class="pruef-tun" data-was-tun><p><b>Was jetzt tun</b></p><ol>${tun.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ol></div>` : ''}
@@ -1444,7 +1449,7 @@
       ${kiEntferntHtml(d)}
       ${p.hinweise && p.hinweise.length ? `<details class="pruef-grenzen"><summary>Was geprüft wurde</summary><ul>${p.hinweise.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ul></details>` : ''}
       <p class="hinweis">Geprüft <span data-kein-ue>${h(zeit)}</span> auf diesem Gerät, ohne Netz. Die Sätze der Prüfung stehen auf Deutsch.</p>
-      <div class="zeile"><button class="knopf" data-bericht-laden>⬇ Prüfbericht als Textdatei</button>${p.markiert ? '<button class="knopf" data-markiert-laden>⬇ Markierte Kopie speichern</button>' : ''}${pruefungAlt(d) || pruefungFremd(d) ? '<button class="knopf" data-neu-pruefen>↻ Neu prüfen</button>' : ''}<button class="knopf rot" data-x>OK</button></div>`,
+      <div class="zeile"><button class="knopf" data-bericht-laden>⬇ Prüfbericht als Textdatei</button>${p.markiert ? '<button class="knopf" data-markiert-laden>⬇ Markierte Kopie speichern</button>' : ''}${pruefungAlt(d) || pruefungUeberholt(d) ? '<button class="knopf" data-neu-pruefen>↻ Neu prüfen</button>' : ''}<button class="knopf rot" data-x>OK</button></div>`,
       (dl, zu) => {
         dl.querySelector('[data-x]').onclick = zu;
         const np = dl.querySelector('[data-neu-pruefen]'); if (np) np.onclick = () => { zu(); pruefungNachholen([id]); };
@@ -1709,7 +1714,7 @@
     if (!pruefbar(akt())) return;
     if (n <= AUTO_PRUEF_MAX) { _ocrKette = _ocrKette.then(async () => { if (pruefbar(akt())) { await pruefungNachholen([d.id]); await PRUEF.kette; } }).catch(() => {}); return; }
     // Einmal gefragt, für immer – außer der Befund galt gar nicht der PDF: dann je Sitzung noch einmal
-    if (d.pruefGefragt && (!pruefungFremd(akt()) || PRUEF.erneuert.has(d.id))) return;
+    if (d.pruefGefragt && (!pruefungUeberholt(akt()) || PRUEF.erneuert.has(d.id))) return;
     PRUEF.erneuert.add(d.id);
     d.pruefGefragt = jetzt(); try { await WFP.dbAendern(DB, 'docs', d.id, x => { x.pruefGefragt = d.pruefGefragt; }); } catch (_) {}
     if (S.doc && S.doc.id === d.id) S.doc.pruefGefragt = d.pruefGefragt;
@@ -2429,17 +2434,19 @@
         const alt = S.doc.pages.length;
         const mitNeuen = seiten => seiten.map((p, i) => Object.assign({}, info[i], { text: p.text })).concat(info.slice(alt));
         const schreiben = (async () => {
-          await DB.putFile(id, neu); geschrieben = true;
+          angehaengtZaehlen(id); await DB.putFile(id, neu); geschrieben = true; angehaengtZaehlen(id);
+          for (const x of S.docs) if (x.id === id) befundUeberholt(x);
           if (anhangHier(id)) {
-            S.doc.pages = mitNeuen(S.doc.pages); S.bytes = neu; for (const x of S.docs) if (x.id === id) WFP.PdfRein.vermerken(x, neu, weg); if (WFP.PdfRein.vermerken(S.doc, neu, weg)) edPruefungZeigen();
+            befundUeberholt(S.doc); S.doc.pages = mitNeuen(S.doc.pages); S.bytes = neu; for (const x of S.docs) if (x.id === id) WFP.PdfRein.vermerken(x, neu, weg); if (WFP.PdfRein.vermerken(S.doc, neu, weg)) edPruefungZeigen();
             if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
             S.pdf = pdf; await speichernJetzt();
           } else {   // während des Schreibens gewechselt: die Seitenzahl gehört trotzdem zur Datei
-            pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); WFP.PdfRein.vermerken(d, neu, weg); });
+            pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); befundUeberholt(d); WFP.PdfRein.vermerken(d, neu, weg); });
           }
         })();
         _anhangSchreibt = schreiben.catch(() => {});
         try { await schreiben; } finally { _anhangSchreibt = null; }
+        markeErneuern(id);
         toast('＋ ' + (info.length - alt) + ' Seite(n) angehängt');
         if (!anhangHier(id)) return;
         zeichneSeiten();
