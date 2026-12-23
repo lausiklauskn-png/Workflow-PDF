@@ -60,6 +60,9 @@ const FAELLE = [
   { name: 'E: es wird trotzdem gefragt', datei: A, a: 'if (UE.maskeFehlt(kiMaske())) { toast(UE.OHNE_MASKE); return null; }', e: '', trifft: /E: ein Tipp darauf/ },
   { name: 'E: geprüft wird nur beim Tippen', datei: U, a: 'if (maskeFehlt(maske)) throw new Error(OHNE_MASKE);', e: '', trifft: /E: Pflicht erst nach dem Öffnen/ },
   { name: 'E: der Satz ist nicht übersetzt', datei: T, a: '"Die Maske fehlt gerade, deshalb geht kein Text an die KI. Bitte lade die App neu und versuche es noch einmal.": "Маски', e: '"weg3": "Маски', trifft: /E: gesperrt steht auf RU/ },
+  { name: 'E: Chrome (Seiten) verschweigt „unverdeckt“', datei: A, a: 'von selbst. Der Text geht dabei unverdeckt an', e: 'von selbst. Der Text geht dabei an', trifft: /sagen ausdrücklich „unverdeckt“ — DE/ },
+  { name: 'E: Chrome (Einträge) verschweigt „unverdeckt“', datei: A, a: 'NAME_DE[nach])}. Der Text geht dabei unverdeckt an', e: 'NAME_DE[nach])}. Der Text geht dabei an', trifft: /sagen ausdrücklich „unverdeckt“ — DE/ },
+  { name: 'E: ChatGPT im Scanner verschweigt „unverdeckt“', datei: 'assets/scanner.js', a: 'Das Seitenbild geht unverdeckt an ChatGPT', e: 'Das Seitenbild geht an ChatGPT', trifft: /sagen ausdrücklich „unverdeckt“ — DE/ },
 ];
 // dazu = [Datei, alt, neu]: ein zweiter Riegel, der den ersten sonst deckt
 const oft = (d, a) => fs.readFileSync(path.join(WURZEL, d), 'utf8').split(a).length - 1, zahl = f => f.dazu && oft(f.dazu[0], f.dazu[1]) !== 1 ? 0 : oft(f.datei, f.a);

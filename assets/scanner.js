@@ -559,7 +559,7 @@
           ${s.ocr ? `<button class="knopf${ST.textModus ? ' an' : ''}" data-textmodus>✎ Text ändern</button>` : '<button class="knopf" data-ocr>🔤 Text erkennen</button>'}
           <button class="knopf${ST.vergleich === 'neben' && s.ocr ? ' an' : ''}" data-kopie>📄 Kopie neben Original</button></div>
           <div class="scan-knoepfe"><select data-bildnach title="In diese Sprache übersetzt ChatGPT">${Object.entries(SB().BILD_SPRACHEN).map(([k, v]) => `<option value="${k}"${(merk.bildNach || 'en') === k ? ' selected' : ''}>${h(v)}</option>`).join('')}</select><button class="knopf ki-knopf" data-bildki>🎨 Mit ChatGPT übersetzen</button><button class="knopf" data-bildholen>📥 Ergebnis zurückholen</button></div>
-          <p class="hinweis">Gibt Bild und Auftrag an ChatGPT — ChatGPT übersetzt und macht die Schrift dabei schärfer. Das fertige Bild dort speichern und mit 📥 zurückholen — es kommt als neue Seite dahinter.</p>
+          <p class="hinweis">Das Seitenbild geht unverdeckt an ChatGPT, mit allem, was darauf steht. ChatGPT übersetzt und macht die Schrift dabei schärfer. Das fertige Bild dort speichern und mit 📥 zurückholen — es kommt als neue Seite dahinter.</p>
           ${s.ocr ? '<div class="scan-knoepfe"><button class="knopf" data-maske>🎭 Textmaske (PNG, durchsichtig)</button></div>' : ''}
           <div class="scan-stand" data-ocrstand>${s.ocr ? [
             `<p class="hinweis">${s.ocr.zeilen.length} Zeilen erkannt (${s.ocr.dpi || OCR_DPI} dpi)</p>`,

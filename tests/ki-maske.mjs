@@ -255,6 +255,18 @@ try {
       const t = await page.evaluate(async i => { WFP.kiMaskePflicht = true; const w = window.__wfpdf; w.dlg.uebersetzenDialog([i], false); await new Promise(r => setTimeout(r, 300)); const a = document.querySelector('.dlg [data-weg="ki"]').innerText; document.querySelector('.dlg [data-weg="ki"]').click(); await new Promise(r => setTimeout(r, 300)); return [a, document.getElementById('toast').textContent]; }, Z.ids.Brief);
       ok('E: gesperrt steht auf ' + l.toUpperCase(), !/Maske|gesperrt|deshalb/.test(JSON.stringify(t)) && /mask|маск|الإخفاء/i.test(t[1]) && /mask|маск|الإخفاء/i.test(t[0]), t);
     }
+    // Wege, die der Riegel nicht sperrt, sagen ausdrücklich, dass dort nichts verdeckt ist
+    for (const [l, wort] of [['de', /unverdeckt an (Google|ChatGPT)/], ['en', /(Google|ChatGPT) unmasked/], ['ru', /(Google|ChatGPT) открыто/], ['ar', /مكشوف/]]) {
+      await page.evaluate(l => localStorage.setItem('wfpdf_sprache_v1', JSON.stringify({ lang: l })), l); await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.__wfpdf.S.docs.length > 1);
+      const t = await page.evaluate(async ({ i, en }) => { const w = window.__wfpdf, warte = ms => new Promise(r => setTimeout(r, ms)), weg = () => { document.getElementById('modals').innerHTML = ''; }, aus = [];
+        w.dlg.uebersetzenDialog([i], false); await warte(300); aus.push(document.querySelector('.dlg [data-weg="chrome"]').innerText); weg();
+        w.dlg.rueckwegDialog(en); await warte(400); aus.push(document.querySelector('.dlg [data-weg="chrome"]').innerText); weg();
+        const c = document.createElement('canvas'); c.width = 600; c.height = 800; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 800); const b = await new Promise(r => c.toBlob(r, 'image/png'));
+        w.dlg.scanStarten(); await warte(300); WFP.Scanner.hinzu([new File([b], 's.png', { type: 'image/png' })]); return aus; }, { i: Z.ids.Brief, en });
+      await page.waitForSelector('.scan [data-tab="ergebnis"], .scan [data-reiter="ergebnis"]', { timeout: 15000 }).catch(() => {});
+      t.push(await page.evaluate(async () => { for (let k = 0; k < 40; k++) { const r = [...document.querySelectorAll('.scan button')].find(b => /ergebnis/.test(JSON.stringify(b.dataset))); if (r) r.click(); await new Promise(r => setTimeout(r, 250)); const s = document.querySelector('.scan [data-bildki]'); if (s) return s.closest('.scan-gruppe, details, div').parentElement.textContent; } return ''; }));
+      ok('E: Chrome (Seiten, Einträge) und ChatGPT sagen ausdrücklich „unverdeckt“ — ' + l.toUpperCase(), t.length === 3 && t.every(x => wort.test(x)), t.map(x => x.slice(-260)));
+    }
     ok('E: keine Fehler auf der Seite', !Z.fehler.length, Z.fehler); await Z.ctx.close();
   }
 } catch (e) { ok('läuft durch', false, String(e.stack || e)); }
