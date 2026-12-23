@@ -1929,7 +1929,11 @@
       const alt = el.querySelector('canvas'), c = el._neuesBlatt ? document.createElement('canvas') : alt; c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
       if (c !== alt && _gerendert.get(el) === key) { const da = el.querySelector('canvas'); if (da) da.replaceWith(c); }
-    } catch (e) { _gerendert.delete(el); console.error(e); }
+    } catch (e) {
+      _gerendert.delete(el);
+      // Wird schon neu gezeichnet (Heranzoomen), bricht die Hülle das alte Zeichnen ab: gewollt, kein Fehler. Alles andere wird gemeldet.
+      if (!e || e.name !== 'RenderingCancelledException') console.error(e);
+    }
   }
   function zoom(f) { S.zoom = clamp(S.zoom * f, 0.5, 3); zeichneSeiten(); }
 

@@ -22,6 +22,21 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧩 Der Kern in einer fremden Hülle: stiller Abbruch, neuere Fassung des Aufräumens (1.2.15, 2026-12-23)
+
+Zwei Funde der Familienakte, die den Kern eingebettet benutzt:
+- **Abgebrochenes Zeichnen ist kein Fehler:** bricht die Hülle beim Heranzoomen ein laufendes Zeichnen ab, schrieb `seiteRendern` „RenderingCancelledException“ als Fehler in die
+  Konsole. Jetzt still, jeder andere Fehler wird weiter gemeldet.
+- **Neuere Fassung von `pro-pdf-rein.js` nachgeladen:** `pdf-rein-anschluss.js` hielt das alte Objekt fest. Saubere Dateien galten dann als unsauber, und schlimmer: ein Grund, den die
+  neuere meldete, kam nicht am Dokument an (keine Warnung vor dem Teilen). Jetzt fragt der Anschluss immer das aktuelle `window.WFPPdfRein` (`rein()`), danach die älteren für das, was
+  sie selbst geschrieben haben. ⚠ **Im Anschluss nie `window.WFPPdfRein` in einer Konstante festhalten.**
+- **Baustein Fassung 9** (vorher 7, byte-gleich aus Workflow-PDF-Pro, Commit in `pdf-rein-herkunft.json`): neu geschrieben wird nur noch mit Beleg, dass etwas Inhaltliches zurückblieb;
+  lose Technik (unbenutzte Schrift, leeres Erscheinungsbild) zählt nicht, Originale bleiben Byte für Byte. Texte mit Umlauten im Namen werden richtig gelesen, Formulare mit
+  gemeinsamem Verzeichnis und lose Zeichnungen erkannt. Die Option `unberuehrt` des Anschlusses wertet Fassung 9 nicht mehr aus, sie entscheidet selbst.
+  Übernehmen: `node tools/pdf-rein-uebernehmen.mjs <Pro-Pfad> <Commit>` (Baustein, Pin und die Proben ohne Hülle: `tests/pdf-rein-faelle.mjs`, `tests/pdf-rein-laden.mjs`,
+  `tests/gegenprobe_pdf-rein-faelle.mjs`, 61 Fälle; nie in den Kopien ändern). Der Läufer dafür ist `tests/hilfe/knapp-test.mjs`. Braucht `pdftotext` (in der CI `poppler-utils`).
+- Version **1.2.15**, Cache **v132**, `app.js?v=93`, `pdf-rein-anschluss.js?v=3`, `pro-pdf-rein.js?v=2`. Probe `tests/fremde-huelle.mjs` (in `npm test`) · Gegenprobe `node tests/gegenprobe_fremde-huelle.mjs` (6 Fälle).
+
 ## 🎭 Maske vor der KI-Übersetzung, Frage bei jedem Auftrag (1.2.14, 2026-12-22)
 
 Klaus erwartet bei der KI-Übersetzung „natürlich mit Maske“. Der Kern hat keine eigene Maske, er bietet der Hülle einen Anschluss:
