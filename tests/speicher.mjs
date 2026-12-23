@@ -48,7 +48,23 @@ try {
   await page.evaluate(id => window.__wfpdf.oeffneDok(id), ids[0]); await gezeichnet(); await uebrig();
   const l = await page.evaluate(() => ({ gesamt: window.__leisten.length, leben: window.__leisten.filter(r => r.deref()).length }));
   ok('nach 8 × Öffnen und Schließen leben höchstens zwei Werkzeugleisten', l.gesamt >= 7 && l.leben <= 2, l);
-  ok('danach steht die Seite gezeichnet da', await page.evaluate(() => { const c = document.querySelector('.seite[data-i="0"] canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 90) return true; return false; }));
+  // Übersetzungslauf, Prüfung auf versteckte Anweisungen und Leseansicht im Stapel malen jede Seite auf eine eigene Leinwand (mehrere MB): danach muss jede frei sein (1.2.16)
+  await page.evaluate(() => { document.getElementById('edZurueck').click(); window.__cv = []; const cr = document.createElement.bind(document); document.createElement = (t, o) => { const e = cr(t, o); if (t === 'canvas') window.__cv.push(new WeakRef(e)); return e; }; });
+  const leinwaende = async (name, mind, tun, n) => { await page.waitForTimeout(400); await page.evaluate(() => { window.__cv = []; }); for (let i = 0; i < n; i++) await tun(i); await uebrig();
+    const w = await page.evaluate(() => ({ gesamt: window.__cv.length, leben: window.__cv.map(r => r.deref()).filter(c => c && !c.isConnected && c.width * c.height > 1e5).length })); ok(name + ': alle Leinwände sind danach frei', w.gesamt >= mind && w.leben === 0, w); };
+  await leinwaende('3 × Übersetzen', 9, () => page.evaluate(async id => { const w = window.__wfpdf; await w.uebersetzeViele([id], 'de', 'en', async t => t.map(x => '[en] ' + x), null, 'browser'); document.getElementById('modals').innerHTML = ''; }, ids[0]), 3);
+  await leinwaende('2 × auf versteckte Anweisungen prüfen', 1, () => page.evaluate(async ({ id, bild }) => { const w = window.__wfpdf; let d = w.S.docs.find(x => x.name === 'Scan');
+    if (!d) { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 1200); x.fillStyle = '#111'; x.font = '30px sans-serif'; for (let j = 0; j < 8; j++) x.fillText('Erfundene Zeile ' + j, 90, 150 + j * 70);
+      const p = await PDFLib.PDFDocument.create(), im = await p.embedJpg(c.toDataURL('image/jpeg', 0.85)); p.addPage([595, 842]).drawImage(im, { x: 0, y: 0, width: 595, height: 842 }); d = (await w.importDateien([new File([await p.save()], 'Scan.pdf', { type: 'application/pdf' })], 'Ordner', { still: true }))[0]; }
+    const e = w.S.docs.find(x => x.id === d.id); delete e.pruefung; await w.eingang.pruefungNachholen([e.id]); await w.eingang.PRUEF.kette; document.getElementById('modals').innerHTML = ''; }, { id: ids[0] }), 2);
+  const st = await page.evaluate(async b => (await window.__wfpdf.importDateien([new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'Stapel.pdf', { type: 'application/pdf' })], 'Eingang', { still: true }))[0].id, B64);
+  await page.evaluate(id => { WFP.Stapel.starten([id]); }, st); await page.waitForFunction(() => !WFP.Stapel.LAUF.an && !!document.querySelector('[data-stapel-pruefen]'), null, { timeout: 60000 }).then(h => h.dispose());
+  await leinwaende('3 × Leseansicht im Stapel öffnen und schließen', 9, async () => { await page.evaluate(() => { document.querySelector('[data-stapel-pruefen]').click(); }); await page.waitForFunction(() => !!document.querySelector('[data-leser-band] canvas.fertig'), null, { timeout: 15000 }).then(h => h.dispose());
+    await page.evaluate(async () => { const b = document.querySelector('[data-leser-band]'); for (let y = 0; y < b.scrollHeight; y += 500) { b.scrollTop = y; await new Promise(r => setTimeout(r, 120)); } document.querySelector('[data-stapel-zu]').click(); }); await page.waitForTimeout(200); }, 3);
+  await page.evaluate(id => window.__wfpdf.oeffneDok(id), ids[0]); await gezeichnet();
+  const schrift = () => page.evaluate(() => { const c = document.querySelector('.seite[data-i="0"] canvas'); if (!c || !c.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 90) return true; return false; });
+  let steht = false; for (let k = 0; k < 60 && !(steht = await schrift()); k++) await page.waitForTimeout(150);   // das Zeichnen dauert unter Last
+  ok('danach steht die Seite gezeichnet da', steht);
   ok('keine Seitenfehler', !fehler.length, fehler);
 } catch (e) { ok('läuft durch', false, String(e.stack || e)); }
 finally { await browser.close(); srv.close(); }

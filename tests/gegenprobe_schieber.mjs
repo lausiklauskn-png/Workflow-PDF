@@ -23,7 +23,9 @@ const FAELLE = [
   { name: 'Tippen auf die Schiene springt nicht', datei: S, anker: 'rolleAuf(x - fass);', ersatz: ';', trifft: /springt an den Anfang/ },
   { name: 'ein neu gezeichneter Fuß bekommt keinen Schieber', datei: S, anker: "if (typeof MutationObserver === 'function') new MutationObserver(suche).observe(wurzel, { childList: true, subtree: true });", ersatz: ';', trifft: /SIEHT|Neuzeichnen/ },
   { name: 'die Ordner-Leiste bekommt keinen Schieber', datei: A, anker: "WFSchieber.an($('ordnerLeiste')); ", ersatz: '', trifft: /Ordner-Knöpfen/ },
-  { name: 'Größenänderung vor dem Zurück wirft wieder (Befund beim Bau)', datei: A, anker: '_rz = setTimeout(() => { if (!S.doc) return;', ersatz: '_rz = setTimeout(() => {', trifft: /keine Fehler/ }
+  { name: 'Größenänderung vor dem Zurück wirft wieder (Befund beim Bau)', datei: A, anker: '_rz = setTimeout(() => { if (!S.doc) return;', ersatz: '_rz = setTimeout(() => {', trifft: /keine Fehler/ },
+  { name: 'DATUM: der Datenschutztext ändert sich, das Datum bleibt', datei: 'impressum.html', anker: 'Eine Speicherung auf Servern des Betreibers findet nicht statt.', ersatz: '', trifft: /das Datum der Datenschutzerklärung/ },
+  { name: 'DATUM: das Datum ändert sich, der Vermerk nicht', datei: 'impressum.html', anker: 'Stand: 23.12.2026.', ersatz: 'Stand: 01.01.2027.', trifft: /das Datum der Datenschutzerklärung/ },
 ];
 
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;

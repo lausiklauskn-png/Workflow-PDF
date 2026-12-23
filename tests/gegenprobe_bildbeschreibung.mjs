@@ -27,6 +27,10 @@ const FAELLE = [
   { name: 'Abbrechen lässt das Modell weiterlaufen und beschreiben', datei: 'assets/bildbeschreibung.js', anker: "B.zustand = 'aus'; B.fehler = ''; B.beschreibt = null; B._lauf = null; B.pipe = null;", ersatz: "B.zustand = 'aus'; B.fehler = ''; B.beschreibt = null; B.pipe = null;", trifft: /nach dem Ende des Ladens|Abbrechen/ },
   { name: 'ein Fehler wird verschluckt (Leiste geht auf „aus")', datei: 'assets/bildbeschreibung.js', anker: "B.zustand = 'fehler'; B.fehler =", ersatz: "B.zustand = 'aus'; B.fehler =", trifft: /Fehler: wird gesagt/ },
   { name: 'das Modul fehlt im Vorrat des Workers', datei: 'sw.js', anker: "'./assets/bildbeschreibung.js?v=", ersatz: "'./assets/fehlt.js?v=", trifft: /Vorrat/ },
+  { name: 'LÖSCHEN: das Modell wird still gelöscht', datei: 'assets/bildbeschreibung.js', anker: "wahl = da.length ? await loeschFrage() : 'loeschen';", ersatz: "wahl = 'loeschen';", trifft: /erst die Frage/ },
+  { name: 'LÖSCHEN: „Abbrechen“ löscht trotzdem', datei: 'assets/bildbeschreibung.js', anker: 'if (!wahl) return;', ersatz: '', trifft: /„Abbrechen“ ändert nichts/ },
+  { name: 'LÖSCHEN: „Nur ausschalten“ löscht mit', datei: 'assets/bildbeschreibung.js', anker: "if (wahl === 'aus') return A.toast(", ersatz: "if (wahl === 'aus') A.toast(", trifft: /„Nur ausschalten“/ },
+  { name: 'LÖSCHEN: das Modell der Nachbar-App geht mit', datei: 'assets/bildbeschreibung.js', anker: ".filter(r => r.url.includes('vit-gpt2-image-captioning'))", ersatz: '', trifft: /nur dieses Modell/ },
 ];
 
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;

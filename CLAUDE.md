@@ -22,6 +22,21 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧾 Hilfe, Datenschutz-Datum, Bildmodell, Speicher (1.2.16, 2026-12-23)
+
+- **Hilfe und Video-Fenster** sagen jetzt, wann wirklich geprüft wird: beim ersten Öffnen, ab 61 Seiten nach einer Rückfrage (vorher „schon beim Einlesen“, falsch seit 1.2.2).
+  `tests/autopruefung.mjs` hält den Satz mit `AUTO_PRUEF_MAX` zusammen.
+- **Datenschutz: Datum gehört zum Text.** Neben „Stand“ steht in `impressum.html` ein Kommentar mit Datum und Prüfsumme des Textes. ⚠ Wer den Text ändert, setzt „Stand“ auf heute und den
+  Kommentar auf Datum und Summe, die `tests/schieber.mjs` in der roten Zeile nennt. Stand 23.12.2026.
+- **„Modell entfernen“ (Bildbeschreibung) fragt:** `transformers-cache` gehört der ganzen Adresse, eine Nachbar-App kann dasselbe Modell nutzen. Abbrechen · Nur ausschalten · Löschen; gelöscht
+  wird nur dieses Modell. ⚠ **In `transformers-cache` nie still löschen.** (Modul 03 aus Sage räumt dort beim Reparieren eines defekten Ladens seine eigenen Einträge weg; gepinnt, nicht angefasst.)
+- **Speicher gemessen** (Chromium im Behälter, ganzer Browser, nach dem Aufräumen; je 12 Durchgänge): Übersetzen 20 Seiten 873 → 964 MB (nach dem 1. Mal 922, danach 979 · 981 · 979) ·
+  Prüfen eines Scans mit 3 Seiten 877 → 1018 MB (989, danach 1006 · 1014 · 1009) · Leseansicht im Stapel 30 Seiten 886 → 941 MB (937, danach 935 · 942 · 938). Keine Leinwand bleibt übrig:
+  kein Loch, nichts zu ändern. `tests/speicher.mjs` zählt es ab jetzt mit.
+- **CI misst das Erklärvideo** (`ffmpeg` dazu, vorher „nicht lauffähig“).
+- Version **1.2.16**, Cache **v133**, `app.js?v=94`, `bildbeschreibung.js?v=5`, `sprache-texte.js?v=65`. Gegenproben: `gegenprobe_schieber.mjs` `NUR_FALL="DATUM"`, `gegenprobe_bildbeschreibung.mjs`
+  `NUR_FALL="LÖSCHEN"`, `gegenprobe_speicher.mjs`. ⚠ Am Tablet nicht gemessen.
+
 ## 🧩 Der Kern in einer fremden Hülle: stiller Abbruch, neuere Fassung des Aufräumens (1.2.15, 2026-12-23)
 
 Zwei Funde der Familienakte, die den Kern eingebettet benutzt:

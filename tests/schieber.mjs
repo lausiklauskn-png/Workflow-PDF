@@ -3,6 +3,7 @@
    ist sonst nicht zu erkennen, dass da noch mehr folgt." Nur erfundene Daten.
    Gemessen wird, was man SIEHT und was ein Finger tut — nicht, ob eine Klasse im Code steht. */
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,7 +65,11 @@ try {
   ok('Handy: „Impressum & Datenschutz" steht sichtbar unter der Bibliothek und führt zur Seite', !!recht && recht.sicht && recht.href === 'impressum.html' && /Impressum/.test(recht.text), recht);
   await page.evaluate(() => scrollTo(0, 0));
   const imp = fs.readFileSync(path.join(WURZEL, 'impressum.html'), 'utf8');
-  ok('die Datenschutzerklärung nennt Scannen, Suche nach Bedeutung und Spracheingabe (Stand 27.09.2026)', /Scannen/.test(imp) && /Suche nach Bedeutung/.test(imp) && /Spracheingabe/.test(imp) && /Stand: 27\.09\.2026/.test(imp));
+  ok('die Datenschutzerklärung nennt Scannen, Suche nach Bedeutung und Spracheingabe ', /Scannen/.test(imp) && /Suche nach Bedeutung/.test(imp) && /Spracheingabe/.test(imp));
+  /* Das Datum gehört zum Inhalt: Neben „Stand“ steht als Kommentar das Datum samt Prüfsumme des Textes. Ändert sich der Text, ist diese Zeile rot, bis BEIDES neu gesetzt ist. */
+  const impText = imp.replace(/<!--[\s\S]*?-->|<(script|style)[\s\S]*?<\/\1>|<head>[\s\S]*?<\/head>/g, ' ').replace(/Stand: \d\d\.\d\d\.\d{4}\./, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const impSumme = createHash('sha256').update(impText).digest('hex').slice(0, 16), impStand = (/Stand: (\d\d\.\d\d\.\d{4})\./.exec(imp) || [])[1], impMerk = /<!-- Stand (\d\d\.\d\d\.\d{4}) · Text ([0-9a-f]{16}) -->/.exec(imp) || [];
+  ok('das Datum der Datenschutzerklärung passt zu ihrem Text (geändert? Dann „Stand“ auf heute setzen und den Kommentar daneben auf dieses Datum und die Summe ' + impSumme + ')', !!impStand && impMerk[1] === impStand && impMerk[2] === impSumme, { impStand, impMerk: impMerk.slice(1), impSumme });
   // „Fast Handyformat" (DeX-Fenster, Klaus 2026-09-27: „zu schmal"): bis 760 px untereinander über die
   // ganze Breite, darüber zwei nebeneinander — nie drei schmale Spalten mit einer allein darunter.
   const vorher = page.viewportSize();
