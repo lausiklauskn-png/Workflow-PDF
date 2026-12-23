@@ -40,9 +40,15 @@ Zwei Funde der Familienakte, die den Kern eingebettet benutzt:
   Am Knopf steht „· gesperrt“. Ohne den Schalter ändert sich nichts. ⚠ **Nicht erfasst**, weil dort Bilder oder Chrome im Spiel sind: „Mit KI erkennen“ (Seite als Bild), „Mit ChatGPT
   übersetzen“ im Scanner (Bild), „Mit Chrome übersetzen“ (Text geht an Google). Entscheidung der Hauptsitzung: Chrome wird nicht gesperrt, der Schalter fängt nur einen Ausfall der Maske ab. An beiden
   Stellen steht jetzt „unverdeckt“ (`scanner.js?v=15`, in den WorkFlohs neu kopieren). Der KI-Richter ist ohnehin aus (`richter-sperre.js`). Probe `tests/ki-maske.mjs` A und E.
+- **Wege ausschalten:** `WFP.wegeAus = ['chrome', 'kiErkennen', 'chatgpt']`, von der Hülle **vor app.js** gesetzt (Familienakte, Private Akte). Ein genannter Weg steht nirgends mehr
+  (Knopf, Hilfe, Einstellungen, Meldungen, Prüfbericht, Datenschutz) und ist über den Code gesperrt (`chromeUebersetzer`, `kiAnfrage`, `zuChatGPT`, alte `?ue=`-Adresse). Ohne den
+  Schalter alles wie bisher. ⚠ **Wer irgendwo einen dieser Wege nennt oder empfiehlt, fragt `wegAus(w)`** und trägt die Stelle in `tests/wege-aus.mjs` (`WO`) ein; Sätze ohne den Weg
+  sind eigene Einträge in EN/RU/AR. `impressum.html` ist eine eigene Seite: Absätze tragen `data-weg`, die Liste liegt in localStorage `wfpdf_wege_aus_v1`. Bleibt beim Übersetzen
+  kein Weg (Browser kann es nicht, Chrome aus, Maske fehlt), steht ein Satz da (`keinWeg`). Handbuch-PDF und Erklärvideo zeigen alle Wege, die Hilfe sagt das dann.
+  Probe `tests/wege-aus.mjs` · Gegenprobe `node tests/gegenprobe_wege-aus.mjs` (24 Fälle, 24 gefangen).
 - **Werkzeugleisten loslassen:** `schieber.js` hielt jede ersetzte Leiste des Editors über seinen `resize`-Zuhörer fest (klein, ohne Bild). `beobachte` gibt sie jetzt frei. ⚠ Die Datei geht
   byte-1:1 in die WorkFlohs, dort neu kopieren. Gemessen in `tests/speicher.mjs`.
-- Version **1.2.15**, Cache **v132**, `app.js?v=93`, `schieber.js?v=2`, `pdf-rein-anschluss.js?v=3`, `pro-pdf-rein.js?v=2`, `uebersetzung.js?v=16`, `sprache-texte.js?v=64`. Probe `tests/fremde-huelle.mjs` (in `npm test`) · Gegenprobe `node tests/gegenprobe_fremde-huelle.mjs` (6 Fälle).
+- Version **1.2.15**, Cache **v132**, `app.js?v=93`, `schieber.js?v=2`, `pdf-rein-anschluss.js?v=3`, `pro-pdf-rein.js?v=2`, `uebersetzung.js?v=16`, `erkennung.js?v=7`, `scanner.js?v=15`, `sprache-texte.js?v=64`. Probe `tests/fremde-huelle.mjs` (in `npm test`) · Gegenprobe `node tests/gegenprobe_fremde-huelle.mjs` (6 Fälle).
 
 ## 🎭 Maske vor der KI-Übersetzung, Frage bei jedem Auftrag (1.2.14, 2026-12-22)
 

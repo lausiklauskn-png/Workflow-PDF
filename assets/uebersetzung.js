@@ -483,6 +483,7 @@
     return best || 'eine andere Schrift';
   }
   function chromeUebersetzer(von, nach, opt) {
+    if (Array.isArray(window.WFP && WFP.wegeAus) && WFP.wegeAus.includes('chrome')) throw new Error('Dieser Weg ist in dieser App ausgeschaltet.');
     opt = opt || {};
     if (_chromeAktiv) { try { _chromeAktiv.zu(); } catch (_) {} }
     const stat = { zeichen: 0, anfragen: 0, ohne: 0, modell: 'Chrome (Google)' };
