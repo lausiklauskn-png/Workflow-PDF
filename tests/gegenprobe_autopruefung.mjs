@@ -12,7 +12,7 @@ const FAELLE = [
   { name: 'Öffnen startet keine Prüfung', datei: A, anker: "    autoPruefen(d);   // Prüfung auf versteckte Anweisungen: bis 60 Seiten von selbst, danach (Klaus 2026-12-10)", ersatz: '', trifft: /ohne Tipp/ },
   { name: 'Prüfung läuft gleichzeitig mit der Texterkennung', datei: A, anker: "    if (n <= AUTO_PRUEF_MAX) { _ocrKette = _ocrKette.then(async () => { if (pruefbar(akt())) { await pruefungNachholen([d.id]); await PRUEF.kette; } }).catch(() => {}); return; }", ersatz: "    if (n <= AUTO_PRUEF_MAX) { pruefungNachholen([d.id]); return; }", trifft: /nie gleichzeitig/ },
   { name: 'große Dokumente werden ohne Frage geprüft', datei: A, anker: 'const AUTO_PRUEF_MAX = 60;', ersatz: 'const AUTO_PRUEF_MAX = 600;', trifft: /Großes Dokument|ohne Antwort/ },
-  { name: 'die Frage kommt bei jedem Öffnen', datei: A, anker: '    if (d.pruefGefragt) return;\n', ersatz: '', trifft: /keine Frage mehr/ },
+  { name: 'die Frage kommt bei jedem Öffnen', datei: A, anker: '    if (d.pruefGefragt && (!pruefungFremd(akt()) || PRUEF.erneuert.has(d.id))) return;\n', ersatz: '', trifft: /keine Frage mehr/ },
   { name: 'Abbrechen verwirft das Ergebnis nicht', datei: A, anker: "      if (PRUEF.verwerfen.has(id) || r.abgebrochen) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }\n", ersatz: '', trifft: /Abbrechen/ },
   // Seitengrenze (Prüfkern aus Auslieferungsprüfer #67, 2026-12-10)
   { name: 'GRENZE: alte Grenze 10 – Seite 15 bleibt ungelesen', datei: A, anker: '    ocrSeitenMax: seiten > AUTO_PRUEF_MAX ? Infinity : AUTO_PRUEF_MAX,', ersatz: '    ocrSeitenMax: 10,', trifft: /Seite 15 von 20|ocrSeitenMax 60|ALLE Seiten/ },

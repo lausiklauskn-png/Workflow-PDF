@@ -22,6 +22,25 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🛡 Geprüft wird die PDF des Dokuments, nicht die Datei daneben (1.2.17, 2026-12-23)
+
+Sicherheitsfund aus den Pro-Apps, mit erfundenen Daten nachgestellt: Ihr Eingang legt jede Datei als `<id>~original` neben das Dokument, auch einen Arbeitsstand (JSON). Die Prüfung nahm
+immer das Original: Geprüft wurde die JSON-Datei, die PDF darin nie, das Dokument trug „✓ Geprüft“, und die JSON-Datei, die einzige Urfassung, war danach gelöscht.
+- **Statt der PDF zählt nur ein Foto,** an den Bytes erkannt (`WFP.Eingang.fotoArt`: JPEG, PNG, WebP, GIF, wie `artVon` im Prüfkern), und nur, solange das Dokument eine Seite hat: angehängte Seiten
+  stehen nicht auf dem Foto. ⚠ **Nie nach `quelle`, Name oder Typ entscheiden, die stehen in der fremden Datei.**
+- **Aufräumen** (`originalAufraeumen`): Das geprüfte Foto geht, aber nur, wenn die Prüfung wirklich lief. Jede andere Urfassung geht nur, wenn sie Byte für Byte die Datei des Dokuments ist. Ein
+  Arbeitsstand bleibt, bis das Dokument gelöscht wird, und reist in der Sicherung mit.
+- **Zweiter Weg, auch in der PWA:** Ein Arbeitsstand mit der Kennung eines Dokuments, dessen Foto noch auf die Prüfung wartet, ersetzte die PDF, geprüft wurde das alte Foto. `staendeEinlesen` nimmt
+  das alte Foto jetzt weg. Auch „schon gefragt“ (`pruefGefragt`) aus der fremden Datei gilt nicht mehr.
+- **Alte Befunde der Art `text`** (`pruefungFremd`) galten nie der PDF: Die Karte zeigt „noch nicht geprüft“, „▶ Prüfen“ zählt sie mit, beim Öffnen wird geprüft (ab 61 Seiten mit einer neuen Frage).
+  Eine alte Warnung bleibt bis dahin stehen, ihr Bericht nennt sich veraltet und bietet „↻ Neu prüfen“.
+- Beginnt die Datei eines Dokuments nicht wie eine PDF, ist sie nie „sauber“; der Bericht sagt, dass ihre Seiten nicht geprüft wurden.
+- **Benannte Grenzen, nicht geändert:** `quelle: 'uebersetzung'` oder `'teil'` in einer fremden Datei: Das Dokument trägt gar keine Prüfmarke · Seiten, die an ein schon geprüftes Dokument angehängt
+  werden: Der alte Befund bleibt stehen · Feldinhalte aus einem Arbeitsstand prüft niemand.
+- Version **1.2.17**, Cache **v134**, `app.js?v=95`, `eingang.js?v=10`, keine neuen Oberflächentexte. Probe `tests/pruefung-original.mjs` (in `npm test`, 28 grün; mit dem alten Kern 21 rot) · Gegenprobe
+  `node tests/gegenprobe_pruefung-original.mjs` (20 von 20 gefangen).
+  In der Pro-App geprüft mit deren Bündel (1.0.33) und diesem Kern: `test-eingang-urfassung.mjs` dort. ⚠ Am Tablet nicht gemessen.
+
 ## 🧾 Hilfe, Datenschutz-Datum, Bildmodell, Speicher (1.2.16, 2026-12-23)
 
 - **Hilfe und Video-Fenster** sagen jetzt, wann wirklich geprüft wird: beim ersten Öffnen, ab 61 Seiten nach einer Rückfrage (vorher „schon beim Einlesen“, falsch seit 1.2.2).
