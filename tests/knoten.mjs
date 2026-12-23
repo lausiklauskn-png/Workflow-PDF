@@ -30,7 +30,7 @@ const PIN = {
   'sbkim/15_membran.js': '829a5bc01976b59c5ce428125314b87b314b6212cd5a473634c2d22c02579397',
   'sbkim/16_siegel.js': 'd26a262f593a75c44d22377059d4d076e4455e9f6bcc68b0c2ea992cd3380d37',
   'sbkim/16b_andock_wizard.js': 'c415eafdb1b660a5256e19957c667074b64b0c3990cc8acc4daeeef34a57e85d',
-  'sbkim/23_rendezvous.js': '5aa8262638eeaf70f5e5563592a730f240a95ed80daf41a4df5d7d51824afb74',
+  'sbkim/23_rendezvous.js': '494e2542ab082a4fcd1533ba5fb37cff30baa8c21237271d27a2a5398e4e0740',
   'sbkim/23_rendezvous_ui.js': '4220e1650e1c5e710c4a1c017c7271be66f53159119b84ef5cd5c14c4d08907c',
   'sbkim/noble-secp256k1.js': '8f3879ca422c4fdfe7ca0361688636fa7cc550a59bd94d512ed6ec79aa3d55d1',
 };

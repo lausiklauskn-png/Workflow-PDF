@@ -17,8 +17,8 @@ const E = 'assets/eingang.js', A = 'assets/app.js';
 const FAELLE = [
   { name: 'unsichtbarer Text im PDF wird nicht mehr gemeldet', datei: E, anker: "'PDF-VERSTECKTER-TEXT', 'VERSTECKTER-TEXT',", ersatz: "'VERSTECKTER-TEXT',", trifft: /0D \(weißer|PDF: unsichtbarer/ },
   { name: 'die markierte Kopie fällt weg', datei: E, anker: 'markiert: m, art: r.art,', ersatz: 'markiert: null, art: r.art,', trifft: /markiert/ },
-  { name: 'geprüft wird das daraus gebaute PDF statt des Fotos', datei: A, anker: "const b = !d ? null : o && o.bytes ? o.bytes : await DB.getFile(id);", ersatz: "const b = !d ? null : await DB.getFile(id);", trifft: /Foto|Bild|ORIGINALFOTO/ },
-  { name: 'ein „sauber" aus einer fremden Arbeitsstand-Datei wird geglaubt', datei: A, anker: '        delete d.pruefung;                                  // ein Befund', ersatz: '        // ein Befund', trifft: /fremde[nm] Arbeitsstand/ },
+  { name: 'geprüft wird das daraus gebaute PDF statt des Fotos', datei: A, anker: "const foto = !!ob && !!WFP.Eingang.fotoArt(ob) && !gleicheBytes(ob, datei), b", ersatz: "const foto = false, b", trifft: /Foto|Bild|ORIGINALFOTO/ },
+  { name: 'ein „sauber" aus einer fremden Arbeitsstand-Datei wird geglaubt', datei: A, anker: '        delete d.pruefung; delete d.pruefGefragt;           // ein Befund', ersatz: '        // ein Befund', trifft: /fremde[nm] Arbeitsstand/ },
   { name: 'der offene Editor bekommt den Befund nicht', datei: A, anker: 'if (S.doc && S.doc.id === id) S.doc.pruefung = r;', ersatz: ';', trifft: /Editor/ },
   { name: 'der Dialog öffnet sich nicht mehr von selbst', datei: A, anker: "if (r.stand === 'warnung' && !bekannt && !ALLE.an && !document.querySelector('.dlg')) pruefDialog(id);", ersatz: ';', trifft: /von selbst/ },
   { name: 'die Karte bekommt nach der Prüfung keine Marke', datei: A, anker: "      markeErneuern(id);\n      // Ein Fenster genügt", ersatz: "      // Ein Fenster genügt", trifft: /Marke/ },
@@ -34,14 +34,14 @@ const FAELLE = [
   { name: 'BERICHT: die Angaben werden nicht mehr aufgehoben', datei: E, anker: 'const angaben = alle.filter(x => !WARN.includes(x.kennung) && !HERKUNFT.includes(x.kennung))', ersatz: 'const angaben = [].filter(x => x)', trifft: /Metadaten als Angabe|Was sonst in der Datei steht/ },
   { name: 'BERICHT: der Knopf „als Textdatei" fehlt', datei: A, anker: '<button class="knopf" data-bericht-laden>⬇ Prüfbericht als Textdatei</button>', ersatz: '', trifft: /Pruefbericht\.txt|Prüfbericht als Textdatei/ },
   { name: 'MANUELL: das Einlesen prüft wieder von selbst', datei: A, anker: 'if (pruefen && EINGANG_QUELLEN.includes(quelle)) pruefungNachholen([d.id]);', ersatz: 'if (EINGANG_QUELLEN.includes(quelle)) pruefungNachholen([d.id]);', trifft: /läuft KEINE Prüfung|keine Prüfung läuft/ },
-  { name: 'MANUELL: ungeprüfte Dokumente tragen keinen Knopf', datei: A, anker: `if (!p) return pruefbar(d) ? '<button class="dok-pruefung offen"`, ersatz: `if (!p) return false ? '<button class="dok-pruefung offen"`, trifft: /jetzt prüfen/ },
+  { name: 'MANUELL: ungeprüfte Dokumente tragen keinen Knopf', datei: A, anker: `p.stand !== 'warnung')) return pruefbar(d) ? '<button class="dok-pruefung offen"`, ersatz: `p.stand !== 'warnung')) return false ? '<button class="dok-pruefung offen"`, trifft: /jetzt prüfen/ },
   { name: 'MANUELL: der Knopf im Editor tut nichts', datei: A, anker: 'if (d) pruefKnopfBinden(w, d.id);', ersatz: '', trifft: /Tipp im Editor startet/ },
   // Benannte Grenze: kein Fall für „der Knopf an der Karte öffnet das Dokument mit“. Die Marke steht in .dok-info,
   // außerhalb jedes [data-auf]; die Karte selbst hat keinen Klick-Zuhörer. Ohne stopPropagation öffnet also nichts —
   // der Riegel ist am Bestand nicht von seinem Fehlen zu unterscheiden (gemessen 2026-10-14: durchgerutscht).
   // Der Wächter in eingang.mjs bleibt und fängt es, sobald die Marke je in einen Öffnen-Bereich wandert.
-  { name: 'MANUELL: geprüft wird das PDF statt des Originalfotos', datei: A, anker: "const o = d ? await DB.get('files', id + ORIGINAL) : null;", ersatz: 'const o = null;', trifft: /ORIGINALFOTO/ },
-  { name: 'MANUELL: das Originalfoto bleibt nach der Prüfung liegen', datei: A, anker: 'if (originalWeg) await DB.del(\'files\', id + ORIGINAL);', ersatz: '', trifft: /Original ist danach weg/ },
+  { name: 'MANUELL: geprüft wird das PDF statt des Originalfotos', datei: A, anker: "const o = d ? await DB.get('files', id + ORIGINAL) : null, datei", ersatz: 'const o = null, datei', trifft: /ORIGINALFOTO/ },
+  { name: 'MANUELL: das Originalfoto bleibt nach der Prüfung liegen', datei: A, anker: 'if (r.art) await originalAufraeumen(id, foto && b);', ersatz: '', trifft: /Original ist danach weg/ },
   { name: 'MANUELL: Löschen lässt das Originalfoto liegen', datei: 'assets/db.js', anker: "st.delete(id); if (store === 'files' && !String(id).endsWith('~original')) st.delete(id + '~original');", ersatz: 'st.delete(id);', trifft: /Original mit/ },
   // „Alle prüfen" (Klaus 2026-10-22)
   { name: 'ALLE: der Knopf fehlt', datei: A, anker: '    } else html = knoepfe();', ersatz: "    } else html = '';", trifft: /Knopf „▶ Prüfen"/ },

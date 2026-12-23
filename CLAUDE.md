@@ -22,6 +22,33 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🛡 Geprüft wird die PDF des Dokuments, nicht die Datei daneben (1.2.17, 2026-12-23)
+
+Sicherheitsfund aus den Pro-Apps, mit erfundenen Daten nachgestellt: Ihr Eingang legt jede Datei als `<id>~original` neben das Dokument, auch einen Arbeitsstand (JSON). Die Prüfung nahm
+immer das Original: Geprüft wurde die JSON-Datei, die PDF darin nie, das Dokument trug „✓ Geprüft“, und die JSON-Datei, die einzige Urfassung, war danach gelöscht.
+- **Statt der PDF zählt nur ein Foto,** an den Bytes erkannt (`WFP.Eingang.fotoArt`: JPEG, PNG, WebP, GIF, wie `artVon` im Prüfkern), und nur, solange das Dokument eine Seite hat: angehängte Seiten
+  stehen nicht auf dem Foto. ⚠ **Nie nach `quelle`, Name oder Typ entscheiden, die stehen in der fremden Datei.**
+- **Aufräumen** (`originalAufraeumen`): Das geprüfte Foto geht, aber nur, wenn die Prüfung wirklich lief. Jede andere Urfassung geht nur, wenn sie Byte für Byte die Datei des Dokuments ist. Ein
+  Arbeitsstand bleibt, bis das Dokument gelöscht wird, und reist in der Sicherung mit.
+- **Zweiter Weg, auch in der PWA:** Ein Arbeitsstand mit der Kennung eines Dokuments, dessen Foto noch auf die Prüfung wartet, ersetzte die PDF, geprüft wurde das alte Foto. `staendeEinlesen` nimmt
+  das alte Foto jetzt weg. Auch „schon gefragt“ (`pruefGefragt`) aus der fremden Datei gilt nicht mehr.
+- **Alte Befunde der Art `text`** (`pruefungUeberholt`) galten nie der PDF: Die Karte zeigt „noch nicht geprüft“, „▶ Prüfen“ zählt sie mit, beim Öffnen wird geprüft (ab 61 Seiten mit einer neuen Frage).
+  Eine alte Warnung bleibt bis dahin stehen, ihr Bericht nennt sich veraltet und bietet „↻ Neu prüfen“.
+- Beginnt die Datei eines Dokuments nicht wie eine PDF, ist sie nie „sauber“; der Bericht sagt, dass ihre Seiten nicht geprüft wurden.
+- **Seiten angehängt:** Der alte Befund gilt nicht mehr (`pruefung.ueberholt`), auch nicht der einer Prüfung, die gerade läuft (`PRUEF.angehaengt`). Die Karte zeigt „noch nicht geprüft“, beim nächsten
+  Öffnen wird alles geprüft; eine Warnung bleibt bis dahin stehen. ⚠ Wer sonst Seiten in ein Dokument bringt (Hülle!), setzt `ueberholt` selbst.
+- **Offen, für später notiert** (Hauptsitzung 2026-12-23): `quelle: 'uebersetzung'` oder `'teil'` in einer fremden Datei: Das Dokument trägt gar keine Prüfmarke · Feldinhalte aus einem Arbeitsstand
+  prüft niemand.
+- **Haftungsausschluss** (Klaus 2026-12-23, über die Hauptsitzung): eigener Abschnitt `#haftung` in `impressum.html` nach dem Datenschutz, Vorbild Familienakte. Der Link heißt „Impressum, Datenschutz &
+  Haftung“ und steht nur noch in den Einstellungen (Klaus' Entscheidung vom selben Tag für alle Apps; ⚠ Tafel-Evolution: seit 2026-09-27 stand er auch unter der Bibliothek, `#rechtFuss`). Wer eine Funktion baut, deren Ergebnis falsch sein kann, sieht nach, ob sie dort genannt ist.
+- **Riegel am Netz:** `sbkim/23_rendezvous.js` byte-gleich aus Sage main `a759d24` (#1219, #1221; Pin in `tests/knoten.mjs`; von unserer Kette ist nur 23 neu). Modul 23 fragt `canAnswer` vor dem Suchen
+  und noch einmal kurz vor dem Absenden. `WFPNetz.riegeln()` setzt es gleich nach dem Start: Ohne „Im Netz antworten“ geht nichts hinaus, auch nicht über den Knopf im Mycel-Fenster. ⚠ Modul 23 merkt sich
+  nur eine Angabe. `riegeln` umhüllt deshalb `configure` und fragt eine fremde Angabe (Hülle) mit: Sagt einer Nein, bleibt es Nein. Die PWA selbst hat keine App-Sperre, die meldet die Hülle.
+  Modul 23 löscht beim Reparieren nur noch Eigenes; ohne `SBKIM_VORRAT_PRAEFIX` keinen Vorrat (nicht gesetzt, mit Absicht).
+- Version **1.2.17**, Cache **v134**, `app.js?v=95`, `eingang.js?v=10`, `sprache-texte.js?v=66`, `style.css?v=51`, `netz.js?v=2`, `sbkim-init.js?v=4`. Probe `tests/pruefung-original.mjs` (in `npm test`, 34 grün) · Gegenprobe
+  `node tests/gegenprobe_pruefung-original.mjs` (24 von 24 gefangen).
+  In der Pro-App geprüft mit deren Bündel (1.0.33) und diesem Kern: `test-eingang-urfassung.mjs` dort. ⚠ Am Tablet nicht gemessen.
+
 ## 🧾 Hilfe, Datenschutz-Datum, Bildmodell, Speicher (1.2.16, 2026-12-23)
 
 - **Hilfe und Video-Fenster** sagen jetzt, wann wirklich geprüft wird: beim ersten Öffnen, ab 61 Seiten nach einer Rückfrage (vorher „schon beim Einlesen“, falsch seit 1.2.2).

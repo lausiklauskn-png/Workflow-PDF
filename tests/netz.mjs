@@ -28,10 +28,13 @@ const STELLVERTRETER = `
   window.SbkimEmbedding = { init: async () => {}, isReady: () => true, embedPassage: async s => { window.__eingebettet.push(s); return vec(s); }, embedQuery: async s => vec(s) };
   const meta = { network: 'eigen', answering: false };
   window.SbkimRendezvous = { _prep: null, _match: null, get _meta() { return meta; },
-    configure(o) { if ('prepareCorpus' in o) this._prep = o.prepareCorpus; if ('match' in o) this._match = o.match; },
+    configure(o) { if (o.canAnswer !== undefined) this._darf = o.canAnswer; if ('prepareCorpus' in o) this._prep = o.prepareCorpus; if ('match' in o) this._match = o.match; },
     connectAndAnnounce: async () => ({ ok: true }),
     // wie der Kanon (ensureAnswerCorpus): einmal eine feste Liste aus prepareCorpus ablegen
-    enableAnswering: async function () { if (this._prep) window.SbkimMatch.setLocalCorpus(await this._prep()); meta.answering = true; return { ok: true }; },
+    enableAnswering: async function () { if (!(await this.darf())) return { ok: false, reason: 'gesperrt' }; if (window.__mitten) window.__mitten(); if (this._prep) window.SbkimMatch.setLocalCorpus(await this._prep()); meta.answering = true; return { ok: true }; },
+    darf: async function () { const f = this._darf; if (f === undefined || f === null) return true; if (typeof f !== 'function') return false; try { return (await f()) === true; } catch (_) { return false; } },
+    // eine fremde Frage samt beiden Sperr-Abfragen von Modul 23 (vor dem Suchen, vor dem Absenden); null = nichts geht hinaus
+    antwort: async function (q, waehrend) { if (!(await this.darf())) return null; const h = await this.frage(q); if (waehrend) await waehrend(); return (await this.darf()) ? h : null; },
     disableAnswering() { meta.answering = false; },
     // so beantwortet Modul 23 eine fremde Frage: match = cfg.match || SbkimMatch
     frage: async function (q) { const m = this._match || window.SbkimMatch; return m.queryLocal(q, 5); } };
@@ -121,6 +124,32 @@ try {
   h = await frage('freundlichen Grüßen Hans Meier');
   ok('A4 Netz auf öffentlich gewechselt: der Ausschnitt-Filter antwortet nichts', h.length === 0, JSON.stringify(h));
 
+  // A6 der Riegel (canAnswer): ohne „Im Netz antworten“ und bei gesperrter Hülle geht nichts hinaus, auch nicht kurz vor dem Absenden
+  const A6 = await page.evaluate(async () => {
+    const N = window.WFPNetz, R = window.SbkimRendezvous, q = 'Mietvertrag Garage', da = async w => { const h = await R.antwort(q, w); return h === null ? 'nichts' : h.length ? 'Antwort' : 'leer'; }, o = {};
+    N.aus(); N.riegeln(); o.aus = await da(); o.mycelKnopf = (await R.enableAnswering()).ok;
+    o.an = (await N.an({ mitAusschnitt: false })).ok; o.mitSchalter = await da(); o.ausWaehrend = await da(() => N.aus());
+    await N.an({ mitAusschnitt: false }); let zu = false; R.configure({ canAnswer: () => !zu });
+    o.huelleOffen = await da(); zu = true; o.huelleZu = await da(); zu = false; o.zuWaehrend = await da(() => { zu = true; }); zu = false;
+    N.aus(); o.huelleJaWirNein = await da();
+    zu = true; o.anBeiSperre = (await N.an({ mitAusschnitt: false })).ok; o.standBeiSperre = N.stand().an;
+    zu = false; await N.an({ mitAusschnitt: false }); o.nachEntsperren = await da(); N.riegeln(); zu = true; o.zuNachRiegeln = await da();
+    R.configure({ canAnswer: false }); o.unsinn = await da(); R.configure({ canAnswer: () => { throw Error('x'); } }); o.wirft = await da();
+    R.configure({ canAnswer: null }); o.huelleWeg = await da();
+    const p = N.an({ mitAusschnitt: false }); N.aus(); o.sofortAus = (await p).ok; o.danach = await da();
+    window.__mitten = () => { window.__mitten = null; N.aus(); }; o.mittenAus = (await N.an({ mitAusschnitt: false })).ok; o.mittenStand = N.stand().an || window.__meta.answering;
+    return o;
+  });
+  const A6soll = (name, felder) => ok('A6 ' + name, Object.entries(felder).every(([k, v]) => A6[k] === v), JSON.stringify(A6));
+  A6soll('ausgeschaltet: keine Antwort, auch der Knopf im Mycel-Fenster schaltet nichts ein', { aus: 'nichts', mycelKnopf: false });
+  A6soll('eingeschaltet: Antwort wie bisher', { an: true, mitSchalter: 'Antwort' });
+  A6soll('während der Suche ausgeschaltet: nichts geht hinaus', { ausWaehrend: 'nichts' });
+  A6soll('die Hülle sperrt: nichts, auch wenn sie erst während der Suche sperrt', { huelleOffen: 'Antwort', huelleZu: 'nichts', zuWaehrend: 'nichts' });
+  A6soll('das Ja der Hülle hebt unser Nein nicht auf', { huelleJaWirNein: 'nichts' });
+  A6soll('unser Ja hebt das Nein der Hülle nicht auf', { anBeiSperre: false, standBeiSperre: false, nachEntsperren: 'Antwort', zuNachRiegeln: 'nichts' });
+  A6soll('eine falsche oder abstürzende Angabe zählt als Nein, eine zurückgenommene nicht mehr', { unsinn: 'nichts', wirft: 'nichts', huelleWeg: 'Antwort' });
+  A6soll('noch beim Einschalten ausgeschaltet: aus bleibt aus', { sofortAus: false, danach: 'nichts', mittenAus: false, mittenStand: false });
+
   // A5 keine Versionssprünge
   ok('A5 die Datenbank bleibt auf Version 3', (await version(page)) === 3);
   await page.evaluate(() => window.WFPNetz.aus());
@@ -156,6 +185,10 @@ try {
   const b2 = await app.evaluate(() => ({ m: document.querySelector('[data-netz-meldung]').textContent, an: document.querySelector('[data-netz-an]').checked, gemerkt: localStorage.getItem('wfpdf_netz_v1'), stand: window.WFPNetz.stand().an }));
   ok('B einschalten ohne Mycel/Modell: ehrliche Meldung, Schalter bleibt aus, nichts gemerkt als „an“', b2.m.length > 0 && !b2.an && !b2.stand && !/"an":true/.test(b2.gemerkt || ''), JSON.stringify(b2));
   }
+  // Das echte Modul 23: der Klebstoff hat den Riegel gesetzt, bevor jemand etwas einschaltet
+  await app.waitForFunction(() => window.WFP_KNOTEN_BEREIT === true, null, { timeout: 40000 }).catch(() => {});
+  const b3 = await app.evaluate(async () => { const R = window.SbkimRendezvous; let abo = 0; R.configure({ relayClient: { subscribe: () => { abo++; return () => {}; }, publish: async () => { abo++; } } }); const e = await R.enableAnswering(); return { ok: e.ok, grund: e.reason, abo }; });
+  ok('B echtes Modul 23: ohne „Im Netz antworten“ lässt sich nichts einschalten und nichts geht hinaus', b3.ok === false && /gesperrt/i.test(b3.grund || '') && b3.abo === 0, JSON.stringify(b3));
   ok('B: keine Seitenfehler', fehler3.length === 0, fehler3.join(' | '));
   await c3.close();
 } finally { await browser.close(); srv.close(); }
