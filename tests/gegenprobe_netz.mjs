@@ -21,6 +21,12 @@ const FAELLE = [
     anker: '      m.setLocalCorpus(korpus);\n      return { ok: true', ersatz: '      return { ok: true', trifft: /A3/ },
   { name: 'öffentlich mit Seitentext', datei: N,
     anker: '    if (lauf.mitAusschnitt) {\n      const k = korpusMitAusschnitt', ersatz: '    if (true) {\n      const k = korpusMitAusschnitt', trifft: /A1/ },
+  { name: 'RIEGEL: der Klebstoff setzt ihn nicht', datei: 'assets/sbkim-init.js', anker: 'window.WFPNetz.riegeln();', ersatz: ';', trifft: /B echtes Modul 23/ },
+  { name: 'RIEGEL: sagt immer Ja', datei: N, anker: '    if (!wir()) return false;\n', ersatz: '', trifft: /A6 ausgeschaltet/ },
+  { name: 'RIEGEL: die Hülle überschreibt ihn', datei: N, anker: 'o = Object.assign({}, o, { canAnswer: darfAntworten });', ersatz: '', trifft: /A6 das Ja der Hülle/ },
+  { name: 'RIEGEL: er überschreibt die Hülle', datei: N, anker: 'fremderRiegel = o.canAnswer;', ersatz: '', trifft: /A6 die Hülle sperrt/ },
+  { name: 'RIEGEL: eine falsche Angabe zählt als Ja', datei: N, anker: "if (typeof fremderRiegel !== 'function') return false;", ersatz: "if (typeof fremderRiegel !== 'function') return true;", trifft: /A6 eine falsche/ },
+  { name: 'RIEGEL: beim Einschalten ausgeschaltet, trotzdem an', datei: N, anker: ' && lauf === dieser && dieser.beginnt;', ersatz: ';', trifft: /A6 noch beim Einschalten/ },
   { name: 'Abschnitt fehlt in den Einstellungen', datei: 'assets/app.js',
     anker: "      ${window.WFPNetz ? WFPNetz.abschnittHtml() : ''}\n", ersatz: '', trifft: /B Abschnitt/ }
 ];

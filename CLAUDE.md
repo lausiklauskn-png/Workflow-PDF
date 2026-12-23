@@ -41,7 +41,11 @@ immer das Original: Geprüft wurde die JSON-Datei, die PDF darin nie, das Dokume
   prüft niemand.
 - **Haftungsausschluss** (Klaus 2026-12-23, über die Hauptsitzung): eigener Abschnitt `#haftung` in `impressum.html` nach dem Datenschutz, Vorbild Familienakte. Der Link heißt „Impressum, Datenschutz &
   Haftung“ und steht nur noch in den Einstellungen (Klaus' Entscheidung vom selben Tag für alle Apps; ⚠ Tafel-Evolution: seit 2026-09-27 stand er auch unter der Bibliothek, `#rechtFuss`). Wer eine Funktion baut, deren Ergebnis falsch sein kann, sieht nach, ob sie dort genannt ist.
-- Version **1.2.17**, Cache **v134**, `app.js?v=95`, `eingang.js?v=10`, `sprache-texte.js?v=66`, `style.css?v=51`. Probe `tests/pruefung-original.mjs` (in `npm test`, 34 grün) · Gegenprobe
+- **Riegel am Netz:** `sbkim/23_rendezvous.js` byte-gleich aus Sage main `a759d24` (#1219, #1221; Pin in `tests/knoten.mjs`; von unserer Kette ist nur 23 neu). Modul 23 fragt `canAnswer` vor dem Suchen
+  und noch einmal kurz vor dem Absenden. `WFPNetz.riegeln()` setzt es gleich nach dem Start: Ohne „Im Netz antworten“ geht nichts hinaus, auch nicht über den Knopf im Mycel-Fenster. ⚠ Modul 23 merkt sich
+  nur eine Angabe. `riegeln` umhüllt deshalb `configure` und fragt eine fremde Angabe (Hülle) mit: Sagt einer Nein, bleibt es Nein. Die PWA selbst hat keine App-Sperre, die meldet die Hülle.
+  Modul 23 löscht beim Reparieren nur noch Eigenes; ohne `SBKIM_VORRAT_PRAEFIX` keinen Vorrat (nicht gesetzt, mit Absicht).
+- Version **1.2.17**, Cache **v134**, `app.js?v=95`, `eingang.js?v=10`, `sprache-texte.js?v=66`, `style.css?v=51`, `netz.js?v=2`, `sbkim-init.js?v=4`. Probe `tests/pruefung-original.mjs` (in `npm test`, 34 grün) · Gegenprobe
   `node tests/gegenprobe_pruefung-original.mjs` (24 von 24 gefangen).
   In der Pro-App geprüft mit deren Bündel (1.0.33) und diesem Kern: `test-eingang-urfassung.mjs` dort. ⚠ Am Tablet nicht gemessen.
 
