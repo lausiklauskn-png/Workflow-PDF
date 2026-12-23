@@ -22,7 +22,7 @@ const srv = http.createServer((q, r) => {
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
 });
 await new Promise(r => srv.listen(0, '127.0.0.1', r));
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 const page = await browser.newPage();
 const konsole = []; page.on('pageerror', e => konsole.push(String(e)));

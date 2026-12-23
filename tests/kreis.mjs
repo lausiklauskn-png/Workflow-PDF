@@ -42,7 +42,7 @@ T('Remove the cover ① and then the screw ❷ carefully.', 60, 560);
 const bytes = await pdf.save();
 
 const srv = await server();
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 try {
   const page = await browser.newPage();

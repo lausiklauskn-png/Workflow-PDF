@@ -80,7 +80,7 @@ fs.writeFileSync(path.join(TMP, 'Testformular.pdf'), bytes);
 fs.writeFileSync(path.join(TMP, 'Grauformular.pdf'), grauBytes);
 const srv = await server();
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
 const page = await ctx.newPage();
@@ -141,8 +141,8 @@ try {
   ok('Vorschläge sind orange gestrichelt markiert', await page.locator('.feld.ki').count() === off.length);
 
   // 3. KI erkennen (gestellte Antwort)
-  await page.evaluate(() => { const w = window.__wfpdf; w.EINST.anbieter = 'anthropic'; w.EINST.schluessel.anthropic = 'sk-test'; w.EINST.kiOk.anthropic = true; w.einstSpeichern(); });
-  await page.click('#edErkennen'); await page.click('[data-ki]');
+  await page.evaluate(() => { const w = window.__wfpdf; w.EINST.anbieter = 'anthropic'; w.EINST.schluessel.anthropic = 'sk-test'; w.einstSpeichern(); });
+  await page.click('#edErkennen'); await page.click('[data-ki]'); await page.click('.dlg [data-j]');   // gefragt wird bei jedem Auftrag (1.2.14)
   await page.waitForFunction(() => window.__wfpdf.S.doc.fields.some(f => f.herkunft === 'ki'), null, { timeout: 30000 });
   await page.waitForFunction(() => !document.querySelector('.fortschritt'));
   F = await page.evaluate(() => window.__wfpdf.S.doc.fields);
@@ -370,7 +370,7 @@ try {
 
   // 11. KI mit nummerierten Kandidaten
   kiNummern = true; kiBild = null; kiVerz = 2500;
-  await page.click('#edErkennen'); await page.click('[data-ki]');
+  await page.click('#edErkennen'); await page.click('[data-ki]'); await page.click('.dlg [data-j]');   // gefragt wird bei jedem Auftrag (1.2.14)
   await page.waitForSelector('.fortschritt.laeuft', { timeout: 10000 });
   const w0 = await page.evaluate(() => parseFloat(document.querySelector('.fortschritt i').style.width));
   await page.waitForTimeout(1600);

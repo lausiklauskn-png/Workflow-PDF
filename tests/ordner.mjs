@@ -68,7 +68,7 @@ for (const [n, t, s, f] of DATEIEN) { const b = await teil(t, s, f); ORIG[n.repl
 
 const srv = await server();
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 }, acceptDownloads: true });
 const page = await ctx.newPage();

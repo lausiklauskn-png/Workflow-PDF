@@ -49,7 +49,7 @@ const srv = await new Promise(res => { const s = http.createServer((q, r) => {
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
 }); s.listen(0, '127.0.0.1', () => res(s)); });
 const url = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await pw.chromium.launch(exe ? { executablePath: exe } : {});
 const seite = async (sprache, html, fassung) => {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });

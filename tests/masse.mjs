@@ -49,7 +49,7 @@ function server() {
   });
   return new Promise(res => s.listen(0, '127.0.0.1', () => res(s)));
 }
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(Object.assign(exe ? { executablePath: exe } : {}, { args: ['--enable-precise-memory-info'] }));
 const hb = await handbuch(), sc = await scans(browser);
 const srv = await server();

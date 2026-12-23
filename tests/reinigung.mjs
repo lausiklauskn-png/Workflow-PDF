@@ -129,7 +129,7 @@ const srv = await new Promise(res => { const s = http.createServer((q, r) => {
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
 }); s.listen(0, '127.0.0.1', () => res(s)); });
 const url = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await pw.chromium.launch(exe ? { executablePath: exe } : {});
 try {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 } });
@@ -172,7 +172,7 @@ try {
   // ungemessen (Gegenprobe 2026-10-14, Fall „Chrome-Übersetzen wird nicht gereinigt": gestolpert statt gemeldet).
   const haltKnopf = async knopf => { if (await page.evaluate(() => !!document.querySelector('.dlg [data-ki-halt]'))) await page.click('.dlg:has([data-ki-halt]) ' + knopf); };
   const halteDa = () => page.waitForFunction(() => !!document.querySelector('.dlg [data-ki-halt]'), null, { timeout: 30000 }).then(() => true, () => false);
-  const uebersetzen = async (name, erstesMal) => {
+  const uebersetzen = async name => {
     await page.evaluate(() => { window.__wfpdf.S.aktOrdner = 'alle'; });
     await page.click('.ordner-chip[data-o="alle"]');
     await page.click('[data-ueb]'); await page.waitForSelector('.dlg [data-dok]');
@@ -180,12 +180,13 @@ try {
     await page.locator('.dlg [data-dok]').nth(idx).check();
     await page.selectOption('.dlg [data-von]', 'de'); await page.selectOption('.dlg [data-nach]', 'en');
     await page.click('.dlg [data-weg="ki"]');
-    if (erstesMal) { await page.waitForFunction(() => /Text an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || '')); await page.click('.dlg [data-j]'); }
+    // ohne Maske fragt jeder Auftrag (1.2.14)
+    await page.waitForFunction(() => /Text ohne Maske an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || '')); await page.click('.dlg [data-j]');
   };
   const textAnfragen = () => anfragen.filter(b => !JSON.stringify(b).includes('image_url')).map(b => b.messages[1].content).join('\n');
 
   // 1 · Abbrechen: nichts geht hinaus
-  await uebersetzen('Abbruch', true);
+  await uebersetzen('Abbruch');
   const halt1 = await halteDa();
   ok('Übersetzen über die KI hält an, sobald versteckter Text da ist', halt1, await dlgText());
   ok('… und bis dahin ist NICHTS an die KI gegangen', anfragen.length === 0, anfragen.length);
@@ -213,7 +214,7 @@ try {
   ok('der Halt: „Ohne ihn senden" gibt ja und vermerkt das Stück', hJa.ok === true && Array.isArray(hJa.v) && hJa.v.length === 1 && hJa.v[0].weg === 'probe' && hJa.v[0].seite === 2, hJa);
 
   // 2 · Ohne ihn senden
-  await uebersetzen('Versteckt', false);
+  await uebersetzen('Versteckt');
   ok('zweiter Lauf: der Halt kommt wieder (einmal je Sendevorgang)', await halteDa());
   await haltKnopf('[data-j]');
   await page.waitForFunction(() => /Übersetzung fertig/.test(document.querySelector('.dlg h2')?.textContent || ''), null, { timeout: 60000 }).catch(() => {});
@@ -244,7 +245,7 @@ try {
 
   // 4 · Gegenrichtung: sauberes PDF ohne Halt
   const vorher = anfragen.length;
-  await uebersetzen('Sauber', false);
+  await uebersetzen('Sauber');
   await page.waitForFunction(() => /Übersetzung fertig/.test(document.querySelector('.dlg h2')?.textContent || '') || document.querySelector('.dlg [data-ki-halt]'), null, { timeout: 60000 }).catch(() => {});
   ok('sauberes PDF: kein Halt, die Übersetzung läuft durch', !(await page.evaluate(() => !!document.querySelector('.dlg [data-ki-halt]'))) && anfragen.length > vorher);
   ok('… und kein Vermerk', await page.evaluate(async id => { const d = await WFP.DB.get('docs', id); return !d.kiEntfernt; }, ids.Sauber));
@@ -279,8 +280,8 @@ try {
   const bilderVorher = anfragen.filter(b => JSON.stringify(b).includes('image_url')).length;
   await page.evaluate(id => window.__wfpdf.dlg.erkennenDialog([id]), ids.Versteckt);
   await page.click('.dlg [data-ki]');
-  await page.waitForFunction(() => /Seiten an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
-  if (await page.evaluate(() => /Seiten an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || ''))) await page.click('.dlg [data-j]');
+  await page.waitForFunction(() => /Seiten als Bild an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  if (await page.evaluate(() => /Seiten als Bild an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || ''))) await page.click('.dlg [data-j]');
   ok('Felder erkennen hält ebenfalls an, bevor das Bild hinausgeht', await halteDa() && anfragen.filter(b => JSON.stringify(b).includes('image_url')).length === bilderVorher);
   await haltKnopf('[data-j]');
   const t0 = Date.now(); while (anfragen.filter(b => JSON.stringify(b).includes('image_url')).length === bilderVorher && Date.now() - t0 < 30000) await page.waitForTimeout(200);

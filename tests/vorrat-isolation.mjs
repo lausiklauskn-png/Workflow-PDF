@@ -3,6 +3,7 @@
    Gemessen am ECHTEN sw.js in Chromium: vorher werden fremde Vorräte (Private Brain, BookLedger, Sage), die
    eigenen bleibenden Vorräte (Modell, transformers-cache, geteilte Dateien) und zwei alte eigene Schalen angelegt.
    Nach der Aktivierung: fremde und bleibende Vorräte samt Inhalt da, alte eigene Schalen weg, neue Schale da.
+   Dazu der ⟳-Knopf in der echten App (1.2.14): er löschte ALLE Vorräte und meldete ALLE Worker der Adresse ab.
    Ohne Browser: der Quelltext trägt den Präfix-Riegel. WURZEL=<pfad> misst eine andere Kopie (Gegenprobe). */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -25,12 +26,14 @@ const typ = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css'
 const srv = await new Promise(res => { const s = http.createServer((q, r) => {
   let p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
   if (p === '/probe.html') { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<!doctype html><title>Vorratsprobe</title>'); return; }
+  if (/^\/(nachbar|Workflow-PDF-Pro)\/sw\.js$|^\/nachbar-wurzel\.js$/.test(p)) { r.writeHead(200, { 'Content-Type': 'text/javascript' }); r.end('/* erfundener Nachbar */'); return; }
+  p = p.replace(/^\/Workflow-PDF\//, '/');
   if (p.endsWith('/')) p += 'index.html';
   const f = path.join(WURZEL, p); if (!f.startsWith(WURZEL) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
 }); s.listen(0, '127.0.0.1', () => res(s)); });
 const url = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', process.env.CHROMIUM].find(p => p && fs.existsSync(p));
+const exe = [process.env.WFP_CHROMIUM || process.env.CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(p => p && fs.existsSync(p));
 let browser = null;
 try { browser = await chromium.launch(exe ? { executablePath: exe } : {}); } catch (e) { console.log('  ⊘ Browser nicht lauffähig: ' + e.message); }
 if (browser) {
@@ -59,6 +62,26 @@ if (browser) {
   for (const n of BLEIBT) ok('eigener bleibender Vorrat bleibt: ' + n, stand.keys.includes(n) && stand.inhalt[n] === 'Inhalt von ' + n, stand.inhalt[n]);
   for (const n of ALT) ok('eigene alte Schale weg: ' + n, !stand.keys.includes(n), stand.keys);
   ok('die aktuelle Schale ' + cacheVersion + ' ist da', stand.keys.includes(cacheVersion), stand.keys);
+
+  // ⟳ in der echten App, wie auf github.io in einem Unterordner: drei Nachbarn mit eigenem Worker, einer davon mit fast gleichem Namen, einer für die ganze Adresse
+  const ctx = await browser.newContext(), app = await ctx.newPage(); await app.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await app.goto(url + 'Workflow-PDF/index.html'); await app.waitForFunction(() => window.__wfpdf);
+  const alle = [...FREMD, ...BLEIBT, ...ALT, cacheVersion], WORKER = [['/nachbar/sw.js', '/nachbar/'], ['/Workflow-PDF-Pro/sw.js', '/Workflow-PDF-Pro/'], ['/nachbar-wurzel.js', '/']];
+  await app.evaluate(async ({ alle, WORKER }) => {
+    for (const n of alle) await (await caches.open(n)).put('./nachweis', new Response('Inhalt von ' + n));
+    for (const [u, scope] of WORKER) await navigator.serviceWorker.register(u, { scope });
+    await navigator.serviceWorker.register('sw.js');
+  }, { alle, WORKER });
+  const worker = () => app.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => new URL(r.scope).pathname).sort());
+  const vorher = await worker(); ok('⟳: vorher sind alle vier Worker angemeldet', vorher.length === 4 && vorher.includes('/Workflow-PDF/'), vorher);
+  await Promise.all([app.waitForNavigation({ timeout: 20000 }), app.click('#btnNeu')]); await app.waitForFunction(() => window.__wfpdf);
+  const da = await app.evaluate(async alle => { const o = {}; for (const n of alle) o[n] = (await caches.has(n)) ? await (await (await caches.open(n)).match('./nachweis'))?.text() || null : null; return o; }, alle);
+  const nachher = await worker();
+  ok('⟳: die Vorräte der Nachbarn bleiben samt Inhalt', FREMD.every(n => da[n] === 'Inhalt von ' + n), da);
+  ok('⟳: Sprachmodelle und geteilte Dateien bleiben', BLEIBT.every(n => da[n] === 'Inhalt von ' + n), da);
+  ok('⟳: die eigenen Programmdateien sind weg', [...ALT, cacheVersion].every(n => da[n] === null), da);
+  ok('⟳: die Worker der Nachbarn bleiben', ['/', '/Workflow-PDF-Pro/', '/nachbar/'].every(n => nachher.includes(n)), nachher);
+  ok('⟳: der eigene Worker ist abgemeldet', !nachher.includes('/Workflow-PDF/'), nachher);
   await browser.close();
 }
 srv.close();

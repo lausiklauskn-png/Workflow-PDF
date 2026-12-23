@@ -79,7 +79,7 @@ const srv = await new Promise(res => { const s = http.createServer((q, r) => {
 }); s.listen(0, '127.0.0.1', () => res(s)); });
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
 let pw; try { pw = await import('playwright-core'); } catch (_) {}
-const exe = [process.env.CHROMIUM, '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].filter(Boolean).find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || process.env.CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].filter(Boolean).find(fs.existsSync);
 let browser;
 try { browser = await pw.chromium.launch(exe ? { executablePath: exe } : {}); }
 catch (e) { console.log('  ⊘ nicht lauffähig: kein Browser (' + String((e && e.message) || e).split('\n')[0] + ')'); srv.close(); process.exit(2); }

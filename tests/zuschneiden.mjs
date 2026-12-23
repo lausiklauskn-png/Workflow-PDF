@@ -41,7 +41,7 @@ function server() {
   });
   return new Promise(res => s.listen(0, '127.0.0.1', () => res(s)));
 }
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 let browser;
 try { browser = await chromium.launch(exe ? { executablePath: exe } : {}); } catch (e) { console.log('⊘ nicht lauffähig: kein Browser — ' + e.message.split('\n')[0]); process.exit(2); }
 const srv = await server();

@@ -22,6 +22,34 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🎭 Maske vor der KI-Übersetzung, Frage bei jedem Auftrag (1.2.14, 2026-12-22)
+
+Klaus erwartet bei der KI-Übersetzung „natürlich mit Maske“. Der Kern hat keine eigene Maske, er bietet der Hülle einen Anschluss:
+- **`WFP.kiMaske = { verdecken: async (texte, info) → { texte, zurueck(antworten) → texte, sperre } }`** (Beschreibung bei `kiUebersetzer` in uebersetzung.js; die Hülle setzt
+  es, bevor der Dialog aufgeht). `info` = `{ zweck: 'seite' | 'gegenprobe' | 'eintraege', dok: Kennung des ORIGINALS, von, nach, felder }`; `felder` nur bei `eintraege`,
+  je Text `{ label, typ, teil: 'label' | 'wert' }`, am Rückweg mit der Beschriftung des Originals. Ein Name allein in einem Feld verrät sich sonst nicht.
+- Ist sie da, geht **nur der verdeckte Text** hinaus (Seiten, Gegenprobe, Felder, Rückweg der Einträge). Sperrt sie, wirft sie oder passt ihre Antwort nicht: es geht nichts hinaus,
+  der Grund steht im Bericht. ⚠ **Nie auf Klartext zurückfallen.** Platzhalter stehen in ⟦ ⟧ und werden je Absatz gezählt: fehlt einer, ist einer doppelt oder erfunden, wird dieser
+  Absatz einmal allein neu gefragt; hilft das nicht, bleibt er im Original, und der Bericht nennt die Zahl (`stat.maskeOhne`). Wirft `zurueck`, wird die Seite nicht gespeichert.
+- **Ohne Anschluss** (Web-Version): am Knopf steht „· ohne Maske“, gefragt wird bei **jedem** Auftrag. ⚠ Tafel-Evolution, benannt: bis 1.2.13 je Anbieter einmal für immer
+  (`kiOk['ue:…']`, `kiOk[anbieter]` gelten nicht mehr). Mit Maske steht „· verdeckt“, gefragt wird je Anbieter einmal (`kiOk['uem:…']`).
+- **„Mit KI erkennen“** schickt Bilder, die lassen sich nicht verdecken: je Auftrag eine Frage („gehen als Bild unverdeckt an …“). Die Rückfrage bei verstecktem Text bleibt.
+- **Sprache von außen:** `uebersetzenDialog(ids, false, { nach, von })` nimmt Kürzel oder Namen (`UE.sprachCode`); unbekannt → gesagt, nicht geraten. Gilt nur für diesen Auftrag,
+  `EINST.ueNach` bleibt.
+- ⚠ „Mit Chrome übersetzen“ geht weiter unverdeckt an Google (steht am Knopf). ⚠ `uebersetzung.js` ist geändert → in den WorkFlohs neu kopieren; ohne `cfg.maske` ändert sich dort nichts.
+- **↩ Einträge ins Original:** die Knöpfe gehen sofort; vorher warteten sie auf die Prüfung des Browser-Übersetzers, ein früher Tipp ging verloren (die CI fand es).
+- **Speicherloch zu:** `_gerendert` in app.js war eine `Map` mit der Seite als Schlüssel und hielt jede ersetzte Seite samt Blatt fest (in der Pro-Hülle gemessen: 300 Breitenänderungen,
+  1,1 → 7,6 GB). Jetzt `WeakMap`. ⚠ **Nie etwas dauerhaft nach Seiten-Elementen ablegen.** Probe `tests/speicher.mjs` (zählt, welche alten Seiten nach dem Aufräumen des Browsers noch
+  leben) · Gegenprobe `node tests/gegenprobe_speicher.mjs`.
+- **⟳ löscht nur noch Eigenes:** der Knopf nahm ALLE Vorräte und ALLE Service Worker der Adresse `lausiklauskn-png.github.io` weg, also auch die der Nachbar-Apps (deren
+  Offline-Dateien, geteilte Belege, Modelle). Jetzt nur Namen mit `workfloh-pdf-v` und den Worker mit genau unserem Bereich; Sprachmodelle und eben geteilte Dateien bleiben.
+  Dokumente waren nie betroffen. Probe `tests/vorrat-isolation.mjs` · Gegenprobe `node tests/gegenprobe_vorrat-isolation.mjs` (8 Fälle).
+- **Lesekern nachgezogen** (nur `paddle-leser.js`, byte-gleich aus Workflow-PDF-Pro, Commit in `lesekern-herkunft.json`): „Genau“ hing in der Windows-App 120 s, weil ein Worker, den ein
+  Worker startet, dort die Dateien der App nicht erreicht; die Rechenfäden bekommen ihre Datei jetzt als Blob. Web-Version unverändert (ein Faden). Probe `tests/lesekern.mjs` E stellt es
+  nach (Kopfzeilen wie dort, Anfragen solcher Worker hängen) · Gegenprobe `NUR_FALL="Rechenfäden" node tests/gegenprobe_stapel.mjs`.
+- Version **1.2.14**, Cache **v131**, `app.js?v=92`, `uebersetzung.js?v=15`, `sprache-texte.js?v=63`, `paddle-leser.js?v=3`, `impressum.html` Abschnitte 4 und 4a. Probe `tests/ki-maske.mjs` (in `npm test`,
+  `NUR_TEIL=A|B|C|D`) · Gegenprobe `node tests/gegenprobe_ki-maske.mjs` (42 Fälle, 42 gefangen). ⚠ KI und Maske sind gestellt; ob eine echte KI die Platzhalter treu übernimmt, ist nicht gemessen.
+
 ## 🕸 Mycel-Fenster aus Sage nachgezogen: KI-Richter nur mit Maske, Handy-Ränder (1.2.13, 2026-12-22)
 
 - `sbkim/23_rendezvous_ui.js` und `vendor/sbkim/04_match.js` byte-gleich aus Sage-Protokol main `3dd85dd` (Bau 04.K, #1204/#1205); Pins in `tests/knoten.mjs` und `tests/bedeutung.mjs`.

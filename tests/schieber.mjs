@@ -27,7 +27,7 @@ const srv = await new Promise(res => {
   s.listen(0, '127.0.0.1', () => res(s));
 });
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 
 /* Lage einer Leiste und ihres Schiebers — so, wie man sie sieht. */

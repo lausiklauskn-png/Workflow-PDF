@@ -165,7 +165,7 @@ pruefe('zu kurze Nummer (2 Ziffern) wird nicht genommen', !k.nummern.some(n => n
       const f = path.join(wurzel, p); if (!f.startsWith(wurzel) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
       r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
     }); s.listen(0, '127.0.0.1', () => res(s)); });
-    const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium/chrome-linux/chrome'].find(fs.existsSync);
+    const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
     const browser = await pw.chromium.launch(exe ? { executablePath: exe } : {});
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await ctx.newPage();

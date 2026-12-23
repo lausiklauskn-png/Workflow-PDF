@@ -15,14 +15,17 @@ const WURZEL = process.env.WURZEL || path.resolve(path.dirname(fileURLToPath(imp
 let gruen = 0, rot = 0;
 const ok = (name, bed, info) => { if (bed) { gruen++; console.log('  ✓ ' + name); } else { rot++; console.log('  ✗ ROT: ' + name + (info !== undefined ? ' → ' + JSON.stringify(info).slice(0, 800) : '')); } };
 const typ = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.pdf': 'application/pdf', '.onnx': 'application/octet-stream', '.txt': 'text/plain' };
+// Wie die Windows-App: eigene COOP/COEP-Kopfzeilen auf allen Antworten; Worker, die ein Worker startet, bekommen die Dateien der App nie (die Anfrage hängt)
+let wieWindows = false, gehaengt = 0;
 const srv = http.createServer((q, r) => {
+  if (wieWindows) { r.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); r.setHeader('Cross-Origin-Embedder-Policy', 'credentialless'); if (q.headers['sec-fetch-dest'] === 'worker' && /ort-wasm/.test(q.url)) { gehaengt++; return; } }
   let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(WURZEL, p); if (!f.startsWith(WURZEL) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
   r.writeHead(200, { 'Content-Type': typ[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
 });
 await new Promise(res => srv.listen(0, '127.0.0.1', res));
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 let browser;
 try { browser = await chromium.launch(exe ? { executablePath: exe } : {}); } catch (e) { console.log('  ⊘ nicht lauffähig: kein Browser (' + e.message.split('\n')[0] + ')'); srv.close(); process.exit(0); }
 const page = await browser.newPage();
@@ -144,6 +147,22 @@ try {
     // das Geradeziehen reicht bis 4°: was darüber hinausgeht, muss PaddleOCR selbst wissen
     if (s[6.5]) ok(`genau: 6,5° schief (mehr, als die Seite gerade gezogen wird): Winkel ${s[6.5].winkel && s[6.5].winkel.toFixed(1)}°`, Math.abs(s[6.5].winkel - 6.5) < 0.6, s[6.5]);
   }
+
+  console.log('— E „Genau“ mit mehreren Rechenfäden wie in der Windows-App (Workflow-PDF-Pro, 22.12.2026: hing 120 s)');
+  wieWindows = true; const iso = await browser.newPage(); iso.on('pageerror', e => fehler.push(String(e)));
+  await iso.goto(URL0); await iso.waitForFunction(() => window.__wfpdf && window.WFPLesekern && window.WFPPaddleLeser);
+  const e = await iso.evaluate(async () => {
+    window.WFPLesekern.waehlen('genau');
+    await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'vendor/tesseract/tesseract.min.js'; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+    const abs = u => new URL(u, location.href).href, w = await window.Tesseract.createWorker('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' });
+    const c = document.createElement('canvas'); c.width = 900; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 200); x.fillStyle = '#111'; x.font = '34px sans-serif'; x.fillText('Kündigung zum 31.03.2027', 40, 90);
+    const t0 = performance.now(), d = await Promise.race([w.recognize(c, {}, { blocks: true, text: true }).then(r => r.data.text), new Promise(r => setTimeout(() => r('hängt'), 40000))]);
+    return { text: d, ms: Math.round(performance.now() - t0), isoliert: self.crossOriginIsolated, faeden: Math.min(4, (navigator.hardwareConcurrency || 2) - 1), st: window.WFPLesekern.stand };
+  });
+  console.log(`    ${e.ms} ms · ${e.faeden} Rechenfäden`);
+  if (e.faeden < 2) console.log('  ⊘ nicht messbar: dieser Rechner hat zu wenige Kerne für mehrere Rechenfäden');
+  else ok('„Genau“ liest auch dort, ohne zu hängen und ohne Ersatz; kein Rechenfaden holt die Datei der App', e.isoliert && /Kündigung/.test(e.text) && e.st.paddle >= 1 && !e.st.ersatz && gehaengt === 0, { e, gehaengt });
+  await iso.close(); wieWindows = false;
   ok('keine Seitenfehler', !fehler.length, fehler);
 } catch (e) { rot++; console.log('  ✗ ROT: Probe abgebrochen → ' + (e && e.stack || e)); }
 finally { await browser.close(); srv.close(); }

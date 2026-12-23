@@ -115,7 +115,7 @@ fs.writeFileSync(path.join(ORD, 'Hausregeln.pdf'), await russisch());
 fs.writeFileSync(path.join(TMP, 'Lang.pdf'), await lang(6));
 const srv = await server();
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 fs.writeFileSync(path.join(TMP, 'Scan.pdf'), await scan(browser));
 const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1100, height: 900 } });
@@ -284,7 +284,7 @@ try {
   await page.locator('.dlg [data-dok]').nth(idx).check();
   await page.selectOption('.dlg [data-von]', 'ru'); await page.selectOption('.dlg [data-nach]', 'en');
   await page.click('.dlg [data-weg="ki"]');
-  await page.waitForFunction(() => /Text an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || ''));
+  await page.waitForFunction(() => /Text ohne Maske an die KI senden/.test(document.querySelector('.dlg h2')?.textContent || ''));
   ok('KI: vor dem ersten Senden wird gefragt, nichts ist bis dahin gesendet', mistral.length === 0);
   await page.click('.dlg [data-n]');
   await page.waitForTimeout(300);

@@ -92,7 +92,7 @@ ok('Erinnerung: „Später" gewählt → nein', SI.erinnernNoetig(3, null, true,
 console.log('B · im Browser');
 let chromium = null;
 try { ({ chromium } = await import('playwright-core')); } catch (_) {}
-const exe = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(fs.existsSync);
+const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync);
 if (!chromium) { console.log('  ⊘ nicht lauffähig: playwright-core fehlt'); console.log(`\n${gruen} grün · ${rot} ROT`); process.exit(rot ? 1 : 2); }
 
 const srv = await new Promise(res => {
