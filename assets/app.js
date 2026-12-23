@@ -3278,7 +3278,7 @@
       return out;
     } catch (e) { fb.zu(); console.error(e); toast('⚠️ Aufteilen fehlgeschlagen: ' + (e.message || e) + ' — das Original ist unverändert.'); return null; }
   }
-  const maskeWort = () => ' · ' + (kiMaske() ? 'verdeckt' : 'ohne Maske');
+  const maskeWort = () => ' · ' + (UE.maskeFehlt(kiMaske()) ? 'gesperrt' : kiMaske() ? 'verdeckt' : 'ohne Maske');
   /* opt.nach / opt.von: vorgewählte Sprache von außen (Copilot), Kürzel oder Name. Sie gilt nur für diesen Auftrag, die gemerkte Wahl bleibt. */
   async function uebersetzenDialog(ids, alleGewaehlt, opt) {
     opt = opt || {};
@@ -3314,7 +3314,7 @@
       <button class="wahl" data-weg="browser"><b>📱 Übersetzer im Browser</b><span data-bstat>prüfe …</span></button>
       <button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos, ohne Schlüssel und ohne Kontingent. Die App zeigt den Text jeder Seite unten an, du tippst einmal in Chrome ⋮ → „Übersetzen" — danach läuft es Seite für Seite von selbst. Der Text geht dabei an Google.${matchMedia('(display-mode: standalone)').matches ? ' Die App läuft gerade im eigenen Fenster — dort fehlt „Übersetzen" oft. Dann „' + chromeKnopf() + '" (darunter)' + (teilenWeg() ? ': im Teilen-Fenster Chrome wählen, dort öffnet sich derselbe Übersetzer. Zurück in der App oben ⟳ tippen.' : ': derselbe Übersetzer öffnet sich in Chrome.') : ''}</span></button>
       ${matchMedia('(display-mode: standalone)').matches ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
-      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? kiMaske() ? `Der Text jeder Seite (nicht das Bild) geht verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt. Kostet je Seite, abgerechnet über deinen Schlüssel.` : `Der Text jeder Seite (nicht das Bild) geht unverdeckt an ${h(a.label)}, mit allen Namen und Nummern darin. Kostet je Seite, abgerechnet über deinen Schlüssel. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
+      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? UE.maskeFehlt(kiMaske()) ? UE.OHNE_MASKE : kiMaske() ? `Der Text jeder Seite (nicht das Bild) geht verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt. Kostet je Seite, abgerechnet über deinen Schlüssel.` : `Der Text jeder Seite (nicht das Bild) geht unverdeckt an ${h(a.label)}, mit allen Namen und Nummern darin. Kostet je Seite, abgerechnet über deinen Schlüssel. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
       <details class="ue-mess"><summary>🔎 Messen: was kann dieses Gerät?</summary><div data-mess class="hinweis">Tippen auf „Jetzt messen".</div><button class="knopf klein" data-messen>Jetzt messen</button></details>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (dl, zu) => {
       const gewaehlt = () => docs.filter(d => { const c = dl.querySelector(`[data-dok="${CSS.escape(d.id)}"]`); return c && c.checked; });
@@ -3380,6 +3380,7 @@
     }
     if (zu) zu();
     if (!kiBereit()) { einstellungen(); return null; }
+    if (UE.maskeFehlt(kiMaske())) { toast(UE.OHNE_MASKE); return null; }   // gar nicht erst fragen; der Riegel selbst sitzt beim Senden (kiUebersetzer)
     const a = ER.ANBIETER[EINST.anbieter], maske = kiMaske(), okKey = 'uem:' + EINST.anbieter;   // mit Maske je Anbieter einmal, ohne Maske bei JEDEM Auftrag
     if (!maske) {
       if (!await frage('Text ohne Maske an die KI senden?', `<p>Der Text geht <b>ohne Maske</b> an <b>${h(a.label)}</b> (Verarbeitung: ${h(a.region)}) und wird dort übersetzt. Namen, Anschriften und Nummern gehen im Klartext mit. Abgerechnet wird über deinen Schlüssel.</p>${JE_AUFTRAG}`, 'Ohne Maske senden')) return null;
@@ -3433,7 +3434,7 @@
       ${opt.chromeTab ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nach])}. Die ausgefüllte Kopie liegt danach in der Bibliothek.</p>` : ''}
       <button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos. Die Einträge erscheinen unten, du tippst in Chrome ⋮ → „Übersetzen" und wählst ${h(UE.NAME_DE[nach])}. Der Text geht dabei an Google.${fenster ? ' Die App läuft gerade im eigenen Fenster — dort gibt es ⋮ → „Übersetzen" nicht. Dann „' + chromeKnopf() + '" (darunter): dieselben Einträge öffnen sich in Chrome.' : ''}</span></button>
       ${fenster ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
-      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? kiMaske() ? `Nur die Einträge (nicht die Seiten) gehen verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt.` : `Nur die Einträge (nicht die Seiten) gehen unverdeckt an ${h(a.label)}. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn einzutragen.'}</span></button>
+      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? UE.maskeFehlt(kiMaske()) ? UE.OHNE_MASKE : kiMaske() ? `Nur die Einträge (nicht die Seiten) gehen verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt.` : `Nur die Einträge (nicht die Seiten) gehen unverdeckt an ${h(a.label)}. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn einzutragen.'}</span></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, async (dl, zu) => {
       dl.querySelector('[data-x]').onclick = zu;
       if (dl.querySelector('[data-tabreihe]')) chromeTabKnoepfe(dl.querySelector('[data-tabreihe]'), () => ({ rueck: id }));

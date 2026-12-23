@@ -35,9 +35,13 @@ Zwei Funde der Familienakte, die den Kern eingebettet benutzt:
   gemeinsamem Verzeichnis und lose Zeichnungen erkannt. Die Option `unberuehrt` des Anschlusses wertet Fassung 9 nicht mehr aus, sie entscheidet selbst.
   Übernehmen: `node tools/pdf-rein-uebernehmen.mjs <Pro-Pfad> <Commit>` (Baustein, Pin und die Proben ohne Hülle: `tests/pdf-rein-faelle.mjs`, `tests/pdf-rein-laden.mjs`,
   `tests/gegenprobe_pdf-rein-faelle.mjs`, 61 Fälle; nie in den Kopien ändern). Der Läufer dafür ist `tests/hilfe/knapp-test.mjs`. Braucht `pdftotext` (in der CI `poppler-utils`).
+- **Riegel für Hüllen mit Maske:** Setzt die Hülle `WFP.kiMaskePflicht = true` (genau `true`) und ist keine brauchbare `WFP.kiMaske.verdecken` da, geht kein Text an eine KI: Seiten,
+  Gegenprobe, Felder, Rückweg der Einträge. Geprüft in `frage1` unmittelbar vor jedem Senden (auch bei jeder Wiederholung), also auch, wenn die Maske erst nach der Bestätigung fehlt.
+  Am Knopf steht „· gesperrt“. Ohne den Schalter ändert sich nichts. ⚠ **Nicht erfasst**, weil dort Bilder oder Chrome im Spiel sind: „Mit KI erkennen“ (Seite als Bild), „Mit ChatGPT
+  übersetzen“ im Scanner (Bild), „Mit Chrome übersetzen“ (Text geht an Google). Der KI-Richter ist ohnehin aus (`richter-sperre.js`). Probe `tests/ki-maske.mjs` A und E.
 - **Werkzeugleisten loslassen:** `schieber.js` hielt jede ersetzte Leiste des Editors über seinen `resize`-Zuhörer fest (klein, ohne Bild). `beobachte` gibt sie jetzt frei. ⚠ Die Datei geht
   byte-1:1 in die WorkFlohs, dort neu kopieren. Gemessen in `tests/speicher.mjs`.
-- Version **1.2.15**, Cache **v132**, `app.js?v=93`, `schieber.js?v=2`, `pdf-rein-anschluss.js?v=3`, `pro-pdf-rein.js?v=2`. Probe `tests/fremde-huelle.mjs` (in `npm test`) · Gegenprobe `node tests/gegenprobe_fremde-huelle.mjs` (6 Fälle).
+- Version **1.2.15**, Cache **v132**, `app.js?v=93`, `schieber.js?v=2`, `pdf-rein-anschluss.js?v=3`, `pro-pdf-rein.js?v=2`, `uebersetzung.js?v=16`, `sprache-texte.js?v=64`. Probe `tests/fremde-huelle.mjs` (in `npm test`) · Gegenprobe `node tests/gegenprobe_fremde-huelle.mjs` (6 Fälle).
 
 ## 🎭 Maske vor der KI-Übersetzung, Frage bei jedem Auftrag (1.2.14, 2026-12-22)
 
