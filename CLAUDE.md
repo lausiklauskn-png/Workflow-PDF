@@ -38,6 +38,9 @@ Klaus erwartet bei der KI-Übersetzung „natürlich mit Maske“. Der Kern hat 
   `EINST.ueNach` bleibt.
 - ⚠ „Mit Chrome übersetzen“ geht weiter unverdeckt an Google (steht am Knopf). ⚠ `uebersetzung.js` ist geändert → in den WorkFlohs neu kopieren; ohne `cfg.maske` ändert sich dort nichts.
 - **↩ Einträge ins Original:** die Knöpfe gehen sofort; vorher warteten sie auf die Prüfung des Browser-Übersetzers, ein früher Tipp ging verloren (die CI fand es).
+- **Speicherloch zu:** `_gerendert` in app.js war eine `Map` mit der Seite als Schlüssel und hielt jede ersetzte Seite samt Blatt fest (in der Pro-Hülle gemessen: 300 Breitenänderungen,
+  1,1 → 7,6 GB). Jetzt `WeakMap`. ⚠ **Nie etwas dauerhaft nach Seiten-Elementen ablegen.** Probe `tests/speicher.mjs` (zählt, welche alten Seiten nach dem Aufräumen des Browsers noch
+  leben) · Gegenprobe `node tests/gegenprobe_speicher.mjs`.
 - **⟳ löscht nur noch Eigenes:** der Knopf nahm ALLE Vorräte und ALLE Service Worker der Adresse `lausiklauskn-png.github.io` weg, also auch die der Nachbar-Apps (deren
   Offline-Dateien, geteilte Belege, Modelle). Jetzt nur Namen mit `workfloh-pdf-v` und den Worker mit genau unserem Bereich; Sprachmodelle und eben geteilte Dateien bleiben.
   Dokumente waren nie betroffen. Probe `tests/vorrat-isolation.mjs` · Gegenprobe `node tests/gegenprobe_vorrat-isolation.mjs` (8 Fälle).
