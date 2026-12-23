@@ -37,7 +37,9 @@ immer das Original: Geprüft wurde die JSON-Datei, die PDF darin nie, das Dokume
 - Beginnt die Datei eines Dokuments nicht wie eine PDF, ist sie nie „sauber“; der Bericht sagt, dass ihre Seiten nicht geprüft wurden.
 - **Benannte Grenzen, nicht geändert:** `quelle: 'uebersetzung'` oder `'teil'` in einer fremden Datei: Das Dokument trägt gar keine Prüfmarke · Seiten, die an ein schon geprüftes Dokument angehängt
   werden: Der alte Befund bleibt stehen · Feldinhalte aus einem Arbeitsstand prüft niemand.
-- Version **1.2.17**, Cache **v134**, `app.js?v=95`, `eingang.js?v=10`, keine neuen Oberflächentexte. Probe `tests/pruefung-original.mjs` (in `npm test`, 28 grün; mit dem alten Kern 21 rot) · Gegenprobe
+- **Haftungsausschluss** (Klaus 2026-12-23, über die Hauptsitzung): eigener Abschnitt `#haftung` in `impressum.html` nach dem Datenschutz, Vorbild Familienakte. Der Link heißt „Impressum, Datenschutz &
+  Haftung“ (Einstellungen und Fuß der Bibliothek, vier Sprachen). Wer eine Funktion baut, deren Ergebnis falsch sein kann, sieht nach, ob sie dort genannt ist.
+- Version **1.2.17**, Cache **v134**, `app.js?v=95`, `eingang.js?v=10`, `sprache-texte.js?v=66`. Probe `tests/pruefung-original.mjs` (in `npm test`, 28 grün; mit dem alten Kern 21 rot) · Gegenprobe
   `node tests/gegenprobe_pruefung-original.mjs` (20 von 20 gefangen).
   In der Pro-App geprüft mit deren Bündel (1.0.33) und diesem Kern: `test-eingang-urfassung.mjs` dort. ⚠ Am Tablet nicht gemessen.
 

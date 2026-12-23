@@ -24,6 +24,8 @@ const FAELLE = [
   { name: 'ein neu gezeichneter Fuß bekommt keinen Schieber', datei: S, anker: "if (typeof MutationObserver === 'function') new MutationObserver(suche).observe(wurzel, { childList: true, subtree: true });", ersatz: ';', trifft: /SIEHT|Neuzeichnen/ },
   { name: 'die Ordner-Leiste bekommt keinen Schieber', datei: A, anker: "WFSchieber.an($('ordnerLeiste')); ", ersatz: '', trifft: /Ordner-Knöpfen/ },
   { name: 'Größenänderung vor dem Zurück wirft wieder (Befund beim Bau)', datei: A, anker: '_rz = setTimeout(() => { if (!S.doc) return;', ersatz: '_rz = setTimeout(() => {', trifft: /keine Fehler/ },
+  { name: 'HAFTUNG: der Satz zu Vorsatz und grober Fahrlässigkeit fehlt', datei: 'impressum.html', anker: 'Die Haftung für Vorsatz und grobe Fahrlässigkeit', ersatz: 'Die Haftung für Vorsatz', trifft: /Haftungsausschluss mit allen Punkten/ },
+  { name: 'HAFTUNG: der Link in den Einstellungen nennt die Haftung nicht', datei: 'assets/app.js', anker: 'Impressum, Datenschutz &amp; Haftung</a></p>', ersatz: 'Impressum &amp; Datenschutz</a></p>', trifft: /Einstellungen: der Link/ },
   { name: 'DATUM: der Datenschutztext ändert sich, das Datum bleibt', datei: 'impressum.html', anker: 'Eine Speicherung auf Servern des Betreibers findet nicht statt.', ersatz: '', trifft: /das Datum der Datenschutzerklärung/ },
   { name: 'DATUM: das Datum ändert sich, der Vermerk nicht', datei: 'impressum.html', anker: 'Stand: 23.12.2026.', ersatz: 'Stand: 01.01.2027.', trifft: /das Datum der Datenschutzerklärung/ },
 ];

@@ -3824,7 +3824,7 @@
       <p class="hinweis" id="stSpeicher">…</p>
       <div class="zeile" style="justify-content:flex-start"><button class="knopf" id="stSicherung">🔐 Bibliothek sichern und zurückholen …</button></div>
       ${window.WFPNetz ? WFPNetz.abschnittHtml() : ''}
-      <p class="hinweis"><a href="impressum.html" target="_blank" rel="noopener">Impressum &amp; Datenschutz</a></p>
+      <p class="hinweis"><a href="impressum.html" target="_blank" rel="noopener">Impressum, Datenschutz &amp; Haftung</a></p>
       ${$('btnInstall').hidden ? '' : '<div class="zeile" style="justify-content:flex-start" data-einst-install><button class="knopf rot" id="stInstall">📲 Als App installieren</button></div>'}
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button><button class="knopf rot" data-ok>Speichern</button></div>
       <button type="button" class="update-fahne" data-update-fahne hidden></button>

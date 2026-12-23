@@ -66,6 +66,10 @@ try {
   await page.evaluate(() => scrollTo(0, 0));
   const imp = fs.readFileSync(path.join(WURZEL, 'impressum.html'), 'utf8');
   ok('die Datenschutzerklärung nennt Scannen, Suche nach Bedeutung und Spracheingabe ', /Scannen/.test(imp) && /Suche nach Bedeutung/.test(imp) && /Spracheingabe/.test(imp));
+  const haft = (imp.split('<h2 id="haftung">Haftungsausschluss</h2>')[1] || '').replace(/\s+/g, ' ');
+  ok('nach dem Datenschutz steht der Haftungsausschluss mit allen Punkten', imp.indexOf('id="datenschutz"') < imp.indexOf('id="haftung"') && [/keine Rechts-, Steuer- oder medizinische Beratung/, /Texterkennung.*Übersetzung, KI-Antworten.*vor dem Gebrauch prüfen/, /versteckte Befehle.*findet nicht alles/, /verdecken.*keine Garantie/, /Sicherungen ist er selbst verantwortlich/, /fremder Seiten/, /Vorsatz und grobe Fahrlässigkeit.*Leben, Körper und Gesundheit bleibt unberührt/].every(x => x.test(haft)), haft.slice(0, 200));
+  const einst = await page.evaluate(async () => { document.getElementById('btnEinst')?.click(); await new Promise(r => setTimeout(r, 400)); const a = document.querySelector('.dlg a[href="impressum.html"]'), t = a && a.textContent.trim(); document.querySelector('.dlg [data-x]')?.click(); return t; });
+  ok('Einstellungen: der Link heißt „Impressum, Datenschutz & Haftung“, auch in EN, RU und AR', einst === 'Impressum, Datenschutz & Haftung' && await page.evaluate(() => ['en', 'ru', 'ar'].every(l => window.WFP.SPRACH_TEXTE[l]['<a>Impressum, Datenschutz & Haftung</a>'])), einst);
   /* Das Datum gehört zum Inhalt: Neben „Stand“ steht als Kommentar das Datum samt Prüfsumme des Textes. Ändert sich der Text, ist diese Zeile rot, bis BEIDES neu gesetzt ist. */
   const impText = imp.replace(/<!--[\s\S]*?-->|<(script|style)[\s\S]*?<\/\1>|<head>[\s\S]*?<\/head>/g, ' ').replace(/Stand: \d\d\.\d\d\.\d{4}\./, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   const impSumme = createHash('sha256').update(impText).digest('hex').slice(0, 16), impStand = (/Stand: (\d\d\.\d\d\.\d{4})\./.exec(imp) || [])[1], impMerk = /<!-- Stand (\d\d\.\d\d\.\d{4}) · Text ([0-9a-f]{16}) -->/.exec(imp) || [];
