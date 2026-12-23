@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), A = 'assets/app.js', U = 'assets/uebersetzung.js', T = 'assets/sprache-texte.js';
 const FAELLE = [
   { name: 'A: der Klartext geht hinaus', datei: U, a: 'aus = await senden(m.texte)', e: 'aus = await senden(texte)', trifft: /hinaus geht nur der verdeckte Text/ },
-  { name: 'A: die Maske wird übergangen', datei: U, a: 'maske && texte.length ? verdecktSenden(texte)', e: 'false ? verdecktSenden(texte)', trifft: /hinaus geht nur der verdeckte Text/ },
+  { name: 'A: die Maske wird übergangen', datei: U, a: 'maske && texte.length && !maskeFehlt(maske) ? verdecktSenden(texte)', e: 'false ? verdecktSenden(texte)', trifft: /hinaus geht nur der verdeckte Text/ },
   { name: 'A: die Antwort wird nicht zurückgesetzt', datei: U, a: 'klar = await m.zurueck(aus.slice())', e: 'klar = aus.slice()', trifft: /zurück kommt der klare Text/ },
   { name: 'A: die KI erfährt nichts von Platzhaltern', datei: U, a: 'kiPrompt(von, nach, !!maske)', e: 'kiPrompt(von, nach, false)', trifft: /erklärt die Platzhalter/ },
   { name: 'A: Platzhalter werden nicht verglichen', datei: U, a: 'if (platzhalter(aus[i]) !== soll[i]) { stat.maskeNeu', e: 'if (false) { stat.maskeNeu', trifft: /genau dieser Absatz wird einmal neu gefragt/ },
@@ -30,7 +30,7 @@ const FAELLE = [
   { name: 'A: Sprachnamen werden nicht erkannt', datei: U, a: "s.replace(/e[ns]?$/, '') === n", e: 'false', trifft: /Kürzel oder Name/ },
   { name: 'A: jedes Wort gilt als Sprache', datei: U, a: 'Object.keys(SPRACHEN).includes(s) ? s', e: 'SPRACHEN[s] ? s', trifft: /Unbekanntes ergibt nichts/ },
   { name: 'B: die Maske erreicht den Übersetzer nicht', datei: A, a: 'modell: EINST.uebModell[EINST.anbieter], maske }', e: 'modell: EINST.uebModell[EINST.anbieter] }', trifft: /B: in keiner Anfrage/ },
-  { name: 'B: am Knopf steht nichts von der Maske', datei: A, a: "' · ' + (kiMaske() ? 'verdeckt' : 'ohne Maske')", e: "''", trifft: /B: der Knopf sagt|B: auch am Rückweg/ },
+  { name: 'B: am Knopf steht nichts von der Maske', datei: A, a: "' · ' + (UE.maskeFehlt(kiMaske()) ? 'gesperrt' : kiMaske() ? 'verdeckt' : 'ohne Maske')", e: "''", trifft: /B: der Knopf sagt|B: auch am Rückweg/ },
   { name: 'B: auch mit Maske fragt jeder Auftrag', datei: A, a: "EINST.kiOk[okKey] = true; einstSpeichern();", e: '', trifft: /B: mit Maske fragt der zweite/ },
   { name: 'B: mit Maske wird nie gefragt', datei: A, a: 'else if (!EINST.kiOk[okKey]) {', e: 'else if (false) {', trifft: /B: beim ersten Mal/ },
   { name: 'B: die Gegenprobe nennt sich nicht', datei: A, a: "zurueck.info = { zweck: 'gegenprobe', dok: d.id }", e: 'zurueck.info = {}', trifft: /B: Seite, Gegenprobe/ },
@@ -51,6 +51,18 @@ const FAELLE = [
   { name: 'D: „von“ wird überhört', datei: A, a: 'UE.sprachCode(opt.von) || EINST.ueVon', e: 'EINST.ueVon', trifft: /D: auch „von“/ },
   { name: 'D: die Frage ist nicht übersetzt', datei: T, a: '"Text ohne Maske an die KI senden?": "Отправить', e: '"weg": "Отправить', trifft: /D: Knöpfe und Fragen stehen auf RU/ },
   { name: 'D: die Meldung ist nicht übersetzt', datei: T, a: '"{} Absatz/Absätze blieben im Original: Die KI hat dort Platzhalter der Maske verändert.": "فقرات', e: '"weg2": "فقرات', trifft: /D: Meldungen der Maske stehen auf AR/ },
+  { name: 'A: der Riegel sitzt nicht am Senden', datei: U, a: 'if (maskeFehlt(maske)) throw new Error(OHNE_MASKE);', e: '', trifft: /A: Pflicht, die Maske fehlt/ },
+  { name: 'A: der Riegel wird nur einmal je Auftrag geprüft, nicht bei der Wiederholung', datei: U, a: '      if (maskeFehlt(maske)) throw new Error(OHNE_MASKE);', e: '      if (!stat.anfragen && maskeFehlt(maske)) throw new Error(OHNE_MASKE);', trifft: /Wiederholung nach langem Warten|beim nächsten Senden/ },
+  { name: 'A: irgendeine Maske genügt', datei: U, a: "!(m && typeof m.verdecken === 'function')", e: '!m', trifft: /Maske ist leer|kein brauchbares/ },
+  { name: 'A: der Riegel gilt immer, auch ohne Schalter', datei: U, a: '!!(window.WFP && WFP.kiMaskePflicht === true) && ', e: '', trifft: /nur true schaltet/ },
+  { name: 'A: auch 1 oder „ja“ schaltet ein', datei: U, a: 'WFP.kiMaskePflicht === true)', e: 'WFP.kiMaskePflicht)', trifft: /nur true schaltet/ },
+  { name: 'E: am Knopf steht weiter „ohne Maske“', datei: A, a: "(UE.maskeFehlt(kiMaske()) ? 'gesperrt' : kiMaske()", e: '(kiMaske()', trifft: /E: am Knopf steht/ },
+  { name: 'E: es wird trotzdem gefragt', datei: A, a: 'if (UE.maskeFehlt(kiMaske())) { toast(UE.OHNE_MASKE); return null; }', e: '', trifft: /E: ein Tipp darauf/ },
+  { name: 'E: geprüft wird nur beim Tippen', datei: U, a: 'if (maskeFehlt(maske)) throw new Error(OHNE_MASKE);', e: '', trifft: /E: Pflicht erst nach dem Öffnen/ },
+  { name: 'E: der Satz ist nicht übersetzt', datei: T, a: '"Die Maske fehlt gerade, deshalb geht kein Text an die KI. Bitte lade die App neu und versuche es noch einmal.": "Маски', e: '"weg3": "Маски', trifft: /E: gesperrt steht auf RU/ },
+  { name: 'E: Chrome (Seiten) verschweigt „unverdeckt“', datei: A, a: 'von selbst. Der Text geht dabei unverdeckt an', e: 'von selbst. Der Text geht dabei an', trifft: /sagen ausdrücklich „unverdeckt“ — DE/ },
+  { name: 'E: Chrome (Einträge) verschweigt „unverdeckt“', datei: A, a: 'NAME_DE[nach])}. Der Text geht dabei unverdeckt an', e: 'NAME_DE[nach])}. Der Text geht dabei an', trifft: /sagen ausdrücklich „unverdeckt“ — DE/ },
+  { name: 'E: ChatGPT im Scanner verschweigt „unverdeckt“', datei: 'assets/scanner.js', a: 'Das Seitenbild geht unverdeckt an ChatGPT', e: 'Das Seitenbild geht an ChatGPT', trifft: /sagen ausdrücklich „unverdeckt“ — DE/ },
 ];
 // dazu = [Datei, alt, neu]: ein zweiter Riegel, der den ersten sonst deckt
 const oft = (d, a) => fs.readFileSync(path.join(WURZEL, d), 'utf8').split(a).length - 1, zahl = f => f.dazu && oft(f.dazu[0], f.dazu[1]) !== 1 ? 0 : oft(f.datei, f.a);

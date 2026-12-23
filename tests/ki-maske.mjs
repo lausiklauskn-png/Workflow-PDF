@@ -3,7 +3,8 @@
    B · im Browser MIT Maske (gestellt wie die der Hülle): Knopf, Frage, ganzer Lauf samt Gegenprobe und Feldern, Rückweg der Einträge, Sperre
    C · im Browser OHNE Maske (Web-Version): „ohne Maske“, Frage bei JEDEM Auftrag; „Mit KI erkennen“ genau eine Frage je Auftrag
    D · Zielsprache von außen
-   WURZEL=<pfad> misst eine andere Kopie, NUR_TEIL=A|B|C|D nur einen Teil. */
+   E · Riegel WFP.kiMaskePflicht (1.2.15): fehlt die Maske, geht kein Text hinaus, auch nicht, wenn sie erst nach der Bestätigung fehlt
+   WURZEL=<pfad> misst eine andere Kopie, NUR_TEIL=A|B|C|D|E nur einen Teil. */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,7 +39,7 @@ if (TEIL('A')) {
     ok(`A: ${a}: zurück kommt der klare Text`, r[0] === '[en] ' + T[0] && r[1] === '[en] ' + T[1] && !f.stat.maskeOhne, r);
   }
   ok('A: der Auftrag an die KI erklärt die Platzhalter', /⟦ ⟧/.test(raus[0].b.messages[0].content));
-  { const f = neu(null), r = await f(T); ok('A: ohne Maske wie bisher (Klartext, kein Wort von Platzhaltern)', klar() && !raus[0].roh.includes('⟦') && r[0] === '[en] ' + T[0] && f.verdeckt === false); }
+  { const f = neu(null), r = await f(T).catch(e => [e.message]); ok('A: ohne Maske wie bisher (Klartext, kein Wort von Platzhaltern)', klar() && !raus[0].roh.includes('⟦') && r[0] === '[en] ' + T[0] && f.verdeckt === false); }
   { const f = neu(maske()); f.info = { zweck: 'gegenprobe', dok: 'd7' }; await f(T); ok('A: die Maske erfährt Zweck, Dokument und Sprachen', infos.length === 1 && infos[0].zweck === 'gegenprobe' && infos[0].dok === 'd7' && infos[0].von === 'de' && infos[0].nach === 'en', infos); }
   // Reihenfolge darf wechseln
   antwort = t => t.replace(/(⟦NAME-1⟧)(.*)(⟦IBAN-1⟧)/, '$3$2$1'); { const f = neu(maske()), r = await f(T); ok('A: eine andere Reihenfolge der Platzhalter ist erlaubt', raus.length === 1 && r[0].indexOf(IBAN) < r[0].indexOf(NAME) && !f.stat.maskeOhne, r); }
@@ -59,13 +60,25 @@ if (TEIL('A')) {
   { const f = neu(maske({ zurueck: a => a })), r = await f(T); ok('A: bleibt ein Platzhalter stehen, kommt das Original, nie „⟦NAME-1⟧“', r[0] === T[0] && r[1] === '[en] ' + T[1] && f.stat.maskeOhne === 1, r); }
   { const t = ['Der Text trägt selbst ⟦eckige⟧ Klammern.'], r = await neu(maske())(t); ok('A: Klammern, die schon im Text standen, stören nicht', r[0] === '[en] ' + t[0], r); }
   { const f = neu(maske()); await f([]); ok('A: ohne Text wird weder verdeckt noch gesendet', raus.length === 0 && infos.length === 0); }
+  // Riegel: gemessen im Augenblick des Sendens
+  for (const [was, m] of [['fehlt', null], ['ist leer', {}], ['hat kein brauchbares verdecken', { verdecken: 'kaputt' }]]) {
+    WFP.kiMaskePflicht = true; const f = neu(m), e = await wirft(f(T)); WFP.kiMaskePflicht = undefined;
+    ok(`A: Pflicht, die Maske ${was}: nichts geht hinaus, ein ruhiger Satz`, raus.length === 0 && /^Die Maske fehlt gerade, deshalb geht kein Text an die KI/.test(e), [raus.length, e]);
+  }
+  { WFP.kiMaskePflicht = true; const f = neu(maske()), r = await f(T); WFP.kiMaskePflicht = undefined; ok('A: Pflicht mit Maske: läuft verdeckt wie sonst', raus.length === 1 && !klar() && r[0] === '[en] ' + T[0], r); }
+  { const f = neu(null); await wirft(f(T)); const vor = raus.length; WFP.kiMaskePflicht = true; const e = await wirft(f(T)); WFP.kiMaskePflicht = undefined; ok('A: kommt die Pflicht erst nach dem Erzeugen, gilt sie beim nächsten Senden', vor === 1 && raus.length === 1 && /Maske fehlt/.test(e), [vor, raus.length, e]); }
+  { // mitten im Warten auf den Anbieter (429): die Wiederholung darf nicht mehr hinaus
+    const heil = globalThis.fetch; let nr = 0; globalThis.fetch = async (u, o) => { nr++; WFP.kiMaskePflicht = true; return { ok: false, status: 429, headers: { get: () => null }, text: async () => 'rate limit' }; };
+    const e = await wirft(neu(null)(['Ein Absatz.'])); globalThis.fetch = heil; WFP.kiMaskePflicht = undefined; ok('A: auch eine Wiederholung nach langem Warten prüft vor dem Senden', nr === 1 && /Maske fehlt/.test(e), [nr, e]); }
+  { const aus = []; for (const w of [undefined, false, 1, 'ja']) { WFP.kiMaskePflicht = w; const f = neu(null), e = await wirft(f(T)); aus.push([String(w), raus.length, e]); } WFP.kiMaskePflicht = undefined;
+    ok('A: nur true schaltet den Riegel ein, ohne den Schalter bleibt alles wie bisher', aus.every(x => x[1] === 1 && !x[2]), aus); }
   const sc = ['ru', 'RU', 'Russisch', 'ins Russische', 'Russian', 'русский', 'الروسية', 'ru-RU'].map(UE.sprachCode), sd = [UE.sprachCode('Englisch'), UE.sprachCode('ins Englische'), UE.sprachCode('Deutsch'), UE.sprachCode('ins Deutsche')];
   ok('A: Sprache als Kürzel oder Name', sc.every(x => x === 'ru') && sd.join() === 'en,en,de,de', [sc, sd]);
   ok('A: … und Unbekanntes ergibt nichts', ['Französisch', '', null, undefined, 'xx', 'e', 'constructor', 'toString'].every(x => UE.sprachCode(x) === ''), ['Französisch', '', null, 'xx', 'e', 'constructor', 'toString'].map(UE.sprachCode));
   globalThis.setTimeout = uhr;
 }
 
-if (!TEIL('B') && !TEIL('C') && !TEIL('D')) { ende(); process.exit(); }
+if (!['B', 'C', 'D', 'E'].some(TEIL)) { ende(); process.exit(); }
 let pw = null, pdflib = null;
 try { pw = await import('playwright-core'); pdflib = await import('pdf-lib'); } catch (_) {}
 if (!pw || !pdflib) { console.log('  ⊘ nicht lauffähig (playwright-core/pdf-lib fehlt — npm install)'); ende(); process.exit(); }
@@ -211,6 +224,50 @@ try {
       ok('D: Knöpfe und Fragen stehen auf ' + l.toUpperCase(), texte.length === 6 && !texte.some(t => !t || /\b(Maske|verdeckt|unverdeckt|Seiten|Platzhalter|Sprachen|Auftrag)\b/.test(t)), texte.filter(t => /\b(Maske|verdeckt|unverdeckt|Seiten|Platzhalter|Sprachen|Auftrag)\b/.test(t)));
     }
     await Z.ctx.close();
+  }
+
+  if (TEIL('E')) {
+    const Z = await app(false), { page } = Z, stehtDa = wo => page.waitForFunction(wo => /Die Maske fehlt gerade, deshalb geht kein Text an die KI/.test(document.querySelector(wo)?.textContent || ''), wo, { timeout: 15000 }).then(() => true, () => false);
+    const leer = () => page.evaluate(() => { document.getElementById('toast').textContent = ''; });   // der alte Hinweis bleibt sonst im Dokument stehen
+    const pflicht = an => page.evaluate(an => { WFP.kiMaskePflicht = an; }, an), docs = () => page.evaluate(() => window.__wfpdf.S.docs.length), n0 = await docs();
+    await pflicht(true); await leer(); const k = await Z.auf(Z.ids.Brief);
+    ok('E: am Knopf steht „gesperrt“ und warum, nicht „ohne Maske“', /· gesperrt/.test(k) && /Die Maske fehlt gerade/.test(k) && !/ohne Maske|Klartext/.test(k), k);
+    ok('E: ein Tipp darauf: keine Frage, der Satz steht da, nichts geht hinaus', await stehtDa('#toast') && !(await page.$('.dlg [data-j]')) && Z.raus.length === 0, [await Z.titel(), Z.raus.length]); await Z.weg();
+    // Die Hülle meldet die Pflicht erst, nachdem schon bestätigt werden konnte
+    await pflicht(false); await leer(); await Z.auf(Z.ids.Brief, 'en', true); await Z.wartet('^Text ohne Maske an die KI senden', 8000); await pflicht(true); await Z.klick('.dlg [data-j]');
+    ok('E: Pflicht erst nach dem Öffnen der Frage: trotz Bestätigung geht nichts hinaus, der Satz steht im Bericht, es entsteht kein Dokument', await stehtDa('.dlg') && Z.raus.length === 0 && await docs() === n0, [Z.raus.length, await docs(), n0]); await Z.weg();
+    // Rückweg der Einträge
+    await pflicht(false); await page.evaluate(async id => { const w = window.__wfpdf; await w.oeffneDok(id); w.S.doc.fields.push({ id: 'f1', page: 0, type: 'text', label: 'Antragsteller', x: 10, y: 60, w: 40, h: 4, value: 'Mara Testfeld', geprueft: true, herkunft: 'hand' }); await WFP.DB.put('docs', w.S.doc); await w.oeffneDok(id); document.getElementById('edZurueck').click(); }, Z.ids.Brief);
+    await Z.auf(Z.ids.Brief, 'en', false); await Z.klick('.dlg [data-j]'); await Z.wartet('Übersetzung fertig'); await Z.weg();
+    const en = await page.evaluate(i => window.__wfpdf.S.docs.find(x => x.uebersetzung && x.uebersetzung.quelle === i).id, Z.ids.Brief), vor = Z.raus.length, n1 = await docs();
+    ok('E: ohne den Schalter läuft es nach der Bestätigung wie bisher', vor >= 1 && !!en, vor);
+    for (const spaet of [false, true]) {
+      await leer(); await pflicht(!spaet); await page.evaluate(i => { window.__wfpdf.dlg.rueckwegDialog(i); }, en); await page.waitForSelector('.dlg [data-weg="ki"]'); await page.click('.dlg [data-weg="ki"]');
+      if (spaet) { await Z.wartet('^Text ohne Maske an die KI senden', 8000); await pflicht(true); await Z.klick('.dlg [data-j]'); }
+      ok('E: Einträge ins Original' + (spaet ? ', Pflicht erst nach der Frage' : '') + ': gesperrt, nichts geht hinaus, nichts entsteht', await stehtDa('#toast') && Z.raus.length === vor && await docs() === n1, [Z.raus.length - vor, await docs() - n1]);
+      await Z.weg();
+    }
+    // Mit Maske und Pflicht: läuft
+    await page.evaluate(() => { WFP.kiMaske = { verdecken: async t => ({ texte: t.map(x => x.split('Mara Testfeld').join('⟦NAME-1⟧')), zurueck: a => a.map(x => x.split('⟦NAME-1⟧').join('Mara Testfeld')) }) }; });
+    const v2 = Z.raus.length; await Z.auf(Z.ids.Brief, 'ru', false); await Z.klick('.dlg [data-j]'); ok('E: Pflicht und Maske da: läuft, und zwar verdeckt', await Z.wartet('Übersetzung fertig') && Z.raus.length > v2 && Z.raus.slice(v2).every(r => !r.roh.includes('Testfeld')), Z.raus.length - v2); await Z.weg();
+    for (const l of ['en', 'ru', 'ar']) {
+      await page.evaluate(l => localStorage.setItem('wfpdf_sprache_v1', JSON.stringify({ lang: l })), l); await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.__wfpdf.S.docs.length > 1);
+      const t = await page.evaluate(async i => { WFP.kiMaskePflicht = true; const w = window.__wfpdf; w.dlg.uebersetzenDialog([i], false); await new Promise(r => setTimeout(r, 300)); const a = document.querySelector('.dlg [data-weg="ki"]').innerText; document.querySelector('.dlg [data-weg="ki"]').click(); await new Promise(r => setTimeout(r, 300)); return [a, document.getElementById('toast').textContent]; }, Z.ids.Brief);
+      ok('E: gesperrt steht auf ' + l.toUpperCase(), !/Maske|gesperrt|deshalb/.test(JSON.stringify(t)) && /mask|маск|الإخفاء/i.test(t[1]) && /mask|маск|الإخفاء/i.test(t[0]), t);
+    }
+    // Wege, die der Riegel nicht sperrt, sagen ausdrücklich, dass dort nichts verdeckt ist
+    for (const [l, wort] of [['de', /unverdeckt an (Google|ChatGPT)/], ['en', /(Google|ChatGPT) unmasked/], ['ru', /(Google|ChatGPT) открыто/], ['ar', /مكشوف/]]) {
+      await page.evaluate(l => localStorage.setItem('wfpdf_sprache_v1', JSON.stringify({ lang: l })), l); await page.reload(); await page.waitForFunction(() => window.__wfpdf && window.__wfpdf.S.docs.length > 1);
+      const t = await page.evaluate(async ({ i, en }) => { const w = window.__wfpdf, warte = ms => new Promise(r => setTimeout(r, ms)), weg = () => { document.getElementById('modals').innerHTML = ''; }, aus = [];
+        w.dlg.uebersetzenDialog([i], false); await warte(300); aus.push(document.querySelector('.dlg [data-weg="chrome"]').innerText); weg();
+        w.dlg.rueckwegDialog(en); await warte(400); aus.push(document.querySelector('.dlg [data-weg="chrome"]').innerText); weg();
+        const c = document.createElement('canvas'); c.width = 600; c.height = 800; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 800); const b = await new Promise(r => c.toBlob(r, 'image/png'));
+        w.dlg.scanStarten(); await warte(300); WFP.Scanner.hinzu([new File([b], 's.png', { type: 'image/png' })]); return aus; }, { i: Z.ids.Brief, en });
+      await page.waitForSelector('.scan [data-tab="ergebnis"], .scan [data-reiter="ergebnis"]', { timeout: 15000 }).catch(() => {});
+      t.push(await page.evaluate(async () => { for (let k = 0; k < 40; k++) { const r = [...document.querySelectorAll('.scan button')].find(b => /ergebnis/.test(JSON.stringify(b.dataset))); if (r) r.click(); await new Promise(r => setTimeout(r, 250)); const s = document.querySelector('.scan [data-bildki]'); if (s) return s.closest('.scan-gruppe, details, div').parentElement.textContent; } return ''; }));
+      ok('E: Chrome (Seiten, Einträge) und ChatGPT sagen ausdrücklich „unverdeckt“ — ' + l.toUpperCase(), t.length === 3 && t.every(x => wort.test(x)), t.map(x => x.slice(-260)));
+    }
+    ok('E: keine Fehler auf der Seite', !Z.fehler.length, Z.fehler); await Z.ctx.close();
   }
 } catch (e) { ok('läuft durch', false, String(e.stack || e)); }
 finally { await browser.close(); srv.close(); }

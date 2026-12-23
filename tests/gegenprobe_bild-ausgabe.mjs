@@ -20,7 +20,7 @@ const FAELLE = [
   { name: 'A: auch eine ganz bunte Seite wird zerlegt', datei: B, a: 'FARBE_MAX = 0.35', e: 'FARBE_MAX = 9', trifft: /A: Farbe auf der ganzen/ },
   { name: 'A: ohne Packer bricht es ab', datei: B, a: "if (typeof CompressionStream === 'function') a =", e: 'a =', trifft: /läuft durch|kann das Gerät nicht packen/ },
   { name: 'C: alle Seiten werden Bild', datei: A, a: 'const bleibt = alle ? await bleibendeSeiten(doc, bytes) : new Set();', e: 'const bleibt = new Set();', trifft: /C: nur die betroffenen Seiten/ },
-  { name: 'C: jede Seite gilt als sauber', datei: N, a: 'if (R.istSauber(await z.save())) gut.add(i);', e: 'await z.save(); gut.add(i);', dazu: [A, 'return WFP.PdfRein.grundVon(r.bytes) ?', 'return false ?'], trifft: /C: nur die betroffenen Seiten|C: … das fremde Bild/ },
+  { name: 'C: jede Seite gilt als sauber', datei: N, a: 'if (istSauber(await z.save())) gut.add(i);', e: 'await z.save(); gut.add(i);', dazu: [A, 'return WFP.PdfRein.grundVon(r.bytes) ?', 'return false ?'], trifft: /C: nur die betroffenen Seiten|C: … das fremde Bild/ },
   { name: 'C: Formularkästchen zählen nicht', datei: N, a: "=== '/Widget'; })) continue;", e: "=== '/Widget'; })) { /* weiter */ }", trifft: /C: eine Seite mit Formularkästchen/ },
   { name: 'C: Ebenen zählen nicht', datei: N, a: "if (q.isEncrypted || q.catalog.get(N('OCProperties'))) return leer;", e: '', trifft: /C: im Zweifel alles/ },
   { name: 'C: jeder Grund gilt als einzeln prüfbar', datei: N, a: 'if (!da || !EINZELN.includes(grund)) return leer;', e: '', trifft: /C: im Zweifel alles/ },

@@ -22,6 +22,34 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧩 Der Kern in einer fremden Hülle: stiller Abbruch, neuere Fassung des Aufräumens (1.2.15, 2026-12-23)
+
+Zwei Funde der Familienakte, die den Kern eingebettet benutzt:
+- **Abgebrochenes Zeichnen ist kein Fehler:** bricht die Hülle beim Heranzoomen ein laufendes Zeichnen ab, schrieb `seiteRendern` „RenderingCancelledException“ als Fehler in die
+  Konsole. Jetzt still, jeder andere Fehler wird weiter gemeldet.
+- **Neuere Fassung von `pro-pdf-rein.js` nachgeladen:** `pdf-rein-anschluss.js` hielt das alte Objekt fest. Saubere Dateien galten dann als unsauber, und schlimmer: ein Grund, den die
+  neuere meldete, kam nicht am Dokument an (keine Warnung vor dem Teilen). Jetzt fragt der Anschluss immer das aktuelle `window.WFPPdfRein` (`rein()`), danach die älteren für das, was
+  sie selbst geschrieben haben. ⚠ **Im Anschluss nie `window.WFPPdfRein` in einer Konstante festhalten.**
+- **Baustein Fassung 9** (vorher 7, byte-gleich aus Workflow-PDF-Pro, Commit in `pdf-rein-herkunft.json`): neu geschrieben wird nur noch mit Beleg, dass etwas Inhaltliches zurückblieb;
+  lose Technik (unbenutzte Schrift, leeres Erscheinungsbild) zählt nicht, Originale bleiben Byte für Byte. Texte mit Umlauten im Namen werden richtig gelesen, Formulare mit
+  gemeinsamem Verzeichnis und lose Zeichnungen erkannt. Die Option `unberuehrt` des Anschlusses wertet Fassung 9 nicht mehr aus, sie entscheidet selbst.
+  Übernehmen: `node tools/pdf-rein-uebernehmen.mjs <Pro-Pfad> <Commit>` (Baustein, Pin und die Proben ohne Hülle: `tests/pdf-rein-faelle.mjs`, `tests/pdf-rein-laden.mjs`,
+  `tests/gegenprobe_pdf-rein-faelle.mjs`, 61 Fälle; nie in den Kopien ändern). Der Läufer dafür ist `tests/hilfe/knapp-test.mjs`. Braucht `pdftotext` (in der CI `poppler-utils`).
+- **Riegel für Hüllen mit Maske:** Setzt die Hülle `WFP.kiMaskePflicht = true` (genau `true`) und ist keine brauchbare `WFP.kiMaske.verdecken` da, geht kein Text an eine KI: Seiten,
+  Gegenprobe, Felder, Rückweg der Einträge. Geprüft in `frage1` unmittelbar vor jedem Senden (auch bei jeder Wiederholung), also auch, wenn die Maske erst nach der Bestätigung fehlt.
+  Am Knopf steht „· gesperrt“. Ohne den Schalter ändert sich nichts. ⚠ **Nicht erfasst**, weil dort Bilder oder Chrome im Spiel sind: „Mit KI erkennen“ (Seite als Bild), „Mit ChatGPT
+  übersetzen“ im Scanner (Bild), „Mit Chrome übersetzen“ (Text geht an Google). Entscheidung der Hauptsitzung: Chrome wird nicht gesperrt, der Schalter fängt nur einen Ausfall der Maske ab. An beiden
+  Stellen steht jetzt „unverdeckt“ (`scanner.js?v=15`, in den WorkFlohs neu kopieren). Der KI-Richter ist ohnehin aus (`richter-sperre.js`). Probe `tests/ki-maske.mjs` A und E.
+- **Wege ausschalten:** `WFP.wegeAus = ['chrome', 'kiErkennen', 'chatgpt']`, von der Hülle **vor app.js** gesetzt (Familienakte, Private Akte). Ein genannter Weg steht nirgends mehr
+  (Knopf, Hilfe, Einstellungen, Meldungen, Prüfbericht, Datenschutz) und ist über den Code gesperrt (`chromeUebersetzer`, `kiAnfrage`, `zuChatGPT`, alte `?ue=`-Adresse). Ohne den
+  Schalter alles wie bisher. ⚠ **Wer irgendwo einen dieser Wege nennt oder empfiehlt, fragt `wegAus(w)`** und trägt die Stelle in `tests/wege-aus.mjs` (`WO`) ein; Sätze ohne den Weg
+  sind eigene Einträge in EN/RU/AR. `impressum.html` ist eine eigene Seite: Absätze tragen `data-weg`, die Liste liegt in localStorage `wfpdf_wege_aus_v1`. Bleibt beim Übersetzen
+  kein Weg (Browser kann es nicht, Chrome aus, Maske fehlt), steht ein Satz da (`keinWeg`). Handbuch-PDF und Erklärvideo zeigen alle Wege, die Hilfe sagt das dann.
+  Probe `tests/wege-aus.mjs` · Gegenprobe `node tests/gegenprobe_wege-aus.mjs` (24 Fälle, 24 gefangen).
+- **Werkzeugleisten loslassen:** `schieber.js` hielt jede ersetzte Leiste des Editors über seinen `resize`-Zuhörer fest (klein, ohne Bild). `beobachte` gibt sie jetzt frei. ⚠ Die Datei geht
+  byte-1:1 in die WorkFlohs, dort neu kopieren. Gemessen in `tests/speicher.mjs`.
+- Version **1.2.15**, Cache **v132**, `app.js?v=93`, `schieber.js?v=2`, `pdf-rein-anschluss.js?v=3`, `pro-pdf-rein.js?v=2`, `uebersetzung.js?v=16`, `erkennung.js?v=7`, `scanner.js?v=15`, `sprache-texte.js?v=64`. Probe `tests/fremde-huelle.mjs` (in `npm test`) · Gegenprobe `node tests/gegenprobe_fremde-huelle.mjs` (6 Fälle).
+
 ## 🎭 Maske vor der KI-Übersetzung, Frage bei jedem Auftrag (1.2.14, 2026-12-22)
 
 Klaus erwartet bei der KI-Übersetzung „natürlich mit Maske“. Der Kern hat keine eigene Maske, er bietet der Hülle einen Anschluss:
@@ -95,7 +123,7 @@ bis 2,35-mal zu groß und waagerecht über der schiefen Schrift. Jetzt gelten di
 
 ## 📐 Lesekern Fassung 3: Höhe und Winkel der Schrift (1.2.10, 2026-12-22)
 
-`assets/lesekern/` byte-gleich aus Workflow-PDF-Pro @ `9f51849c…` (beim Übernehmen noch Zweig; nach dem Merge dort den Commit in `lesekern-herkunft.json` nachziehen).
+`assets/lesekern/` byte-gleich aus Workflow-PDF-Pro, seit 1.2.15 @ `66e0cf54…` (main dort, Pro 1.0.33); der Commit steht in `lesekern-herkunft.json`.
 Auf einer schiefen Seite wächst `bbox` mit der Zeilenlänge. Neu tragen jede Zeile, jedes Wort und `data.woerter` zusätzlich
 `schrift = { winkel, hoehe, breite, ecken }`, `data.winkel` = Schräglage der Seite, für Tesseract und PaddleOCR gleich. `bbox`, `baseline` und Text sind unverändert.
 - Bis 1.2.10 benutzte der Kern `schrift` noch nicht (behoben in 1.2.11, siehe oben), gemessen (erfundener Brief, 11 pt, 8 Zeilen, Schräglage 0 / 1,5 / 3°, „Schnell“):

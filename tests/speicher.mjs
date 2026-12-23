@@ -26,6 +26,8 @@ try {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   await page.goto(`http://127.0.0.1:${srv.address().port}/`); await page.waitForFunction(() => window.__wfpdf && window.WFP);
   const ids = await page.evaluate(async b => { const w = window.__wfpdf, f = n => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n, { type: 'application/pdf' }); return (await w.importDateien([f('Eins.pdf'), f('Zwei.pdf')], null, { still: true })).map(d => d.id); }, B64);
+  // Leisten im Fuß des Editors: bei jedem Öffnen neu, mit eigenem Schieberegler (assets/schieber.js)
+  await page.evaluate(() => { window.__leisten = []; new MutationObserver(() => document.querySelectorAll('#edFuss .werkzeug').forEach(l => { if (!window.__leisten.some(r => r.deref() === l)) window.__leisten.push(new WeakRef(l)); })).observe(document.getElementById('edFuss'), { childList: true, subtree: true }); });
   // alle Seiten der Reihe nach merken (nur schwach), dann neu bauen lassen
   await page.evaluate(() => { window.__alt = []; window.__merken = () => document.querySelectorAll('.seite').forEach(s => { if (!window.__alt.some(r => r.deref() === s)) window.__alt.push(new WeakRef(s)); }); });
   const gezeichnet = () => page.waitForFunction(() => { const c = document.querySelector('.seite[data-i="0"] canvas'); return !!c && c.width > 300; }, null, { timeout: 10000 }).catch(() => {});
@@ -41,6 +43,11 @@ try {
   await page.evaluate(() => { window.__alt = []; });
   await runde(i => page.evaluate(id => window.__wfpdf.oeffneDok(id), ids[(i + 1) % 2]), 8); u = await uebrig();
   ok('nach 8 × anderes Dokument öffnen ebenso', u.gesamt >= 20 && u.leben <= 2 * u.jetzt, u);
+  await page.evaluate(() => { window.__leisten = []; });
+  for (let i = 0; i < 8; i++) { await page.evaluate(id => window.__wfpdf.oeffneDok(id), ids[i % 2]); await page.waitForTimeout(250); await page.evaluate(() => { document.getElementById('edZurueck').click(); }); await page.waitForTimeout(250); }
+  await page.evaluate(id => window.__wfpdf.oeffneDok(id), ids[0]); await gezeichnet(); await uebrig();
+  const l = await page.evaluate(() => ({ gesamt: window.__leisten.length, leben: window.__leisten.filter(r => r.deref()).length }));
+  ok('nach 8 × Öffnen und Schließen leben höchstens zwei Werkzeugleisten', l.gesamt >= 7 && l.leben <= 2, l);
   ok('danach steht die Seite gezeichnet da', await page.evaluate(() => { const c = document.querySelector('.seite[data-i="0"] canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 90) return true; return false; }));
   ok('keine Seitenfehler', !fehler.length, fehler);
 } catch (e) { ok('läuft durch', false, String(e.stack || e)); }

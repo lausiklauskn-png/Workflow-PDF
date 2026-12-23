@@ -11,6 +11,7 @@ const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
 const FAELLE = [
   { name: 'die Merkliste der gezeichneten Seiten hält sie wieder fest', datei: A, a: 'const _gerendert = new WeakMap();', e: 'const _gerendert = new Map();', trifft: /Zoomen leben|Breite ändern|anderes Dokument/ },
   { name: 'jede gebaute Seite wird irgendwo aufgehoben', datei: A, a: 'box.appendChild(el); S.beob.observe(el);', e: 'box.appendChild(el); S.beob.observe(el); (S._alle = S._alle || []).push(el);', trifft: /Zoomen leben|Breite ändern|anderes Dokument/ },
+  { name: 'ersetzte Werkzeugleisten bleiben hängen', datei: 'assets/schieber.js', a: 'if (el._wfsch) { el._wfsch.stop(); el._wfsch = null; }', e: '', trifft: /Werkzeugleisten/ },
 ];
 // dazu = [Datei, alt, neu]: ein zweiter Riegel, der den ersten sonst deckt
 const oft = (d, a) => fs.readFileSync(path.join(WURZEL, d), 'utf8').split(a).length - 1, zahl = f => f.dazu && oft(f.dazu[0], f.dazu[1]) !== 1 ? 0 : oft(f.datei, f.a);
