@@ -1917,7 +1917,7 @@
     });
     if (tipp && !neu) { $('edFlaeche').scrollTop = rolle; tippZurueck(tipp); }
   }
-  const _gerendert = new Map();
+  const _gerendert = new WeakMap();   // nie Map: sie hielte jede ersetzte Seite samt Blatt fest (viele MB je Zoomen oder Drehen)
   async function seiteRendern(i) {
     const el = document.querySelector(`.seite[data-i="${i}"]`); if (!el || !S.pdf) return;
     const key = el.clientWidth + ':' + S.doc.id; if (_gerendert.get(el) === key) return; _gerendert.set(el, key);
