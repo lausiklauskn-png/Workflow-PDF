@@ -66,5 +66,11 @@ for (const [n, d] of Object.entries(neu)) ok(`${d.ziel}: heute mit dem Werkzeug 
 const kern = await import(path.join(WURZEL, 'assets/stapel/erkennung.js') + '?t=' + Date.now());
 ok('Trennblatt-Inhalt unverändert „FA-TRENNBLATT-1“', kern.TRENNBLATT_INHALT === 'FA-TRENNBLATT-1');
 
+console.log('— Alltagswörter der Suche');
+const ah = JSON.parse(fs.readFileSync(path.join(WURZEL, 'alltagswoerter-herkunft.json'), 'utf8')), al = (await import(path.join(WURZEL, 'tools/alltagswoerter-uebernehmen.mjs'))).erzeugen();
+ok('Quelle benannt: Meine-Familienakte mit vollem Commit', ah.quelle.repo === 'lausiklauskn-png/Meine-Familienakte' && /^[0-9a-f]{40}$/.test(ah.quelle.commit), ah.quelle);
+for (const [n, s] of Object.entries(ah.quellen)) ok(`tools/alltag-quelle/${n}: Quelle unverändert (sha256 gepinnt)`, sha(fs.readFileSync(path.join(WURZEL, 'tools/alltag-quelle', n))) === s);
+ok('assets/alltagswoerter.js: heute mit dem Werkzeug neu erzeugt = gespeichert = Pin', fs.readFileSync(path.join(WURZEL, ah.ziel), 'utf8') === al.js && sha(al.js) === ah.zielSha256);
+
 console.log(`\n${gruen} grün · ${rot} ROT`);
 process.exitCode = rot ? 1 : 0;
