@@ -12,7 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WURZEL = join(dirname(fileURLToPath(import.meta.url)), '..'), Q = 'tools/alltag-quelle/', ZIEL = 'assets/alltagswoerter.js', PIN = 'alltagswoerter-herkunft.json';
-export const QUELLE = { repo: 'lausiklauskn-png/Meine-Familienakte', commit: '29cf4242499d6efa93de0d4f392c980d1ad64ab1', pfad: 'lib/' };
+export const QUELLE = { repo: 'lausiklauskn-png/Meine-Familienakte', commit: 'f899907ed24240d061079b63a5bb9531fde6bfd9', pfad: 'lib/' };
 const sha = b => createHash('sha256').update(b).digest('hex');
 /* Aus family-search.ts nur, was die Liste braucht: Angleichung und Füllwörter */
 const TEILE = [/^export const KEIN_WORT = .*$/m, /^export function normalizeFamilySearch\([\s\S]*?^\}$/m, /^const stopWords = new Set\(\[[\s\S]*?^\]\);$/m, /^const DOKUMENT_WOERTER = .*$/m, /^const PAPIER_WOERTER = .*$/m];

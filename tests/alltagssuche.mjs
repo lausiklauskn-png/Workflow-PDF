@@ -65,13 +65,14 @@ const dok = (name, ...seiten) => [{ name, fields: [] }, SA.vorbereiten(seiten.ma
 const D = {
   gehalt: dok('Gehaltsabrechnung Beispiel GmbH Maerz 2026', 'Abrechnung der Brutto-Netto-Bezüge', 'krankgeschrieben 3 Tage, Krankschreibung liegt vor', 'Krankschreibung', 'Krankschreibung', 'Krankschreibung'),
   au: dok('Scan 0042', ['Arbeitsunfähigkeitsbescheinigung', 'Erstbescheinigung, festgestellt am 02.02.2026']), au2: dok('Arbeitsunfähigkeitsbescheinigung Praxis Beispiel', 'voraussichtlich bis 09.11.2025'),
-  zb1: dok('Zulassungsbescheinigung Teil I', ''), zb2: dok('Zulassungsbescheinigung Teil II', ''), auto: dok('Auto Kaufvertrag', 'Auto Baujahr 2019'), tuev: dok('Hauptuntersuchung Prüfstelle Beispiel', 'ohne Mängel am 03.09.2026'),
+  zb1: dok('Zulassungsbescheinigung Teil I', ''), zb2: dok('Zulassungsbescheinigung Teil II', ''), auto: dok('Auto Kaufvertrag', 'Auto Baujahr 2019'), huau: dok('Pruefbericht Werkstatt Beispiel', 'HU / AU bestanden, naechste HU und AU 05/2028'), tuev: dok('Hauptuntersuchung Prüfstelle Beispiel', 'ohne Mängel am 03.09.2026'),
   kunde: dok('Auftrag', 'Kundennummer KD-4711, Bäckerei Müller und Sohn'), viel: dok('Ablage', 'Mietvertrag', 'Mietvertrag', 'Mietvertrag', 'Mietvertrag', 'Mietvertrag'), miete: dok('Mietvertrag Wohnung', 'Anlage'),
   geteilt: dok('Scan 0043', ['Arbeitsunfähigkeits', 'bescheinigung']), lohn2: dok('Scan 0044', ['Gehaltsabrech', 'nung April']) };
 const suche = q => { const t = SA.anfrage(q); return Object.entries(D).map(([k, [d, s]]) => [k, SA.sucheDok(d, s, t)]).filter(x => x[1]).sort((a, b) => b[1].stufe - a[1].stufe || b[1].punkte - a[1].punkte).map(x => x[0]); };
 for (const q of ['ich suche meine Krankschreibungen', 'Krankschreibung', 'wo ist mein gelber Schein', 'AU', 'AU-Bescheinigung', 'krankgeschrieben', 'Arbeitsunfähigkeitsbescheinigung']) { const l = suche(q); ok(`A: „${q}“ zeigt die Arbeitsunfähigkeitsbescheinigungen vor der Gehaltsabrechnung`, l[0] === 'au2' && l.slice(0, 3).sort().join() === 'au,au2,geteilt' && (!l.includes('gehalt') || l.at(-1) === 'gehalt'), l); }
 ok('A: auch über zwei Textstücke getrennt wird das lange Wort gefunden', suche('Krankschreibung').includes('geteilt') && suche('Lohnzettel').includes('lohn2'), suche('Lohnzettel'));
 ok('A: „AU“ trifft nie „Auto“', !suche('AU').includes('auto'), suche('AU'));
+ok('A: „AU“ neben „HU“ ist die Abgasuntersuchung, keine Krankschreibung; „HU/AU“ und „TÜV“ finden den Prüfbericht', !suche('AU').includes('huau') && !suche('Krankschreibung').includes('huau') && suche('HU/AU').includes('huau') && suche('TÜV').includes('huau'), [suche('AU'), suche('HU/AU'), suche('TÜV')]);
 ok('A: „Lohnzettel“ findet die Gehaltsabrechnung', suche('Lohnzettel')[0] === 'gehalt', suche('Lohnzettel'));
 ok('A: „Fahrzeugschein“ findet Teil I, nie Teil II', suche('Fahrzeugschein').join() === 'zb1', suche('Fahrzeugschein'));
 ok('A: „TÜV-Bericht 03.09.2026“: das Datum zählt weiter', suche('TÜV-Bericht 03.09.2026').join() === 'tuev' && !suche('TÜV-Bericht 04.09.2026').length, suche('TÜV-Bericht 03.09.2026'));
