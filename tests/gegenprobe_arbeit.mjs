@@ -24,9 +24,9 @@ const FAELLE = [
   { name: '„Einordnen" mit Auswahl ordnet alle ein', datei: A, anker: '      return einordnenLauf(new Set(ids));', ersatz: '      return einordnenLauf(null);', trifft: /B16/ },
   { name: 'Abbrechen hält das Einordnen nicht an', datei: A, anker: "if (BED.zustand === 'aus' || BED.zustand === 'fehler' || BED.stopp) return;", ersatz: "if (BED.zustand === 'aus' || BED.zustand === 'fehler') return;", trifft: /B17/ },
   { name: 'die Bibliothek liest beim Öffnen wieder den Seitentext', datei: A, anker: '    zeichneBibliothek();\n    /* Pro-Umbau 5', ersatz: '    zeichneBibliothek(); texteNachholen();\n    /* Pro-Umbau 5', trifft: /B11/ },
-  { name: 'Seitentext aus dem Speicher zeichnet die Liste nicht neu', datei: A, anker: '{ TEXTE.set(r.id, SU.vorbereiten(r.seiten)); neu = true; }', ersatz: '{ TEXTE.set(r.id, SU.vorbereiten(r.seiten)); }', trifft: /B12b/ },
+  { name: 'Seitentext aus dem Speicher zeichnet die Liste nicht neu', datei: A, anker: '{ TEXTE.set(r.id, SU.vorbereiten(r.seiten)); neu = true; await pause(); }', ersatz: '{ TEXTE.set(r.id, SU.vorbereiten(r.seiten)); await pause(); }', trifft: /B12b/ },
   { name: 'Bildbeschreibung meldet keine Hintergrundaufgabe', datei: B, anker: 'try { B.hg = W.ProHintergrund &&', ersatz: 'try { B.hg = null &&', trifft: /B20/ },
-  { name: 'strich.js wird nicht geladen', datei: 'index.html', anker: '<script defer src="assets/strich.js?v=1"></script>\n', ersatz: '', trifft: /A1|B21|B22/ },
+  { name: 'strich.js wird nicht geladen', datei: 'index.html', anker: '<script defer src="assets/strich.js?v=2"></script>\n', ersatz: '', trifft: /A1|B21|B22/ },
   { name: 'ohne Emoji wird nicht nachgeschlagen', datei: S, anker: "      if (!/\\p{Extended_Pictographic}/u.test(k)) continue;", ersatz: '      continue;', trifft: /B25/ },
   { name: 'Knöpfe wieder 40 px hoch', datei: C, anker: '.knopf{min-height:32px;padding:4px 10px;', ersatz: '.knopf{min-height:40px;padding:8px 12px;', trifft: /B23/ },
   { name: 'Start-Kacheln wieder mit Schatten', datei: C, anker: '.gross-knopf{padding:4px 10px;gap:8px;min-height:32px;border-width:1.5px;border-radius:8px;box-shadow:none;', ersatz: '.gross-knopf{padding:14px 16px;gap:12px;min-height:32px;border-width:1.5px;border-radius:8px;box-shadow:0 2px 8px #0004;', trifft: /B23|B24/ }

@@ -31,6 +31,12 @@ const FAELLE = [
   { name: 'die Trefferliste wird nach jedem Dokument neu gebaut', datei: A, a: 'if (reihe(neu) !== reihe(alt)) zeichneBibliothek();', e: 'if (true) zeichneBibliothek();', trifft: /ohne Einfluss auf die Reihenfolge/ },
   { name: 'die Liste springt unter dem Finger', datei: A, a: 'while (_finger && jetztFrage() === q)', e: 'while (false)', trifft: /keine Taste und kein Finger/ },
   { name: 'ein fehlendes Modell wird von selbst geladen', datei: A, a: 'if (await modellDa() && BED', e: 'if (BED', trifft: /nicht mehr auf dem Gerät/ },
+  { name: 'das Sieb verliert kurze Wörter', datei: S, a: "|| !!(s.kurz && s.kurz.test(", e: "|| !!(false && s.kurz.test(", trifft: /schnelle Sieb|„AU“/ },
+  { name: 'alle Karten in einem Zug', datei: A, a: 'const KARTEN_SOFORT = 40,', e: 'const KARTEN_SOFORT = 9999,', trifft: /E: große Bibliothek/ },
+  { name: 'der Rest der Karten fehlt', datei: A, a: 'if (rest.length) kartenNachlegen(g, rest, FUND, _kartenLauf);', e: '', trifft: /E: große|läuft durch/ },
+  { name: 'weit unten springt die Seite', datei: A, a: 'Math.max(KARTEN_SOFORT, bisHierhin(g))', e: 'KARTEN_SOFORT', trifft: /springt nicht/ },
+  { name: 'nachgelegte Karten sind nicht gebunden', datei: A, a: 'kartenBinden(neu, FUND); marke', e: 'marke', trifft: /nachgelegte Karte/ },
+  { name: 'die Hülle kann die Sortierung nicht umdrehen', datei: A, a: 'if (umgedreht()) sicht.reverse();', e: '', trifft: /WFPListeUmgedreht/ },
   { name: 'angehalten gilt nicht über das Neuladen', datei: A, a: "if (!EINST.bedeutung || EINST.bedAngehalten ||", e: 'if (!EINST.bedeutung ||', trifft: /angehalten sagt/ },
   { name: 'das Ergebnis verschweigt, was fehlt', datei: A, a: "${offen || ordnet ? '' : ' hidden'}", e: "${ordnet ? '' : ' hidden'}", trifft: /angehalten sagt/ },
 ];

@@ -40,10 +40,15 @@ Klaus am Gerät: „ich suche meine Krankschreibungen“ fand keine Arbeitsunfä
 - **Die Trefferliste springt nicht** (`bedeutungAuffrischen`): neu gezeichnet wird beim Nachordnen nur, wenn sich die Reihenfolge ändert und kein Finger und keine Maustaste unten ist.
 - **Geändert** erkennt `stand` (Änderungszeit des Dokuments) am Kopf im Fach `vektoren`; Köpfe von früher bekommen den heutigen Stand.
 - **Ehrlich:** „n von m Dokumenten noch nicht einbezogen“ steht bei jedem Ergebnis, solange etwas fehlt. Ist die Bedeutungssuche aus, bietet jede Suche sie in einer Zeile an (`[data-bed-angebot]`).
+- **Große Bibliothek** (gemessen im Behälter, 508 Dokumente, längster Block vorher → jetzt, in Klammern auf ein Viertel gedrosselt): Start 195 → unter 50 ms (623 → 158) · erste Suche 293 → unter 50 (1069 → 163) ·
+  Suche mit 500 Treffern 239 → 53 (1328 → 219) · Einordnen 174 → unter 50 (1417 → 161). Erst 40 Karten (mindestens bis unter die Stelle, an der man steht), der Rest in Stücken (`kartenNachlegen`). ⚠ **Solange
+  Karten fehlen, trägt `#dokGitter` `data-karten-offen`;** wer alle Karten braucht, wartet darauf. Eine Hülle dreht die Sortierung mit
+  `window.WFPListeUmgedreht = () => true` um, nicht im DOM. Dazu: Schleifen geben alle 10 ms ab (`luft`), Strichsymbole werden geklont, `suche.js` siebt vor der genauen
+  Prüfung (`kannSein`), nachgeordnet wird in Stücken zu 25 Dokumenten.
 - **Modul 03** byte-gleich aus Sage `a759d24` (#1220): löscht beim Reparieren keine Modell-Kopie mehr, die auch andere Apps nutzen.
 - Offen aus 1.2.17: fremde Dateien mit `quelle: 'uebersetzung'`/`'teil'`, Feldinhalte aus Arbeitsständen.
-- Version **1.2.18**, Cache **v135**, `app.js?v=96`, `suche.js?v=4`, `alltagswoerter.js?v=1`, `sprache-texte.js?v=67`, `style.css?v=52`, `03_embedding.js?v=3`. Probe `tests/alltagssuche.mjs` (in `npm test`, 36 grün) · Gegenprobe
-  `node tests/gegenprobe_alltagssuche.mjs` (23 von 23). Gemessen in Node, 10 000 Seiten: erste Suche mit einem Alltagswort 0,6 s, danach wenige Millisekunden. ⚠ Modell gestellt, am Tablet nicht gemessen.
+- Version **1.2.18**, Cache **v135**, `app.js?v=96`, `suche.js?v=4`, `alltagswoerter.js?v=1`, `sprache-texte.js?v=67`, `style.css?v=52`, `03_embedding.js?v=3`. Probe `tests/alltagssuche.mjs` (in `npm test`, 41 grün) · Gegenprobe
+  `node tests/gegenprobe_alltagssuche.mjs` (29 von 29). `strich.js?v=2`. ⚠ Modell gestellt, am Tablet nicht gemessen.
 
 ## 🛡 Geprüft wird die PDF des Dokuments, nicht die Datei daneben (1.2.17, 2026-12-23)
 
