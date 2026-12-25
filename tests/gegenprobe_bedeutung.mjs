@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FAELLE = [
-  { name: 'das Modell lädt von selbst, ohne Knopf', datei: 'assets/app.js', anker: 'if (EINST.bedeutung) bedeutungStarten({ einordnen: false });', ersatz: 'bedeutungStarten({ einordnen: false });', trifft: /NICHT von selbst/ },
+  { name: 'das Modell lädt von selbst, ohne Knopf', datei: 'assets/app.js', anker: 'if (EINST.bedeutung) bedeutungBeimStart();', ersatz: 'bedeutungStarten({ einordnen: false });', trifft: /NICHT von selbst/ },
   { name: 'der Fortschritt kommt nicht an die Anzeige', datei: 'assets/app.js', anker: 'BED.stand = BD.ladeStand(BED.dateien, (ev && ev.detail) || {});', ersatz: '', trifft: /Ladebalken|Ladeanzeige/ },
   { name: 'Prozent falsch gerechnet (halb)', datei: 'assets/bedeutung.js', anker: 'geladen / gesamt * 100', ersatz: 'geladen / gesamt * 50', trifft: /12,5 %|100 %/ },
   { name: 'Ladeanzeige ohne MB', datei: 'assets/app.js', anker: '+ (st.gesamt ? `<span class="bed-mb"', ersatz: '+ (false ? `<span class="bed-mb"', trifft: /MB von MB/ },

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const A = 'assets/app.js', B = 'assets/bildbeschreibung.js', S = 'assets/sprache.js', C = 'assets/style.css';
 const FAELLE = [
-  { name: 'Einordnen startet wieder beim Öffnen', datei: A, anker: 'if (EINST.bedeutung) bedeutungStarten({ einordnen: false });', ersatz: 'if (EINST.bedeutung) bedeutungStarten();', trifft: /A2|B9/ },
+  { name: 'Einordnen startet wieder beim Öffnen', datei: A, anker: 'if (EINST.bedeutung) bedeutungBeimStart();', ersatz: 'if (EINST.bedeutung) bedeutungStarten();', trifft: /A2|B9/ },
   { name: 'Bildbeschreibung startet wieder beim Öffnen', datei: B, anker: "function start() { if (A && A.EINST.bild && B.zustand === 'aus' && !B._lauf) { B.zustand = 'wartet'; leiste(); } }", ersatz: 'function start() { if (A && A.EINST.bild) starten(); }', trifft: /B10/ },
   { name: '„Prüfen" fragt nicht vorher', datei: A, anker: "    const n = offenePruefungen().length; if (!n) return;\n", ersatz: "    const n = offenePruefungen().length; if (!n) return; return allePruefen();\n", trifft: /B2|B3/ },
   { name: '„Prüfen" mit Auswahl prüft alle', datei: A, anker: "      const ids = gewaehlt(pruefbar);\n      if (!ids.length) { toast('Unter den gewählten ist nichts mehr zu prüfen.'); return; }\n      return allePruefen(ids);", ersatz: '      return allePruefen();', trifft: /B5/ },

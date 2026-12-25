@@ -37,7 +37,7 @@ const STUB = `(function(){
     window.SbkimEmbedding = {
       init: function(){
         if (bereit) return bereit;
-        window.__stub.init++;
+        window.__stub.init++; caches.open('transformers-cache').then(function(c){ return c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/onnx/model_quantized.onnx', new Response('x')); }).catch(function(){}); 
         if (window.__stubFehler) return Promise.reject(new Error('Modell nicht erreichbar (Probe)'));
         var dateien = [['onnx/model_quantized.onnx', 30000000], ['tokenizer.json', 17000000]];
         bereit = new Promise(function(res){
@@ -89,7 +89,7 @@ const bereit = () => page.waitForFunction(() => window.__wfpdf && window.WFP && 
 const einlesen = (name, zeilen) => page.evaluate(async ([n, z]) => { const L = PDFLib, d = await L.PDFDocument.create(), f = await d.embedFont(L.StandardFonts.Helvetica); for (const s of z) { const p = d.addPage([595, 842]); s.forEach((t, i) => p.drawText(t, { x: 60, y: 760 - i * 24, size: 13, font: f })); } const r = await window.__wfpdf.importDateien([new File([await d.save()], n + '.pdf', { type: 'application/pdf' })], null, { still: true }); return r[0].id; }, [name, zeilen]);
 const suchen = async q => { await page.fill('#bibSuche', q); await page.waitForTimeout(900); return page.evaluate(() => [...document.querySelectorAll('#dokGitter .dok:not([data-bedeutung]) .dok-name')].map(e => e.textContent)); };
 const zustand = z => page.waitForFunction(x => document.getElementById('bedeutungLeiste').dataset.bedZustand === x && !window.__wfpdf.bedeutung.BED.einLauf, z, { timeout: 30000 });
-const lage = () => page.evaluate(() => ({ passagen: window.__stub ? window.__stub.passagen : null, offen: window.__wfpdf.bedeutung.offeneEinordnen().map(d => d.name), pause: window.__wfpdf.bedeutung.BED.pause, still: (document.querySelector('[data-bed-still]') || {}).textContent || '' }));
+const lage = () => page.evaluate(() => ({ passagen: window.__stub ? window.__stub.passagen : null, offen: window.__wfpdf.bedeutung.offeneEinordnen().map(d => d.name), pause: window.__wfpdf.bedeutung.BED.pause, still: (document.querySelector('#bedeutungLeiste[data-bed-still]') || {}).textContent || '' }));
 try {
   await page.goto(URL0); await bereit();
   const au = await einlesen('Scan 0042', [['Arbeitsunfähigkeitsbescheinigung', 'Erstbescheinigung vom 02.02.2026']]);
@@ -118,10 +118,32 @@ try {
   await page.evaluate(() => window.__frei()); await page.waitForFunction(() => !window.__wfpdf.bedeutung.offeneEinordnen().length, null, { timeout: 15000 }).catch(() => {});
   ok('D: danach geht es von selbst weiter', !(await lage()).offen.length, await lage());
 
+  // Pause der Hülle: true hält an, ein Fehler in ihrer Funktion nicht
+  await page.evaluate(() => { window.WFPEinordnenPause = () => true; }); await einlesen('Neu 1b', [['Blatt eins b']]); await page.waitForTimeout(900); const p1 = await lage();
+  await page.evaluate(() => { window.WFPEinordnenPause = () => { throw Error('x'); }; }); await page.waitForFunction(() => !window.__wfpdf.bedeutung.offeneEinordnen().length, null, { timeout: 15000 }).catch(() => {});
+  ok('D: window.WFPEinordnenPause der Hülle hält an; ein Fehler darin nicht', p1.offen.join() === 'Neu 1b' && !!p1.pause && !(await lage()).offen.length, [p1, await lage()]);
+  // Die Trefferliste springt nicht: dieselben Karten bleiben stehen, solange sich die Reihenfolge nicht ändert, und solange ein Finger unten ist
+  await einlesen('Vertrag alt', [['Wir moechten den Vertrag beenden.']]); await zustand('bereit'); await suchen('Kündigung'); await page.waitForSelector('#dokGitter [data-bedeutung]', { timeout: 8000 });
+  const merke = () => page.evaluate(() => { document.querySelector('#dokGitter .dok').__alt = true; }), steht = () => page.evaluate(() => !!document.querySelector('#dokGitter .dok').__alt);
+  const anlegen = (id, text) => page.evaluate(async ([i, t]) => { const w = window.__wfpdf, v = w.S.docs.find(d => d.name === 'Vertrag alt'), d = Object.assign({}, v, { id: i, name: i, updatedAt: new Date().toISOString() }), DB = window.WFP.DB; await DB.putFile(i, await DB.getFile(v.id)); await DB.put('docs', d); await DB.put('texte', { id: i, v: 1, seiten: [[[t, 10, 10, 50, 2]]] }); w.S.docs.push(d); w.bedeutung.nachordnen(); }, [id, text]);
+  const nachgezogen = () => page.waitForFunction(() => !window.__wfpdf.bedeutung.offeneEinordnen().length && !window.__wfpdf.bedeutung.BED.einLauf, null, { timeout: 15000 }).then(() => page.waitForTimeout(500));
+  await merke(); await anlegen('Fremdes Blatt', 'Rechnung, Betrag zahlbar'); await nachgezogen();
+  ok('D: ein neues Dokument ohne Einfluss auf die Reihenfolge zeichnet die Liste nicht neu', await steht());
+  await page.mouse.move(5, 500); await page.mouse.down(); await anlegen('Vertrag neu', 'Kündigung: Vertrag beenden'); await nachgezogen(); const unten = await steht(); await page.mouse.up();
+  const kam = await page.waitForFunction(() => [...document.querySelectorAll('#dokGitter .dok-name')].some(e => e.textContent === 'Vertrag neu'), null, { timeout: 5000 }).then(() => true, () => false);
+  ok('D: ein neuer Treffer kommt dazu, aber erst, wenn keine Taste und kein Finger unten ist', unten && kam, [unten, kam]);
+  // Modell aus dem Vorrat verschwunden: nichts lädt von selbst, die Suche bietet es an
+  const netz = []; page.on('request', q => { if (!q.url().startsWith(URL0) && !/^(data|blob):/.test(q.url())) netz.push(q.url()); });
+  await page.evaluate(() => caches.delete('transformers-cache')); await page.reload(); await bereit(); await page.waitForTimeout(1200); await suchen('Quittung');
+  const ohneM = await page.evaluate(() => ({ modul: !!window.SbkimEmbedding, z: document.getElementById('bedeutungLeiste').dataset.bedZustand, an: window.__wfpdf.EINST.bedeutung, angebot: !!document.querySelector('[data-bed-angebot]') }));
+  ok('D: liegt das Modell nicht mehr auf dem Gerät, lädt beim Öffnen nichts; die Suche bietet es wieder an', !ohneM.modul && ohneM.z === 'aus' && ohneM.an && ohneM.angebot && !netz.length, [ohneM, netz]);
+  await page.click('[data-bed-angebot-an]'); await page.click('.dlg [data-bed-laden]'); await zustand('bereit'); await page.fill('#bibSuche', '');
+
+  const m = await page.evaluate(() => window.__wfpdf.S.docs.length);
   await page.evaluate(() => { window.__wfpdf.EINST.bedAngehalten = true; window.__wfpdf.einstSpeichern(); }); await page.reload(); await bereit(); await zustand('bereit');
   await einlesen('Neu 2', [['Noch ein Blatt']]); await suchen('Quittung');
   const satz = await page.waitForSelector('[data-bed-nochnicht]', { timeout: 8000 }).then(e => e.textContent(), () => '');
-  ok('D: angehalten sagt das Ergebnis ehrlich „1 von 4 Dokumenten noch nicht einbezogen“', /1 von 4 Dokumenten noch nicht einbezogen/.test(satz), satz);
+  ok('D: angehalten sagt das Ergebnis ehrlich „1 von n Dokumenten noch nicht einbezogen“', new RegExp('1 von ' + (m + 1) + ' Dokumenten noch nicht einbezogen').test(satz), satz);
   const fehlt = await page.evaluate(() => { const T = window.WFP.SPRACH_TEXTE, aus = []; for (const l of ['en', 'ru', 'ar']) for (const s of ['Gesucht wurde nur nach den Wörtern.', '🧠 Auch nach Bedeutung suchen …', '{} von {} Dokumenten noch nicht einbezogen.', 'Einordnen macht Pause, bis das andere fertig ist.', 'Danach werden neue Dokumente von selbst eingeordnet, still im Hintergrund. „Abbrechen“ hält das an.']) if (!T[l][s]) aus.push(l + ': ' + s); return aus; });
   ok('die neuen Sätze stehen in EN, RU und AR', !fehlt.length, fehlt);
   ok('keine Skriptfehler', !fehler.length, fehler);

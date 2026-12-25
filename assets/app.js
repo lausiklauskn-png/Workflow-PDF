@@ -425,7 +425,7 @@
   // Die Zustandsanzeige unter dem Suchfeld: aus · lädt (Balken, Prozent, MB) · ordnet ein · bereit · Fehler
   function bedeutungZeichnen() {
     const l = $('bedeutungLeiste'); if (!l) return;
-    l.dataset.bedZustand = BED.zustand;
+    l.dataset.bedZustand = BED.zustand; l.toggleAttribute('data-bed-still', !!BED.still);
     const z = BED.zustand, st = BED.stand;
     let html = '';
     // Klaus 2026-11-28: Erklärtexte stehen hinter ⓘ (anfangs zu, die Wahl wird gemerkt) — sie nahmen oben zu viel Platz weg
@@ -441,7 +441,7 @@
       const p = o && o.gesamt ? Math.min(100, o.fertig / o.gesamt * 100) : 0;
       const sek = ms => (ms / 1000).toFixed(1).replace('.', ',');
       const min = ms => ms < 60000 ? 'unter 1' : String(Math.round(ms / 60000));
-      if (BED.still) html = `<span class="bed-t" data-bed-text data-bed-still>${BED.pause ? h('Einordnen macht Pause, bis das andere fertig ist.') : o ? 'Wird eingeordnet: ' + nm(o.name) + h(' · Seite ' + o.seite + ' von ' + o.seiten) : h('Dokumente werden geprüft …')}</span>`;
+      if (BED.still) html = `<span class="bed-t" data-bed-text>${BED.pause ? h('Einordnen macht Pause, bis das andere fertig ist.') : o ? 'Wird eingeordnet: ' + nm(o.name) + h(' · Seite ' + o.seite + ' von ' + o.seiten) : h('Dokumente werden geprüft …')}</span>`;
       else html = (o
         ? `<span class="bed-t" data-bed-text>${'Wird eingeordnet: ' + nm(o.name) + h(' · Seite ' + o.seite + ' von ' + o.seiten)}</span>`
           + `<span class="bed-mb" data-bed-zeit>${h('Dokument ' + o.dok + ' von ' + o.doks + ' · ' + (o.msSeite == null ? 'Zeit je Seite wird gemessen …' : '≈ ' + sek(o.msSeite) + ' s je Seite · noch ≈ ' + min(o.restMs) + ' min'))}</span>`
@@ -495,6 +495,13 @@
      ⚠ Ersetzt seit 1.2.18 (Klaus 2026-12-25): Wer die Suche einmal eingeschaltet hat, bekommt neue und geänderte Dokumente dauerhaft still nachgeordnet
      (nachordnen), auch nach dem Neuladen. „Abbrechen“ hält das an (EINST.bedAngehalten, gemerkt), bis „Einordnen“ oder „Modell laden“ getippt wird. Ist die
      Suche aus, startet weiterhin nichts. */
+  /* Beim Öffnen nur, wenn das Modell noch auf dem Gerät liegt: Der Browser räumt seinen Vorrat bei wenig Platz, und ein Download (rund 135 MB) startet nie von
+     selbst. Fehlt es, steht das Angebot da wie bei ausgeschalteter Suche; ein Tipp lädt es neu. Liegt das Modell bei der App selbst (Hülle), ist es immer da. */
+  async function modellDa() {
+    const w = window.SBKIM_MODEL_ROOT; if (w) { try { if (new URL(w, location.href).origin === location.origin) return true; } catch (_) {} }
+    try { return (await (await caches.open('transformers-cache')).keys()).some(r => /multilingual-e5-small\/.*\.onnx/.test(r.url)); } catch (_) { return false; }
+  }
+  async function bedeutungBeimStart() { if (await modellDa() && BED.zustand === 'aus' && EINST.bedeutung) return bedeutungStarten({ einordnen: false }); }
   function bedeutungStarten(opt) {
     if (BED._lauf) return BED._lauf;
     const einordnen = !opt || opt.einordnen !== false;
@@ -555,9 +562,9 @@
         const angehalten = BED.stopp, warStill = BED.still;
         if (angehalten) { EINST.bedAngehalten = true; einstSpeichern(); }   // gilt über das Neuladen hinaus, bis zum nächsten eigenen Tipp
         BED.stopp = false; BED.einLauf = null; BED.still = false; BED.pause = false;
-        if (BED.zustand === 'ordnet') { BED.zustand = 'bereit'; BED.ergebnis = null; }
+        if (BED.zustand === 'ordnet') BED.zustand = 'bereit';
         bedeutungZeichnen();
-        if ($('sc-bib').classList.contains('on') && (!warStill || String(S.suche || '').trim())) zeichneBibliothek();
+        if (String(S.suche || '').trim()) bedeutungAuffrischen(); else if (!warStill && $('sc-bib').classList.contains('on')) zeichneBibliothek();
         setTimeout(nachordnen, 0);   // was inzwischen dazukam
       }
     })();
@@ -571,11 +578,13 @@
     const ids = offeneEinordnen().filter(d => _versucht.get(d.id) !== String(d.updatedAt)).map(d => { _versucht.set(d.id, String(d.updatedAt)); return d.id; });
     if (ids.length) einordnenLauf(new Set(ids), true).catch(e => console.warn('Einordnen', e));
   }
-  /* Rechnet gerade etwas anderes, wartet das Einordnen: Einlesen und Sicherung (WFP.mitRuhe, auch für die Hülle), Stapel, Prüfen, Texterkennung. */
+  /* Rechnet gerade etwas anderes, wartet das Einordnen: Einlesen und Sicherung (WFP.mitRuhe), Stapel, Prüfen, Texterkennung, und was eine Hülle über
+     window.WFPEinordnenPause() meldet (true = warten). */
   let _ruhe = 0;
   async function mitRuhe(fn) { _ruhe++; try { return await fn(); } finally { _ruhe--; } }
   window.WFP.mitRuhe = mitRuhe;
-  const anderesRechnet = () => _ruhe > 0 || ALLE.an || PRUEF.laufend.size > 0 || !!OCR_LAUF.id || !!(WFP.Stapel && WFP.Stapel.LAUF && WFP.Stapel.LAUF.an);
+  const huelleRechnet = () => { try { return typeof window.WFPEinordnenPause === 'function' && window.WFPEinordnenPause() === true; } catch (_) { return false; } };   // ein Fehler dort ist keine Pause
+  const anderesRechnet = () => _ruhe > 0 || huelleRechnet() || ALLE.an || PRUEF.laufend.size > 0 || !!OCR_LAUF.id || !!(WFP.Stapel && WFP.Stapel.LAUF && WFP.Stapel.LAUF.an);
   async function einordnenPause() {
     while (anderesRechnet() && !BED.stopp && BED.zustand === 'ordnet') { if (!BED.pause) { BED.pause = true; bedeutungZeichnen(); } await new Promise(r => setTimeout(r, 300)); }
     if (BED.pause) { BED.pause = false; bedeutungZeichnen(); }
@@ -666,7 +675,6 @@
                 await DB.put('vektoren', { id: blockId(d.id, b), st: e.st.slice(b * VEK_BLOCK, (b + 1) * VEK_BLOCK) });
                 await DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: n, stand });
               } catch (_) {}
-              BED.ergebnis = null;
             }
             const letzte = e.st[n - 1];
             BED.ordnet = { dok: i + 1, doks: plan.length, name: d.name, seite: letzte && letzte.page != null ? letzte.page + 1 : 1, seiten: d.pages.length || 1, fertig, gesamt,
@@ -675,13 +683,50 @@
             if (BED.zustand === 'ordnet') bedeutungZeichnen();
             if (BED.hg) BED.hg.stand(T('Dokument ' + (i + 1) + ' von ' + plan.length) + ' · ' + d.name, i, plan.length);
           }
-          BED.ergebnis = null;
-          if (BED.zustand === 'ordnet' && String(S.suche || '').trim() && $('sc-bib').classList.contains('on')) zeichneBibliothek();
+          bedeutungAuffrischen();
         }
         if (BED.gemessen >= 32) { EINST.bedMsStueck = Math.round(BED.msStueck * 10) / 10; einstSpeichern(); }
       } while (_vekNochmal);
     })().finally(() => { _vekLauf = null; });
     return _vekLauf;
+  }
+  let _frageVek = { q: null, v: null };
+  async function bedRechnen(q) {
+    try {
+      if (_frageVek.q !== q) {
+        let fassungen = [q];
+        try { const v = window.SbkimMatch.expandQuerySimple(q); if (Array.isArray(v) && v.length) fassungen = v.slice(0, 4); } catch (_) {}
+        _frageVek = { q, v: await Promise.all(fassungen.map(f => window.SbkimEmbedding.embedQuery(f))) };
+      }
+      const wa = wortAnteil(q);
+      return { frage: q, woerter: wa ? wa.anzahl : 0, r: BD.rangliste(_frageVek.v, BED.vek, window.SbkimMatch.match, { wortAnteil: wa }) };
+    } catch (e) { return { frage: q, fehler: String((e && e.message) || e) }; }
+  }
+  /* Beim Nachordnen springt die Trefferliste nicht (1.2.18): Nach jedem fertigen Dokument wird gerechnet, neu gezeichnet aber nur, wenn sich die Reihenfolge ändert
+     und kein Finger und keine Maustaste unten ist. Sonst zieht nur die Zeile „n von m“ nach. */
+  let _finger = false;
+  for (const a of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(a, e => { _finger = e.touches.length > 0; }, { capture: true, passive: true });
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') _finger = true; }, true);
+  for (const a of ['pointerup', 'pointercancel']) document.addEventListener(a, e => { if (e.pointerType !== 'touch') _finger = false; }, true);
+  window.addEventListener('blur', () => { _finger = false; });
+  const reihe = e => (e.fehler ? 'x' : e.r.gezeigt.map(x => x.id).join() + '|' + (e.r.gezeigt.length ? '' : e.r.schwach.map(x => x.id).join()));
+  let _frischt = null, _nochmalFrisch = false;
+  function bedeutungAuffrischen() {
+    _nochmalFrisch = true; if (_frischt) return _frischt;
+    const jetztFrage = () => ($('sc-bib').classList.contains('on') ? String(S.suche || '').trim() : '');
+    return (_frischt = (async () => {
+      while (_nochmalFrisch) {
+        _nochmalFrisch = false; const q = jetztFrage(), alt = BED.ergebnis;
+        if (!q) { BED.ergebnis = null; return; }
+        if (!alt || alt.frage !== q) { if (bedeutungSucht() && !_bedFrage) zeichneBibliothek(); return; }
+        const neu = await bedRechnen(q);
+        while (_finger && jetztFrage() === q) await new Promise(r => setTimeout(r, 120));
+        if (jetztFrage() !== q || BED.zustand === 'aus') return;
+        BED.ergebnis = neu;
+        if (reihe(neu) !== reihe(alt)) zeichneBibliothek();
+        else { const z = $('dokGitter').querySelector('[data-bed-nochnicht]'); if (z) z.outerHTML = nochNichtHtml(); }
+      }
+    })().finally(() => { _frischt = null; }));
   }
   // Die Frage einordnen und rangieren. Nur die LETZTE Frage zählt (wer weitertippt, überholt).
   let _bedFrage = null, _bedUhr = null;
@@ -690,14 +735,7 @@
     if (!q || !bedeutungSucht() || _bedFrage === q) return;
     _bedFrage = q; clearTimeout(_bedUhr);
     _bedUhr = setTimeout(async () => {
-      try {
-        let fassungen = [q];
-        try { const v = window.SbkimMatch.expandQuerySimple(q); if (Array.isArray(v) && v.length) fassungen = v.slice(0, 4); } catch (_) {}
-        const qv = await Promise.all(fassungen.map(f => window.SbkimEmbedding.embedQuery(f)));
-        if (String(S.suche || '').trim() !== q) return;
-        const wa = wortAnteil(q);
-        BED.ergebnis = { frage: q, woerter: wa ? wa.anzahl : 0, r: BD.rangliste(qv, BED.vek, window.SbkimMatch.match, { wortAnteil: wa }) };
-      } catch (e) { BED.ergebnis = { frage: q, fehler: String((e && e.message) || e) }; }
+      try { const e = await bedRechnen(q); if (String(S.suche || '').trim() !== q) return; BED.ergebnis = e; }
       finally { if (_bedFrage === q) _bedFrage = null; }
       if ($('sc-bib').classList.contains('on')) zeichneBibliothek();
     }, 300);
@@ -720,6 +758,11 @@
     fn.anzahl = toks.length;
     return fn;
   }
+  // „n von m noch nicht einbezogen“; steht immer da, verborgen, wenn nichts fehlt (bedeutungAuffrischen zieht sie an Ort und Stelle nach)
+  function nochNichtHtml() {
+    const offen = offeneEinordnen().length, ordnet = BED.zustand === 'ordnet';
+    return `<div class="hinweis bed-grenze" data-bed-nochnicht="${offen}"${offen || ordnet ? '' : ' hidden'}>${offen ? `<span>${h(offen + ' von ' + S.docs.length + ' Dokumenten noch nicht einbezogen.')}</span> ` : ''}${ordnet ? `<span>${h('Noch wird eingeordnet — was danach dazukommt, wird mitgefunden.')}</span>` : ''}</div>`;
+  }
   // Unter den Wort-Treffern: was NUR nach Bedeutung passt.
   function bedeutungZusatz(FUND, imOrdner) {
     S.bedeutungFund = new Map();
@@ -731,8 +774,7 @@
     const e = BED.ergebnis;
     if (!e || e.frage !== q) { bedeutungSuchen(); return { html: `<div class="hinweis bed-kopf" data-bed-sucht>${'🧠 Suche nach Bedeutung …'}</div>`, docs: [] }; }
     if (e.fehler) return { html: `<div class="hinweis bed-kopf" data-bed-fehler>⚠️ ${'Suche nach Bedeutung ging nicht:'} <span data-kein-ue>${h(e.fehler)}</span></div>`, docs: [] };
-    const offen = offeneEinordnen().length, ordnet = BED.zustand === 'ordnet';
-    const nochNicht = offen || ordnet ? `<div class="hinweis bed-grenze" data-bed-nochnicht="${offen}">${offen ? `<span>${h(offen + ' von ' + S.docs.length + ' Dokumenten noch nicht einbezogen.')}</span> ` : ''}${ordnet ? `<span>${h('Noch wird eingeordnet — was danach dazukommt, wird mitgefunden.')}</span>` : ''}</div>` : '';
+    const nochNicht = nochNichtHtml();
     const liste = (rs, schwach) => {
       const docs = [];
       for (const r of rs || []) {
@@ -4178,7 +4220,7 @@
     // „Stapel prüfen“ (assets/stapel.js, Klaus 2026-12-09): Nähte wie bei der Bildbeschreibung
     if (window.WFP && WFP.Stapel) WFP.Stapel.init({ S, DB, dialog, frage, toast, laden, uid, neuesDok, textAblegen, importDateien, oeffneDok, ladeBibliothek });
     if (window.WFP && WFP.Bild) WFP.Bild.init({ S, EINST, einstSpeichern, DB, dialog, toast, neu: () => { if ($('sc-bib').classList.contains('on')) zeichneBibliothek(); }, sprechen: window.WFSprechen, micSprache: () => MIC_LANG[(WFP.Sprache && WFP.Sprache.lang) || 'de'] || 'de-DE' });
-    notstandEinspielen().then(ladeBibliothek).then(() => { if (EINST.bedeutung) bedeutungStarten({ einordnen: false }); if (window.WFP && WFP.Bild) WFP.Bild.start(); }).then(chromeTabRueckweg).then(geteiltUebernehmen).then(oeffnenMitEmpfangen).then(scanDirektstart).then(weiterNachNeuladen).catch(e => toast('⚠️ Speicher nicht verfügbar: ' + (e.message || e)));
+    notstandEinspielen().then(ladeBibliothek).then(() => { if (EINST.bedeutung) bedeutungBeimStart(); if (window.WFP && WFP.Bild) WFP.Bild.start(); }).then(chromeTabRueckweg).then(geteiltUebernehmen).then(oeffnenMitEmpfangen).then(scanDirektstart).then(weiterNachNeuladen).catch(e => toast('⚠️ Speicher nicht verfügbar: ' + (e.message || e)));
     window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, pruefungAlt, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, nachordnen, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
       // für tests/sprache.mjs: jeden Dialog einmal öffnen und seine Texte nachschlagen
       dlg: { neuerOrdner, verschieben, teilenDocs, wahlEnde, WAHL, wahlUmschalten, loeschen, speichernDialog, scanStarten, seiteDialog, erkannterText, erkennenDialog, exportDialog, uebersetzenStart, uebersetzenDialog, rueckwegDialog, einstellungen, installHinweis, hilfe, erklaervideo, videoFuer, spracheWaehlen, unterschreiben, chromeHinweis, zurueckBand, toast, zeichneFuss, platzierenStart, ordnerAusgabe, bedeutungDialog, sicherungDialog, sicherungErinnerung } };   // für die Probe

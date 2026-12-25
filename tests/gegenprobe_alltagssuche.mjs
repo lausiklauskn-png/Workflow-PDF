@@ -23,12 +23,16 @@ const FAELLE = [
   { name: 'im Editor ist nichts markiert', datei: S, a: "    if (tok.alltag) return !!alltagIn(b, tok.alltag);\n", e: "    if (tok.alltag) return b.t.length !== undefined && String(b.t).length < 200 ? false : !!alltagIn(b, tok.alltag);\n", trifft: /B: im Editor|A: / },
   { name: 'kein Angebot bei ausgeschalteter Bedeutung', datei: A, a: "if (BED.zustand === 'aus') return { html: `<div", e: "if (BED.zustand === 'aus') return { html: '', docs: [] }; if (BED.zustand === 'aus') return { html: `<div", trifft: /C: .*Angebot/ },
   { name: 'das Angebot tut nichts', datei: A, a: 'if (an) an.onclick = bedeutungDialog;', e: '', trifft: /C: ein Tipp zeigt|läuft durch/ },
-  { name: 'ausgeschaltet startet das Modell doch', datei: A, a: 'if (EINST.bedeutung) bedeutungStarten({ einordnen: false });', e: 'bedeutungStarten({ einordnen: false });', trifft: /C: / },
+  { name: 'ausgeschaltet startet das Modell doch', datei: A, a: 'if (EINST.bedeutung) bedeutungBeimStart();', e: 'bedeutungStarten({ einordnen: false });', trifft: /C: / },
   { name: 'geänderte Dokumente bleiben beim alten Stand', datei: A, a: ' || (e.stand !== undefined && e.stand !== d.updatedAt)', e: '', trifft: /ein geändertes Dokument/ },
   { name: 'neue Dokumente werden nicht nachgeordnet', datei: A, a: 'bedeutungZeichnen(); nachordnen(); }', e: 'bedeutungZeichnen(); }', trifft: /Pause|geht es von selbst/ },
   { name: 'keine Pause', datei: A, a: 'while (anderesRechnet() &&', e: 'while (false &&', trifft: /macht das Einordnen Pause/ },
+  { name: 'die Pause der Hülle zählt nicht', datei: A, a: '_ruhe > 0 || huelleRechnet() ||', e: '_ruhe > 0 ||', trifft: /WFPEinordnenPause/ },
+  { name: 'die Trefferliste wird nach jedem Dokument neu gebaut', datei: A, a: 'if (reihe(neu) !== reihe(alt)) zeichneBibliothek();', e: 'if (true) zeichneBibliothek();', trifft: /ohne Einfluss auf die Reihenfolge/ },
+  { name: 'die Liste springt unter dem Finger', datei: A, a: 'while (_finger && jetztFrage() === q)', e: 'while (false)', trifft: /keine Taste und kein Finger/ },
+  { name: 'ein fehlendes Modell wird von selbst geladen', datei: A, a: 'if (await modellDa() && BED', e: 'if (BED', trifft: /nicht mehr auf dem Gerät/ },
   { name: 'angehalten gilt nicht über das Neuladen', datei: A, a: "if (!EINST.bedeutung || EINST.bedAngehalten ||", e: 'if (!EINST.bedeutung ||', trifft: /angehalten sagt/ },
-  { name: 'das Ergebnis verschweigt, was fehlt', datei: A, a: 'const nochNicht = offen || ordnet ?', e: 'const nochNicht = ordnet ?', trifft: /angehalten sagt/ },
+  { name: 'das Ergebnis verschweigt, was fehlt', datei: A, a: "${offen || ordnet ? '' : ' hidden'}", e: "${ordnet ? '' : ' hidden'}", trifft: /angehalten sagt/ },
 ];
 const zahl = f => fs.readFileSync(path.join(WURZEL, f.datei), 'utf8').split(f.a).length - 1;
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;

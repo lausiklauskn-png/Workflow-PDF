@@ -33,13 +33,17 @@ Klaus am Gerät: „ich suche meine Krankschreibungen“ fand keine Arbeitsunfä
 - **Still nachordnen** (`nachordnen`): ⚠ **ersetzt „Nichts startet von selbst“ vom 2026-10-28 für diesen Fall.** Ist die Bedeutungssuche einmal eingeschaltet, werden neue und geänderte Dokumente dauerhaft eingeordnet, auch nach
   dem Neuladen: ohne Frage, ohne Mitteilung, eine Zeile unter der Suche, „Prüfen“ bleibt bedienbar. „Abbrechen“ wird gemerkt (`EINST.bedAngehalten`) und gilt, bis jemand „Einordnen“ für alle oder „Modell laden“ tippt; „Einordnen“
   für eine Auswahl hebt es nicht auf. Ist die Suche aus, startet nichts.
-- **Pause** (`einordnenPause`), solange Einlesen, Sicherung, Stapel, Prüfen oder Texterkennung läuft. ⚠ Eine Hülle mit eigenem Einlesen oder eigener Sicherung legt sie in `WFP.mitRuhe(fn)`.
+- **Pause** (`einordnenPause`), solange Einlesen, Sicherung, Stapel, Prüfen oder Texterkennung läuft. ⚠ Eine Hülle
+  meldet Eigenes über `WFP.mitRuhe(fn)` oder `window.WFPEinordnenPause = () => true`. Still läuft: `BED.still`, `#bedeutungLeiste[data-bed-still]`.
+- **Nie ungefragt laden** (`bedeutungBeimStart`): Beim Öffnen startet die Suche nur, wenn das Modell noch in `transformers-cache` liegt (oder bei der App selbst, `SBKIM_MODEL_ROOT` am eigenen Ursprung). Sonst
+  steht das Angebot da. ⚠ Proben mit gestelltem Modul 03 legen beim `init` einen Eintrag in den Vorrat, wie das echte.
+- **Die Trefferliste springt nicht** (`bedeutungAuffrischen`): neu gezeichnet wird beim Nachordnen nur, wenn sich die Reihenfolge ändert und kein Finger und keine Maustaste unten ist.
 - **Geändert** erkennt `stand` (Änderungszeit des Dokuments) am Kopf im Fach `vektoren`; Köpfe von früher bekommen den heutigen Stand.
 - **Ehrlich:** „n von m Dokumenten noch nicht einbezogen“ steht bei jedem Ergebnis, solange etwas fehlt. Ist die Bedeutungssuche aus, bietet jede Suche sie in einer Zeile an (`[data-bed-angebot]`).
 - **Modul 03** byte-gleich aus Sage `a759d24` (#1220): löscht beim Reparieren keine Modell-Kopie mehr, die auch andere Apps nutzen.
 - Offen aus 1.2.17: fremde Dateien mit `quelle: 'uebersetzung'`/`'teil'`, Feldinhalte aus Arbeitsständen.
-- Version **1.2.18**, Cache **v135**, `app.js?v=96`, `suche.js?v=4`, `alltagswoerter.js?v=1`, `sprache-texte.js?v=67`, `style.css?v=52`, `03_embedding.js?v=3`. Probe `tests/alltagssuche.mjs` (in `npm test`, 32 grün) · Gegenprobe
-  `node tests/gegenprobe_alltagssuche.mjs` (19 von 19). Gemessen in Node, 10 000 Seiten: erste Suche mit einem Alltagswort 0,6 s, danach wenige Millisekunden. ⚠ Modell gestellt, am Tablet nicht gemessen.
+- Version **1.2.18**, Cache **v135**, `app.js?v=96`, `suche.js?v=4`, `alltagswoerter.js?v=1`, `sprache-texte.js?v=67`, `style.css?v=52`, `03_embedding.js?v=3`. Probe `tests/alltagssuche.mjs` (in `npm test`, 36 grün) · Gegenprobe
+  `node tests/gegenprobe_alltagssuche.mjs` (23 von 23). Gemessen in Node, 10 000 Seiten: erste Suche mit einem Alltagswort 0,6 s, danach wenige Millisekunden. ⚠ Modell gestellt, am Tablet nicht gemessen.
 
 ## 🛡 Geprüft wird die PDF des Dokuments, nicht die Datei daneben (1.2.17, 2026-12-23)
 

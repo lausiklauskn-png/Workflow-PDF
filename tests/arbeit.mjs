@@ -23,7 +23,7 @@ const lies = f => fs.readFileSync(path.join(WURZEL, f), 'utf8');
 const HTML = lies('index.html'), SW = lies('sw.js'), APP = lies('assets/app.js'), TX = lies('assets/sprache-texte.js'), STR = lies('assets/strich.js');
 const v = (HTML.match(/assets\/strich\.js\?v=(\d+)/) || [])[1];
 ok('A1 strich.js steht VOR sprache.js (ihr Beobachter läuft zuerst) und im Vorrat des Workers', !!v && HTML.indexOf('assets/strich.js') < HTML.indexOf('assets/sprache.js') && SW.includes(`./assets/strich.js?v=${v}'`), v);
-ok('A2 beim Start lädt die Bedeutung nur, wenn sie eingeschaltet ist, und fragt nicht nach dem Einordnen', /if \(EINST\.bedeutung\) bedeutungStarten\(\{ einordnen: false \}\)/.test(APP));
+ok('A2 beim Start lädt die Bedeutung nur, wenn sie eingeschaltet ist, und fragt nicht nach dem Einordnen', /if \(EINST\.bedeutung\) bedeutungBeimStart\(\)/.test(APP) && /return bedeutungStarten\(\{ einordnen: false \}\)/.test(APP));
 const emojiApp = new Set([...(APP + HTML + lies('assets/bildbeschreibung.js')).matchAll(/(?![↗©™®↔↕↺↻])\p{Extended_Pictographic}/gu)].map(m => m[0]));
 globalThis.window = globalThis; globalThis.document = undefined;
 const map = {}; for (const m of STR.matchAll(/'(\p{Extended_Pictographic})': '(\w+)'/gu)) map[m[1]] = m[2];
@@ -50,7 +50,7 @@ const STUB = `(function(){
   window.__stub = { passagen: 0, fragen: 0, init: 0 };
   var bereit = null;
   window.SbkimEmbedding = {
-    init: function(){ if (bereit) return bereit; window.__stub.init++; bereit = new Promise(function(r){ setTimeout(r, 80); }); return bereit; },
+    init: function(){ if (bereit) return bereit; window.__stub.init++; caches.open('transformers-cache').then(function(c){ return c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/onnx/model_quantized.onnx', new Response('x')); }).catch(function(){}); bereit = new Promise(function(r){ setTimeout(r, 80); }); return bereit; },
     isReady: function(){ return !!bereit; },
     embedQuery: function(t){ window.__stub.fragen++; return Promise.resolve(vek(t)); },
     embedPassage: function(t){ window.__stub.passagen++; return Promise.resolve(vek(t)); },
@@ -164,7 +164,7 @@ try {
   // Abbrechen unter der Suche: gilt, bis selbst getippt wird, auch nach dem Neuladen
   await page.evaluate(() => { window.__stubBatchTakt = 900; });
   await bEinlesen(6, 'A', 'B');
-  const still = await page.waitForFunction(() => { const s = document.querySelector('#bedeutungLeiste [data-bed-still]'), b = document.querySelector('#bedeutungLeiste [data-bed-stopp]'); if (!s || !b || !window.__stub.passagen) return false; const o = { text: s.textContent, balken: !!document.querySelector('#bedeutungLeiste [data-bed-balken]'), leiste: !!document.querySelector('#pruefAlle [data-einordnen-lauf]'), pruefen: !!document.querySelector('#pruefAlle [data-pruefen]:not([disabled])') }; b.click(); return o; }, null, { timeout: 15000 }).then(x => x.jsonValue(), () => null);
+  const still = await page.waitForFunction(() => { const s = document.querySelector('#bedeutungLeiste[data-bed-still] [data-bed-text]'), b = document.querySelector('#bedeutungLeiste [data-bed-stopp]'); if (!s || !b || !window.__stub.passagen) return false; const o = { text: s.textContent, balken: !!document.querySelector('#bedeutungLeiste [data-bed-balken]'), leiste: !!document.querySelector('#pruefAlle [data-einordnen-lauf]'), pruefen: !!document.querySelector('#pruefAlle [data-pruefen]:not([disabled])') }; b.click(); return o; }, null, { timeout: 15000 }).then(x => x.jsonValue(), () => null);
   ok('B14 das stille Nachordnen steht in einer Zeile unter der Suche, sperrt „Prüfen“ nicht und lässt sich abbrechen', !!still && !still.balken && !still.leiste && still.pruefen, still);
   await page.waitForFunction(() => !window.__wfpdf.bedeutung.BED.einLauf, null, { timeout: 30000 }); await page.waitForTimeout(400);
   const b15 = await lage();
