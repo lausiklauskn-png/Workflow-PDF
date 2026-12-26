@@ -183,11 +183,13 @@
   }
 
   /* ---------- Bibliothek ---------- */
+  // Fehlen einem Dokument Felder oder Seitenangaben, ist es nicht beschädigt: Felder hat es dann keine, die Seiten nimmt das Öffnen aus der PDF (seiten)
+  function ohneLuecken(d, seiten) { if (!d.fields) d.fields = []; if (!d.pages || (seiten && !d.pages.length)) d.pages = seiten || []; return d; }
   async function ladeBibliothek() {
     S.ordner = (await DB.all('folders')).sort((a, b) => a.name.localeCompare(b.name, 'de'));
     /* Ein Dokument, das sich nicht zeichnen lässt, nahm bis 1.2.18 die ganze Bibliothek mit (0 Karten). Es kommt nicht in S.docs, sondern wird darüber genannt. */
     const alle = await DB.all('docs'); S.kaputt = alle.filter(WFP.Stand.schaden);
-    S.docs = alle.filter(d => !S.kaputt.includes(d)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    S.docs = alle.filter(d => !S.kaputt.includes(d)).map(d => ohneLuecken(d)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
     // Was DB.putFile/del weggeworfen hat, fällt auch aus dem Vorrat
     try { const da = new Set(await DB.keys('texte')); for (const id of [...TEXTE.keys()]) if (!da.has(id) && TEXTE.get(id).length) TEXTE.delete(id); } catch (_) {}
     zeichneBibliothek();
@@ -1144,7 +1146,7 @@
   async function duplizieren(id) {
     const d = await DB.get('docs', id); const b = await DB.getFile(id); if (!d || !b) return;
     const n = JSON.parse(JSON.stringify(d)); n.id = uid(); n.name = d.name + ' (Kopie)'; n.createdAt = n.updatedAt = jetzt();
-    n.fields.forEach(f => f.id = uid());
+    ohneLuecken(n).fields.forEach(f => f.id = uid());
     await DB.putFile(n.id, b); await DB.put('docs', n); toast('⧉ Kopie angelegt'); ladeBibliothek();
   }
   async function loeschen(id) {
@@ -1641,8 +1643,9 @@
   const fehlerZeile = (name, satz) => `<li>${nm(name)}: <p class="hinweis">${h(satz)}</p></li>`;
   /* Jede Angabe eines Arbeitsstands kann die falsche Form haben (assets/stand.js). Vor dem Speichern in Form bringen; taugen die Seitenangaben nicht, kommen sie
      aus der PDF. Zuletzt probeweise zeichnen: was die Karte nicht kann, kommt nicht in die Bibliothek. Dasselbe tut „Reparieren“ für Älteres. */
+  const _beiseite = new WeakSet(), BEISEITE = 'Angaben zu Briefkopf, Terminen oder Übersetzung hatten eine unbekannte Form. Sie sind nicht zu sehen, bleiben aber am Dokument gespeichert.';
   async function standOrdnen(roh, bytes) {
-    const { d, seitenNeu, bildNeu } = WFP.Stand.ordnen(roh, { typen: Object.keys(TYPEN), uid, jetzt });
+    const { d, seitenNeu, bildNeu, beiseite } = WFP.Stand.ordnen(roh, { typen: Object.keys(TYPEN), uid, jetzt }); if (beiseite.length) _beiseite.add(d);
     if (seitenNeu || bildNeu) {
       try {
         const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
@@ -1659,7 +1662,7 @@
     for (const f of dateien) {
       try {
         const j = JSON.parse(await f.text());
-        if (!j || j.format !== STAND_FORMAT || !j.doc || !j.pdf || !Array.isArray(j.doc.fields)) throw new Error('keine Workfloh-PDF-Arbeitsdatei');
+        if (!j || j.format !== STAND_FORMAT || !j.doc || !j.pdf || (j.doc.fields != null && !Array.isArray(j.doc.fields))) throw new Error('keine Workfloh-PDF-Arbeitsdatei');
         const bytes = ausB64(j.pdf); WFP.dateiPasst(bytes); const d = await standOrdnen(j.doc, bytes);
         const vorhanden = await DB.get('docs', d.id);
         let hinweis = '';
@@ -1681,6 +1684,7 @@
     }
     await ladeBibliothek(); for (const n of neu) ersetztZaehlen(n.d.id);   // eine Prüfung, die dazwischen begann, las noch die alten Einträge
     if (fehler.length) dialog(`<h2>Arbeitsstand nicht eingelesen</h2><ul>${fehler.join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
+    if (neu.some(n => _beiseite.has(n.d))) dialog(`<h2>Eingelesen, mit einem Hinweis</h2><ul>${neu.filter(n => _beiseite.has(n.d)).map(n => fehlerZeile(n.d.name, BEISEITE)).join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
     if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) await oeffneDok(neu[0].d.id); }
     else if (neu.length) toast('📂 ' + neu.length + ' Arbeitsstände eingelesen');
     return neu.map(item => item.d);
@@ -1818,8 +1822,9 @@
        wechselte S.doc schon vor dem Lesen des PDFs, und die Zeichen aus dieser Zeit gingen verloren. Vor dem Umschalten wird gespeichert und
        der Datensatz noch einmal gelesen — ab dann in einem Zug, ohne await. Getippt wird auch währenddessen: was nach dem Abdruck dazukam,
        trägt nachtragen ein. NICHT warten, bis niemand mehr tippt: bei langsamer Ablage ginge das Dokument sonst nie auf. */
+    const info = d.pages && d.pages.length ? null : await seitenInfo(pdf); ohneLuecken(d, info);
     const seiten = d.pages.length, vor = S.doc && S.doc.id === id ? S.doc : null, stand = vor && abdruck(vor);
-    await gespeichertSein(); d = await DB.get('docs', id);
+    await gespeichertSein(); d = await DB.get('docs', id); if (d) ohneLuecken(d, info);
     if (nr !== _oeffnenNr || !d) { try { pdf.destroy(); } catch (_) {} return; }
     if (d.pages.length !== seiten) { try { pdf.destroy(); } catch (_) {} return oeffneDok(id, fund); }   // inzwischen Seiten angehängt: die Datei ist eine andere
     const tipp = S.doc && S.doc.id === id ? tippStelle() : null, modus = S.modus, sel = S.sel, offen = _st;

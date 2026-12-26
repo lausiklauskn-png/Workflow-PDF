@@ -22,6 +22,14 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
+
+- **stand.js:** Fehlende `fields`/`pages` sind kein Schaden (`ohneLuecken` in app.js: keine Felder, die Seiten nimmt das Öffnen aus der PDF). `briefkopf`, `termine`, `uebersetzung` in unbekannter Form fallen nicht mehr still weg: sie liegen
+  unter `d.beiseite`, werden beim Einlesen genannt und von der Prüfung mitgelesen. Der Briefkopf wird aus dem Seitentext neu gelesen.
+- **Haftung:** `impressum.html` `#haftung` beginnt mit einem Absatz zur privaten und geschäftlichen Nutzung (`#haftung-nutzung`, dazu EN/RU/AR, nicht von Muttersprachlern geprüft).
+- Version **1.2.20**, Cache **v137**, `app.js?v=98`, `stand.js?v=2`, `sprache-texte.js?v=69` (2 neue Sätze je EN/RU/AR). Probe `tests/arbeitsstand-pruefung.mjs` Teil J (jetzt 66 grün) und `tests/schieber.mjs`, je mit Gegenprobe.
+  ⚠ Am Tablet nicht gemessen.
+
 ## 🛡 Arbeitsstände von außen werden ganz geprüft (1.2.19, 2026-12-26)
 
 Lücken aus 1.2.17: Eine fremde `.workfloh.json` konnte sich als Übersetzung oder Teil ausgeben und blieb ohne Prüfung, und geprüft wurde nur die PDF, nicht was in den Feldern stand. Eine unabhängige Prüfung fand

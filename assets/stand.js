@@ -28,16 +28,17 @@
   const wertGut = x => x == null || typeof x !== 'object';
   const briefkopfGut = k => k == null || (plain(k) && ['datum', 'absender', 'empfaenger', 'betreff', 'thema', 'wichtigkeit'].every(n => k[n] == null || (plain(k[n]) && (k[n].wert == null || typeof k[n].wert === 'string') && wertGut(k[n].stufe)))
     && (k.nummern == null || (Array.isArray(k.nummern) && k.nummern.every(n => plain(n) && typeof n.wert === 'string'))));
+  const termineGut = t => t == null || (Array.isArray(t) && t.every(x => plain(x) && typeof x.datum === 'string' && wertGut(x.titel)));
   const sprachen = u => u == null || (plain(u) && [u.von, u.nach].every(x => x == null || typeof x === 'string'));
   const zeitGut = z => typeof z === 'string' && !isNaN(Date.parse(z));
 
   function schaden(d) {
-    return !plain(d) || !idGut(d.id) || !Array.isArray(d.pages) || !d.pages.every(plain) || !Array.isArray(d.fields) || !d.fields.every(plain)
+    return !plain(d) || !idGut(d.id) || [d.pages, d.fields].some(l => l != null && !(Array.isArray(l) && l.every(plain)))
       || (d.name != null && typeof d.name !== 'string') || [d.updatedAt, d.createdAt].some(z => z != null && typeof z !== 'string')
-      || !briefkopfGut(d.briefkopf) || !sprachen(d.uebersetzung) || (d.bild != null && !plain(d.bild)) || (d.termine != null && !Array.isArray(d.termine));
+      || !briefkopfGut(d.briefkopf) || !sprachen(d.uebersetzung) || (d.bild != null && !plain(d.bild)) || !termineGut(d.termine);
   }
 
-  /* typen: bekannte Feldarten · uid: neue Kennung · jetzt: Zeit. Ergebnis { d, seitenNeu, bildNeu }: seitenNeu = die Seitenangaben taugen nicht, der Aufrufer
+  /* typen: bekannte Feldarten · uid: neue Kennung · jetzt: Zeit. Ergebnis { d, seitenNeu, bildNeu, beiseite }: seitenNeu = die Seitenangaben taugen nicht, der Aufrufer
      liest sie aus der PDF; bildNeu = das Vorschaubild war keins. */
   function ordnen(roh, { typen, uid, jetzt }) {
     if (!plain(roh)) throw new Error('keine Workfloh-PDF-Arbeitsdatei');
@@ -64,11 +65,13 @@
     const seitenNeu = !Array.isArray(d.pages) || !seiten.length || !seiten.every(p => plain(p) && [p.w, p.h].every(z => typeof z === 'number' && z > 0 && Number.isFinite(z)) && Array.isArray(p.t) && p.t.length === 6 && p.t.every(z => typeof z === 'number' && Number.isFinite(z)));
     d.pages = seiten.map(p => { const s = plain(p) ? Object.assign({}, p) : { text: alsText(p) }; if (s.text != null && typeof s.text !== 'string') s.text = alsText(s.text); return s; });
     const bildNeu = d.thumb != null && !istBild(d.thumb); if (bildNeu) delete d.thumb;
-    if (!briefkopfGut(d.briefkopf)) delete d.briefkopf;                 // wird aus dem Seitentext neu gelesen
-    if (d.uebersetzung != null) { if (plain(d.uebersetzung)) d.uebersetzung = Object.assign({}, d.uebersetzung, { von: alsText(d.uebersetzung.von), nach: alsText(d.uebersetzung.nach) }); else delete d.uebersetzung; }
+    /* Was hier nicht passt, bleibt unter „beiseite“ am Dokument (die Prüfung liest es mit); beiseite = die Namen, für die Meldung beim Einlesen */
+    const beiseite = [], weglegen = k => { d.beiseite = Object.assign({}, plain(d.beiseite) ? d.beiseite : d.beiseite != null ? { frueher: d.beiseite } : null, { [k]: d[k] }); delete d[k]; beiseite.push(k); };
+    if (!briefkopfGut(d.briefkopf)) weglegen('briefkopf');                 // der Briefkopf wird aus dem Seitentext neu gelesen
+    if (d.uebersetzung != null) { if (plain(d.uebersetzung)) d.uebersetzung = Object.assign({}, d.uebersetzung, { von: alsText(d.uebersetzung.von), nach: alsText(d.uebersetzung.nach) }); else weglegen('uebersetzung'); }
     if (d.bild != null) { const b = plain(d.bild) ? Object.assign({}, d.bild) : { eigen: alsText(d.bild) }; for (const k of ['eigen', 'modell']) if (b[k] != null) b[k] = alsText(b[k]); d.bild = b; }
-    if (d.termine != null && !Array.isArray(d.termine)) delete d.termine;
-    return { d, seitenNeu, bildNeu };
+    if (!termineGut(d.termine)) weglegen('termine');
+    return { d, seitenNeu, bildNeu, beiseite };
   }
 
   /* Name, dann Feld für Feld Bezeichnung und Eintrag, dann nur die Bezeichnungen und nur die Einträge am Stück (eine verteilte Anweisung fällt so in jeder
