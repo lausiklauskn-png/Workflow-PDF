@@ -296,6 +296,8 @@ label.haken { display: flex; gap: 8px; align-items: center; font-weight: 400; ma
 .bedeutung-leiste .knopf{white-space:normal;text-align:left;max-width:100%}
 .dok[data-schwach] .naehe-zahl{background:#EEE;color:#555}
 .bed-kopf{grid-column:1/-1;margin:14px 0 2px;font-weight:700}
+/* Angebot bei ausgeschalteter Bedeutungssuche: eine ruhige Zeile unter den Treffern */
+.bed-angebot{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-weight:400}
 .bed-grenze{grid-column:1/-1;margin-top:4px}
 .naehe-zahl{background:#DCE8FF;color:#1c3a7a}
 .fund[data-art="bedeutung"]{border-color:#3d6fd6;background:rgba(61,111,214,.18)}

@@ -1,5 +1,5 @@
 /* Workfloh PDF — Pro-Umbau 5 (Klaus 2026-10-28, Leitfaden der Pro-Apps § 3 und § 5):
-   nichts startet von selbst · „Prüfen" und „Einordnen" nebeneinander, für die Auswahl oder „Alle N?" ·
+   nichts startet von selbst (seit 1.2.18 außer: ist die Suche nach Bedeutung eingeschaltet, werden neue Dokumente still nachgeordnet) · „Prüfen" und „Einordnen" nebeneinander, für die Auswahl oder „Alle N?" ·
    Hintergrundaufgabe (window.ProHintergrund) mit Stand und Abbrechen · Bildbeschreibung erst auf „Beschreiben" ·
    flache Start-Kacheln, Knöpfe ≈ 32 px · Strichgrafiken statt Emojis · die Bibliothek öffnet beim Anzeigen kein PDF.
    Gemessen im echten Browser. Modul 03 (Bedeutung) und transformers.js (Bildmodell) sind gestellt — das echte Modell
@@ -23,7 +23,7 @@ const lies = f => fs.readFileSync(path.join(WURZEL, f), 'utf8');
 const HTML = lies('index.html'), SW = lies('sw.js'), APP = lies('assets/app.js'), TX = lies('assets/sprache-texte.js'), STR = lies('assets/strich.js');
 const v = (HTML.match(/assets\/strich\.js\?v=(\d+)/) || [])[1];
 ok('A1 strich.js steht VOR sprache.js (ihr Beobachter läuft zuerst) und im Vorrat des Workers', !!v && HTML.indexOf('assets/strich.js') < HTML.indexOf('assets/sprache.js') && SW.includes(`./assets/strich.js?v=${v}'`), v);
-ok('A2 beim Start wird die Bedeutung nur geladen, nicht eingeordnet', /if \(EINST\.bedeutung\) bedeutungStarten\(\{ einordnen: false \}\)/.test(APP));
+ok('A2 beim Start lädt die Bedeutung nur, wenn sie eingeschaltet ist, und fragt nicht nach dem Einordnen', /if \(EINST\.bedeutung\) bedeutungBeimStart\(\)/.test(APP) && /return bedeutungStarten\(\{ einordnen: false \}\)/.test(APP));
 const emojiApp = new Set([...(APP + HTML + lies('assets/bildbeschreibung.js')).matchAll(/(?![↗©™®↔↕↺↻])\p{Extended_Pictographic}/gu)].map(m => m[0]));
 globalThis.window = globalThis; globalThis.document = undefined;
 const map = {}; for (const m of STR.matchAll(/'(\p{Extended_Pictographic})': '(\w+)'/gu)) map[m[1]] = m[2];
@@ -50,7 +50,7 @@ const STUB = `(function(){
   window.__stub = { passagen: 0, fragen: 0, init: 0 };
   var bereit = null;
   window.SbkimEmbedding = {
-    init: function(){ if (bereit) return bereit; window.__stub.init++; bereit = new Promise(function(r){ setTimeout(r, 80); }); return bereit; },
+    init: function(){ if (bereit) return bereit; window.__stub.init++; caches.open('transformers-cache').then(function(c){ return c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/onnx/model_quantized.onnx', new Response('x')); }).catch(function(){}); bereit = new Promise(function(r){ setTimeout(r, 80); }); return bereit; },
     isReady: function(){ return !!bereit; },
     embedQuery: function(t){ window.__stub.fragen++; return Promise.resolve(vek(t)); },
     embedPassage: function(t){ window.__stub.passagen++; return Promise.resolve(vek(t)); },
@@ -146,7 +146,7 @@ try {
   await page.waitForFunction(() => document.getElementById('bedeutungLeiste').dataset.bedZustand === 'bereit', null, { timeout: 30000 });
   await page.waitForTimeout(1200);
   const b9 = await page.evaluate(() => ({ passagen: window.__stub.passagen, hg: window.__hg.length, lese: window.__lese, bild: document.getElementById('bildLeiste').dataset.bildZustand, pipes: window.__bildStub.pipelines, thumbs: [...document.querySelectorAll('#dokGitter .dok-bild')].map(b => b.style.backgroundImage.slice(0, 26)) }));
-  ok('B9 nach dem Neuladen: Modell bereit, aber KEIN Abschnitt eingeordnet und keine Aufgabe gestartet', b9.passagen === 0 && b9.hg === 0, b9);
+  ok('B9 nach dem Neuladen ist alles schon eingeordnet: KEIN Abschnitt neu gerechnet, keine Aufgabe gestartet', b9.passagen === 0 && b9.hg === 0, b9);
   ok('B10 Bildbeschreibung (Wahl gemerkt) wartet auf „Beschreiben" — kein Bildmodell geladen', b9.bild === 'wartet' && b9.pipes === 0 && !!(await page.$('#bildLeiste [data-bild-beschreiben]')), b9);
   ok('B11 die Bibliothek öffnet beim Anzeigen kein PDF und liest weder Dateien noch Seitentext — nur Vorschaubilder', b9.lese.files === 0 && b9.lese.pdf === 0 && b9.lese.texte === 0 && b9.thumbs.length === 3 && b9.thumbs.every(t => t.startsWith('url("data:image/jpeg')), b9);
   // Suche liest den Seitentext erst dann nach
@@ -154,46 +154,55 @@ try {
   const b12 = await page.evaluate(() => ({ lese: window.__lese, karten: [...document.querySelectorAll('#dokGitter .dok:not([data-bedeutung]) .dok-name')].map(e => e.textContent) }));
   ok('B12 erst die Suche liest den Seitentext (aus dem Fach, ohne PDF zu öffnen) und findet „Rechnung"', b12.lese.texte >= 1 && b12.lese.pdf === 0 && b12.lese.files === 0 && b12.karten.includes('Rechnung'), b12);
   await page.fill('#bibSuche', ''); await page.waitForTimeout(300);
-  // Neues Dokument: kein Einordnen von selbst; „Einordnen" fragt „Alle N?"
-  await page.setInputFiles('#inDatei', [{ name: 'Mahnung.pdf', mimeType: 'application/pdf', buffer: await pdfMit(['Zweite Mahnung, bitte zahlen.']) }]);
-  await page.waitForFunction(() => window.__wfpdf.S.docs.length === 4, null, { timeout: 60000 }); await page.waitForTimeout(800); await zurBib(page);
-  const b13 = await page.evaluate(() => ({ passagen: window.__stub.passagen, offen: window.__wfpdf.bedeutung.offeneEinordnen().length, knopf: (document.querySelector('#pruefAlle [data-einordnen]') || {}).textContent || '', neben: (() => { const p = document.querySelector('#pruefAlle [data-pruefen]'), e = document.querySelector('#pruefAlle [data-einordnen]'); return !!p && !!e && Math.abs(p.getBoundingClientRect().top - e.getBoundingClientRect().top) < 4; })(), zeile: (document.querySelector('#bedeutungLeiste [data-bed-offen]') || {}).textContent || '' }));
-  ok('B13 ein neues Dokument wird NICHT von selbst eingeordnet; „Prüfen" und „Einordnen" stehen nebeneinander', b13.passagen === 0 && b13.offen === 1 && /Einordnen/.test(b13.knopf) && b13.neben && /1 noch nicht eingeordnet/.test(b13.zeile), b13);
-  await page.click('#pruefAlle [data-einordnen]');
-  const f2 = await page.waitForSelector('.dlg', { timeout: 5000 }).then(e => e.innerText(), () => '');
-  ok('B14 ohne Auswahl fragt „Einordnen": „Alle 1 Dokumente einordnen?"', /Alle 1 Dokumente einordnen\?/.test(f2), f2);
-  await dlgJa(page);
-  await page.waitForFunction(() => window.__wfpdf.bedeutung.offeneEinordnen().length === 0 && !window.__wfpdf.bedeutung.BED.einLauf, null, { timeout: 30000 });
-  ok('B15 … nach „Einordnen" ist es eingeordnet (Abschnitte gerechnet)', await page.evaluate(() => window.__stub.passagen > 0));
-  // Auswahl: nur die gewählten
+  // Neues Dokument: still nachgeordnet, ohne Frage, ohne Mitteilung (Klaus 2026-12-25, ersetzt „erst auf Einordnen“ vom 2026-10-28)
+  const bEinlesen = async (n, ...namen) => { await page.setInputFiles('#inDatei', await Promise.all(namen.map(async x => ({ name: x + '.pdf', mimeType: 'application/pdf', buffer: await pdfMit(['Neues Blatt ' + x + ', bitte zahlen.']) })))); await page.waitForFunction(k => window.__wfpdf.S.docs.length === k, n, { timeout: 60000 }); if (namen.length === 1) await page.waitForSelector('#sc-ed.on', { timeout: 30000 }); await zurBib(page); };   // ein einzelnes öffnet den Editor, etwas später
+  const lage = () => page.evaluate(() => ({ passagen: window.__stub.passagen, offen: window.__wfpdf.bedeutung.offeneEinordnen().map(d => d.name).sort(), hg: window.__hg.filter(a => a.art === 'einordnen').length, dlg: !!document.querySelector('.dlg'), angehalten: !!window.__wfpdf.EINST.bedAngehalten, zeile: (document.querySelector('#bedeutungLeiste [data-bed-offen]') || {}).textContent || '', knopf: (document.querySelector('#pruefAlle [data-einordnen]') || {}).textContent || '' }));
+  const fertigE = n => page.waitForFunction(k => !window.__wfpdf.bedeutung.BED.einLauf && window.__wfpdf.bedeutung.offeneEinordnen().length === k, n, { timeout: 30000 }).catch(() => {});
+  await bEinlesen(4, 'Mahnung'); await fertigE(0);
+  const b13 = await lage();
+  ok('B13 ein neues Dokument wird still nachgeordnet: ohne Frage, ohne Mitteilung', b13.passagen > 0 && !b13.offen.length && !b13.hg && !b13.dlg, b13);
+  // Abbrechen unter der Suche: gilt, bis selbst getippt wird, auch nach dem Neuladen
+  await page.evaluate(() => { window.__stubBatchTakt = 900; });
+  await bEinlesen(6, 'A', 'B');
+  const still = await page.waitForFunction(() => { const s = document.querySelector('#bedeutungLeiste[data-bed-still] [data-bed-text]'), b = document.querySelector('#bedeutungLeiste [data-bed-stopp]'); if (!s || !b || !window.__stub.passagen) return false; const o = { text: s.textContent, balken: !!document.querySelector('#bedeutungLeiste [data-bed-balken]'), leiste: !!document.querySelector('#pruefAlle [data-einordnen-lauf]'), pruefen: !!document.querySelector('#pruefAlle [data-pruefen]:not([disabled])') }; b.click(); return o; }, null, { timeout: 15000 }).then(x => x.jsonValue(), () => null);
+  ok('B14 das stille Nachordnen steht in einer Zeile unter der Suche, sperrt „Prüfen“ nicht und lässt sich abbrechen', !!still && !still.balken && !still.leiste && still.pruefen, still);
+  await page.waitForFunction(() => !window.__wfpdf.bedeutung.BED.einLauf, null, { timeout: 30000 }); await page.waitForTimeout(400);
+  const b15 = await lage();
+  ok('B15 abgebrochen: mindestens eines bleibt offen, die Zeile sagt „Angehalten“', b15.offen.length >= 1 && /Angehalten/.test(b15.zeile) && b15.angehalten, b15);
   await page.reload(); await bereit(page);
   await page.waitForFunction(() => document.getElementById('bedeutungLeiste').dataset.bedZustand === 'bereit', null, { timeout: 30000 });
-  await page.setInputFiles('#inDatei', [{ name: 'A.pdf', mimeType: 'application/pdf', buffer: await pdfMit(['Erstes neues Blatt.']) }, { name: 'B.pdf', mimeType: 'application/pdf', buffer: await pdfMit(['Zweites neues Blatt.']) }]);
-  await page.waitForFunction(() => window.__wfpdf.S.docs.length === 6 && document.querySelectorAll('#dokGitter .dok').length === 6, null, { timeout: 60000 });
-  await page.evaluate(() => { const k = [...document.querySelectorAll('#dokGitter .dok')].find(d => d.querySelector('.dok-name').textContent === 'A'); k.querySelector('[data-haken]').click(); });
+  await bEinlesen(7, 'C'); await page.waitForTimeout(1200);
+  const b15b = await lage(), neben = await page.evaluate(() => { const p = document.querySelector('#pruefAlle [data-pruefen]'), e = document.querySelector('#pruefAlle [data-einordnen]'); return !!p && !!e && Math.abs(p.getBoundingClientRect().top - e.getBoundingClientRect().top) < 4; });
+  ok('B15b auch nach dem Neuladen und nach einem neuen Dokument läuft nichts; „Prüfen“ und „Einordnen“ stehen nebeneinander', b15b.passagen === 0 && b15b.offen.includes('C') && b15b.offen.length >= 2 && neben, b15b);
+  // Auswahl: nur die gewählten, angehalten bleibt angehalten
+  await page.evaluate(() => { const k = [...document.querySelectorAll('#dokGitter .dok')].find(d => d.querySelector('.dok-name').textContent === 'C'); k.querySelector('[data-haken]').click(); });
   const wk = await page.textContent('#pruefAlle [data-einordnen]');
-  await page.click('#pruefAlle [data-einordnen]');
-  await page.waitForFunction(() => !window.__wfpdf.bedeutung.BED.einLauf && window.__wfpdf.bedeutung.offeneEinordnen().length === 1, null, { timeout: 30000 }).catch(() => {});
-  const b16 = await page.evaluate(() => ({ dlg: !!document.querySelector('.dlg'), offen: window.__wfpdf.bedeutung.offeneEinordnen().map(d => d.name) }));
-  ok('B16 mit Auswahl: „Einordnen (1)" ordnet ohne Frage nur das gewählte ein', /Einordnen \(1\)/.test(wk) && !b16.dlg && b16.offen.length === 1 && b16.offen[0] === 'B', { wk, b16 });
+  await page.click('#pruefAlle [data-einordnen]'); await fertigE(b15b.offen.length - 1); await page.waitForTimeout(400);
+  const b16 = await lage();
+  ok('B16 mit Auswahl: „Einordnen (1)" ordnet ohne Frage nur das gewählte ein', /Einordnen \(1\)/.test(wk) && !b16.dlg && b16.offen.length === b15b.offen.length - 1 && !b16.offen.includes('C'), { wk, b16 });
   await page.evaluate(() => document.querySelector('#wahlLeiste [data-wahl-ende]').click());
-  // Abbrechen (Leiste): hält an, der Rest bleibt offen
+  // „Einordnen“ für alle fragt; Abbrechen (Leiste) hält an
   await page.evaluate(() => { window.__stubBatchTakt = 700; });
-  await page.setInputFiles('#inDatei', [{ name: 'C.pdf', mimeType: 'application/pdf', buffer: await pdfMit(['Drittes neues Blatt.']) }]);
-  await page.waitForFunction(() => window.__wfpdf.S.docs.length === 7, null, { timeout: 60000 }); await zurBib(page);
-  await page.click('#pruefAlle [data-einordnen]'); await dlgJa(page);
+  await page.click('#pruefAlle [data-einordnen]');
+  const f2 = await page.waitForSelector('.dlg', { timeout: 5000 }).then(e => e.innerText(), () => '');
+  ok('B16b ohne Auswahl fragt „Einordnen": „Alle N Dokumente einordnen?"', /Alle \d+ Dokumente einordnen\?/.test(f2), f2);
+  await dlgJa(page);
   // Finden und tippen in einem Zug: die Leiste zeichnet sich mit jedem Dokument neu, ein zweiter Griff traf auf einem langsamen Rechner ins Leere
-  await page.waitForFunction(() => { const b = document.querySelector('#pruefAlle [data-einordnen-stopp]'); if (!b || !b.checkVisibility()) return false; b.click(); return true; }, null, { timeout: 5000 });
+  const da17 = await page.waitForFunction(() => { const b = document.querySelector('#pruefAlle [data-einordnen-stopp]'); if (!b || !b.checkVisibility()) return false; b.click(); return true; }, null, { timeout: 5000 }).then(() => true, () => false);
   await page.waitForFunction(() => !window.__wfpdf.bedeutung.BED.einLauf, null, { timeout: 30000 });
-  const b17 = await page.evaluate(() => ({ offen: window.__wfpdf.bedeutung.offeneEinordnen().length, zeile: (document.querySelector('#bedeutungLeiste [data-bed-offen]') || {}).textContent || '', frei: window.__wfpdf.bedeutung.BED.frei }));
+  const b17 = await lage();
   ok('B17b steht noch „Fertig geprüft" da, lässt sich das Einordnen trotzdem abbrechen', await page.evaluate(() => { const { ALLE, pruefLeiste } = window.__wfpdf.eingang, B = window.__wfpdf.bedeutung.BED, alt = [ALLE.ende, B.einLauf, B.stopp]; ALLE.ende = { geprueft: 1 }; B.einLauf = Promise.resolve(); B.stopp = false; pruefLeiste(); const da = !!document.querySelector('#pruefAlle [data-einordnen-stopp]'); [ALLE.ende, B.einLauf, B.stopp] = alt; pruefLeiste(); return da; }));
-  ok('B17 „Abbrechen" hält das Einordnen an: Dokumente bleiben offen, die Zeile sagt „Angehalten"', b17.offen >= 1 && /Angehalten/.test(b17.zeile) && !b17.frei, b17);
+  ok('B17 „Abbrechen" steht auch in der Leiste über den Karten und hält an', da17 && b17.angehalten, b17);
   await page.evaluate(() => { window.__stubBatchTakt = 0; });
+  if (await page.$('#pruefAlle [data-einordnen]')) { await page.click('#pruefAlle [data-einordnen]'); await dlgJa(page); await fertigE(0); } else await page.evaluate(() => window.__wfpdf.bedeutung.einordnenLauf(null));
+  await bEinlesen(8, 'D'); await fertigE(0);
+  const b17c = await lage();
+  ok('B17c nach dem eigenen Tipp auf „Einordnen“ werden neue Dokumente wieder still nachgeordnet', !b17c.offen.length && !b17c.angehalten, b17c);
 
   // --- B18 Bildbeschreibung erst auf „Beschreiben" ---
   const png = await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 400 } });
   await page.setInputFiles('#inDatei', [{ name: 'Garten.png', mimeType: 'image/png', buffer: png }, { name: 'Hof.png', mimeType: 'image/png', buffer: png }]);
-  await page.waitForFunction(() => window.__wfpdf.S.docs.length === 9, null, { timeout: 60000 }); await page.waitForTimeout(500); await zurBib(page);
+  await page.waitForFunction(() => window.__wfpdf.S.docs.length === 10, null, { timeout: 60000 }); await page.waitForTimeout(500); await zurBib(page);
   const b18 = await page.evaluate(() => ({ pipes: window.__bildStub.pipelines, text: document.querySelector('#bildLeiste [data-bild-text]').innerText, haupt: !!document.querySelector('#bildLeiste [data-bild-beschreiben].bild-haupt') }));
   ok('B18 neue Fotos werden nicht von selbst beschrieben; die Zeile zählt sie, „Beschreiben" ist farbig', b18.pipes === 0 && /2 Foto\(s\) noch nicht beschrieben/.test(b18.text) && b18.haupt, b18);
   await page.click('#bildLeiste [data-bild-beschreiben]');

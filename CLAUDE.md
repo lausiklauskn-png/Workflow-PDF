@@ -22,6 +22,35 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🔎 Suche versteht Alltagswörter, Bedeutungssuche läuft mit (1.2.18, 2026-12-25)
+
+Klaus am Gerät: „ich suche meine Krankschreibungen“ fand keine Arbeitsunfähigkeitsbescheinigung, dafür eine Gehaltsabrechnung.
+- **Alltagswörter:** `assets/alltagswoerter.js` (`WFP.Alltag`) kommt per Werkzeug aus der Familienakte (`lib/alltagswoerter.ts`, dazu Füllwörter und Angleichung aus `lib/family-search.ts`; Quelle byte-gleich in
+  `tools/alltag-quelle/`, Pins `alltagswoerter-herkunft.json`, `tests/herkunft.mjs`; Stand FA 2.28.144, `f899907`). ⚠ **Keine eigene Liste führen, dort ergänzen und mit `node tools/alltagswoerter-uebernehmen.mjs` nachziehen.** Lädt vor `suche.js`; fehlt
+  sie (andere Apps kopieren `suche.js` einzeln), sucht `suche.js` wie vorher.
+- **`anfrage`** liefert jetzt auch `{ alltag: id }` (eine Sache, egal wie sie heißt) und `wahl: true` („Unterlagen“, muss nicht dastehen). Füllwörter fallen weg, solange etwas übrig bleibt.
+- **Rangfolge:** `sucheDok` gibt `stufe` zurück (3 Name · 2 Feld oder Anfang der ersten Seite · 1 irgendwo · 0 nur beiläufig), die Bibliothek ordnet erst danach, dann nach `punkte`. Gilt für jede Suche.
+- **Still nachordnen** (`nachordnen`): ⚠ **ersetzt „Nichts startet von selbst“ vom 2026-10-28 für diesen Fall.** Ist die Bedeutungssuche einmal eingeschaltet, werden neue und geänderte Dokumente dauerhaft eingeordnet, auch nach
+  dem Neuladen: ohne Frage, ohne Mitteilung, eine Zeile unter der Suche, „Prüfen“ bleibt bedienbar. „Abbrechen“ wird gemerkt (`EINST.bedAngehalten`) und gilt, bis jemand „Einordnen“ für alle oder „Modell laden“ tippt; „Einordnen“
+  für eine Auswahl hebt es nicht auf. Ist die Suche aus, startet nichts.
+- **Pause** (`einordnenPause`), solange Einlesen, Sicherung, Stapel, Prüfen oder Texterkennung läuft. ⚠ Eine Hülle
+  meldet Eigenes über `WFP.mitRuhe(fn)` oder `window.WFPEinordnenPause = () => true`. Still läuft: `BED.still`, `#bedeutungLeiste[data-bed-still]`.
+- **Nie ungefragt laden** (`bedeutungBeimStart`): Beim Öffnen startet die Suche nur, wenn das Modell noch in `transformers-cache` liegt (oder bei der App selbst, `SBKIM_MODEL_ROOT` am eigenen Ursprung). Sonst
+  steht das Angebot da. ⚠ Proben mit gestelltem Modul 03 legen beim `init` einen Eintrag in den Vorrat, wie das echte.
+- **Die Trefferliste springt nicht** (`bedeutungAuffrischen`): neu gezeichnet wird beim Nachordnen nur, wenn sich die Reihenfolge ändert und kein Finger und keine Maustaste unten ist.
+- **Geändert** erkennt `stand` (Änderungszeit des Dokuments) am Kopf im Fach `vektoren`; Köpfe von früher bekommen den heutigen Stand.
+- **Ehrlich:** „n von m Dokumenten noch nicht einbezogen“ steht bei jedem Ergebnis, solange etwas fehlt. Ist die Bedeutungssuche aus, bietet jede Suche sie in einer Zeile an (`[data-bed-angebot]`).
+- **Große Bibliothek** (gemessen im Behälter, 508 Dokumente, längster Block vorher → jetzt, in Klammern auf ein Viertel gedrosselt): Start 195 → unter 50 ms (623 → 158) · erste Suche 293 → unter 50 (1069 → 163) ·
+  Suche mit 500 Treffern 239 → 53 (1328 → 219) · Einordnen 174 → unter 50 (1417 → 161). ⚠ Hängt am Rechner: am Abend, langsamere Maschine, waren es bei
+  demselben Stand ungedrosselt bis 86 ms, gedrosselt bis 570 ms. Erst 40 Karten (mindestens bis unter die Stelle, an der man steht), der Rest in Stücken (`kartenNachlegen`). ⚠ **Solange
+  Karten fehlen, trägt `#dokGitter` `data-karten-offen`;** wer alle Karten braucht, wartet darauf. Eine Hülle dreht die Sortierung mit
+  `window.WFPListeUmgedreht = () => true` um, nicht im DOM. Dazu: Schleifen geben alle 10 ms ab (`luft`), Strichsymbole werden geklont, `suche.js` siebt vor der genauen
+  Prüfung (`kannSein`), nachgeordnet wird in Stücken zu 25 Dokumenten.
+- **Modul 03** byte-gleich aus Sage `a759d24` (#1220): löscht beim Reparieren keine Modell-Kopie mehr, die auch andere Apps nutzen.
+- Offen aus 1.2.17: fremde Dateien mit `quelle: 'uebersetzung'`/`'teil'`, Feldinhalte aus Arbeitsständen.
+- Version **1.2.18**, Cache **v135**, `app.js?v=96`, `suche.js?v=4`, `alltagswoerter.js?v=1`, `sprache-texte.js?v=67`, `style.css?v=52`, `03_embedding.js?v=3`. Probe `tests/alltagssuche.mjs` (in `npm test`, 42 grün) · Gegenprobe
+  `node tests/gegenprobe_alltagssuche.mjs` (29 von 29). `strich.js?v=2`. ⚠ Modell gestellt, am Tablet nicht gemessen.
+
 ## 🛡 Geprüft wird die PDF des Dokuments, nicht die Datei daneben (1.2.17, 2026-12-23)
 
 Sicherheitsfund aus den Pro-Apps, mit erfundenen Daten nachgestellt: Ihr Eingang legt jede Datei als `<id>~original` neben das Dokument, auch einen Arbeitsstand (JSON). Die Prüfung nahm

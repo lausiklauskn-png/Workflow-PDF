@@ -28,7 +28,7 @@ const FAELLE = [
   { name: 'HAFTUNG: der Link in den Einstellungen nennt die Haftung nicht', datei: 'assets/app.js', anker: 'Impressum, Datenschutz &amp; Haftung</a></p>', ersatz: 'Impressum &amp; Datenschutz</a></p>', trifft: /in den Einstellungen und nur dort/ },
   { name: 'HAFTUNG: der Link steht wieder unter der Bibliothek', datei: 'index.html', anker: '    <div class="rechtfuss-zeile">', ersatz: '    <p><a href="impressum.html">Impressum</a></p>\n    <div class="rechtfuss-zeile">', trifft: /in den Einstellungen und nur dort/ },
   { name: 'DATUM: der Datenschutztext ändert sich, das Datum bleibt', datei: 'impressum.html', anker: 'Eine Speicherung auf Servern des Betreibers findet nicht statt.', ersatz: '', trifft: /das Datum der Datenschutzerklärung/ },
-  { name: 'DATUM: das Datum ändert sich, der Vermerk nicht', datei: 'impressum.html', anker: 'Stand: 23.12.2026.', ersatz: 'Stand: 01.01.2027.', trifft: /das Datum der Datenschutzerklärung/ },
+  { name: 'DATUM: das Datum ändert sich, der Vermerk nicht', datei: 'impressum.html', anker: 'Stand: 25.12.2026.', ersatz: 'Stand: 01.01.2027.', trifft: /das Datum der Datenschutzerklärung/ },
 ];
 
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;

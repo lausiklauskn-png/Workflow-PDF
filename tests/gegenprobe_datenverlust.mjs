@@ -20,7 +20,7 @@ const FAELLE = [
   { name: 'ANHANG: zwei Anhänge laufen zugleich', datei: A, probe: AW, trifft: /zweimal zugleich/,
     ersetzen: [['_anhangKette.then(() => anhangLauf(teile, id, sonst))', 'anhangLauf(teile, id, sonst)']] },
   { name: 'ANHANG: beim Schließen während des Schreibens fehlt die Seitenzahl', datei: A, probe: AW, trifft: /geschlossen während des Schreibens/,
-    ersetzen: [["pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); WFP.PdfRein.vermerken(d, neu, weg); });", 'pdf.destroy();']] },
+    ersetzen: [["pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); befundUeberholt(d); WFP.PdfRein.vermerken(d, neu, weg); });", 'pdf.destroy();']] },
   { name: 'ANHANG: Öffnen liest zwischen Datei und Seitenzahl', datei: A, probe: AW, trifft: /sofort wieder geöffnet/,
     ersetzen: [['if (_anhangSchreibt) await _anhangSchreibt; ', '']] },
   { name: 'ANHANG: der Abbruch bleibt still', datei: A, probe: AW, trifft: /die Meldung sagt es/,

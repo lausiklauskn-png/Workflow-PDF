@@ -192,9 +192,8 @@
     /* Pro-Umbau 5 (Klaus 2026-10-28, Leitfaden § 3 und § 5): beim Öffnen werden nur die Karten gezeichnet —
        Name, Zahlen und das Vorschaubild (d.thumb, 260 px) aus dem Fach „docs". Kein PDF wird geöffnet: den
        Seitentext liest erst die Suche nach (texteNachholen in zeichneBibliothek), das Einordnen erst „Einordnen".
-       Neue Dokumente ordnet die Bedeutung nur nach, wenn „Einordnen“ in dieser Sitzung schon für alle lief. */
-    if (BED.zustand === 'bereit' && BED.frei) einordnenLauf(null).catch(() => {});
-    else if (BED.zustand === 'bereit') bedeutungZeichnen();   // die Zeile zählt neue, noch nicht eingeordnete Dokumente
+       Neue Dokumente ordnet die Bedeutung still nach, solange sie eingeschaltet und nicht angehalten ist (nachordnen). */
+    if (BED.zustand === 'bereit') { bedeutungZeichnen(); nachordnen(); }   // die Zeile zählt neue, noch nicht eingeordnete Dokumente
     if (window.WFP && WFP.Bild) WFP.Bild.nachziehen();   // neue Fotos beschreiben, solange „Beschreiben“ in dieser Sitzung lief
   }
   function offeneVorschlaege(d) { return (d.fields || []).filter(f => !f.geprueft).length; }
@@ -268,8 +267,8 @@
     const bildFilter = d => !bildFilterAn() || (WFP.Bild && WFP.Bild.beschrieben(d));
     const themaFilter = d => !BKA() || BKA().passtThema(d, S.thema);
     const sicht = S.sicht = S.docs.filter(d => imOrdner(d) && (!such.length || FUND.has(d.id)) && imZeitraum(d) && themaFilter(d) && bildFilter(d));
-    if (such.length) sicht.sort((a, b) => FUND.get(b.id).punkte - FUND.get(a.id).punkte);
-    else sortiere(sicht);
+    if (such.length) sicht.sort((a, b) => FUND.get(b.id).stufe - FUND.get(a.id).stufe || FUND.get(b.id).punkte - FUND.get(a.id).punkte);   // erst, was im Namen passt (stufe), dann die Treffer
+    else { sortiere(sicht); if (umgedreht()) sicht.reverse(); }
     // EIN Kasten für Sortieren UND den Zeitraum (Klaus 2026-09-27: „nicht außerhalb des Containers, weil es
     // wieder zu viel Platz wegnimmt … wenn es im Container mit drin ist, klappt es sich mit ein").
     // Zugeklappt nennt die Kopfzeile, wonach sortiert und welcher Zeitraum gewählt ist — eine Eingrenzung,
@@ -278,7 +277,7 @@
     const zeitraumZeigen = EINST.sortierung === 'erstellt' || S.von || S.bis;
     const sortWahl = S.docs.length ? `<details class="sortier-box" data-sortbox${S.sortOffen ? ' open' : ''}><summary>⇅ Sortieren${zr ? ` <span class="zeitraum-kurz" data-zeitraumkurz>📅 ${h(zr)}</span>` : ''}</summary>`
       + `<div class="sortier-inhalt"><label class="sortier">Sortieren nach: <select data-sort>${Object.entries(SORTIERUNG).map(([k, v]) => `<option value="${k}"${k === EINST.sortierung ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`
-      + (such.length ? '<span class="hinweis klein">Bei einer Suche ordnet die Trefferzahl.</span>' : '')
+      + (such.length ? '<span class="hinweis klein">Bei einer Suche steht vorn, was im Namen passt, danach zählt die Trefferzahl.</span>' : '')
       + (BKA() && (EINST.sortierung === 'brief' || S.thema || BKA().themen(S.docs).length) ? `<label class="sortier">Thema: <select data-thema><option value="">alle</option>${BKA().themen(S.docs).map(t => `<option value="${h(t)}"${S.thema === t ? ' selected' : ''}>${h(t)}</option>`).join('')}<option value="-"${S.thema === '-' ? ' selected' : ''}>ohne Thema</option></select></label>` : '')
       + (zeitraumZeigen ? `<div class="zeitraum" data-zeitraum>📅 Erstellt von <input type="date" data-von value="${h(S.von || '')}"> bis <input type="date" data-bis value="${h(S.bis || '')}">${S.von || S.bis ? '<button class="knopf klein" data-datumweg title="Zeitraum wieder weglassen">✕ jedes Datum</button>' : ''}</div>` : '')
       + '</div></details>' : '';
@@ -317,9 +316,9 @@
     wahlLeiste();
     pruefLeiste();
     if (window.WFP && WFP.Stapel) WFP.Stapel.leiste();
-    const g = $('dokGitter');
+    const g = $('dokGitter'); _kartenLauf++; delete g.dataset.kartenOffen;
     const nurOrdner = such.length && S.aktOrdner !== 'alle' ? '<div class="hinweis such-ordner" data-suchordner><span>Gesucht nur in diesem Ordner.</span><button class="knopf klein" data-alleordner>In allen Ordnern suchen</button></div>' : '';
-    const alleOrdnerKnopf = () => { const b = g.querySelector('[data-alleordner]'); if (b) b.onclick = () => { S.aktOrdner = 'alle'; zeichneBibliothek(); }; };
+    const alleOrdnerKnopf = () => { const an = g.querySelector('[data-bed-angebot-an]'); if (an) an.onclick = bedeutungDialog; const b = g.querySelector('[data-alleordner]'); if (b) b.onclick = () => { S.aktOrdner = 'alle'; zeichneBibliothek(); }; };
     if (!sicht.length) {
       if (bildFilterAn() && S.docs.some(d => imOrdner(d) && (!such.length || FUND.has(d.id)) && imZeitraum(d))) { g.innerHTML = nurOrdner + `<div class="leer" data-bildleer><b>Kein Foto mit Bildbeschreibung${such.length ? ' passt zu „' + nm(S.suche.trim()) + '"' : ''}.</b><br>Der Schalter „Bildbeschreibung" zeigt nur beschriebene Fotos.<br><button class="knopf klein" data-bildfilterweg>Schalter aus</button></div>`; g.querySelector('[data-bildfilterweg]').onclick = () => WFP.Bild.filterSetzen(false); alleOrdnerKnopf(); return; }
       if ((S.von || S.bis) && S.docs.some(d => imOrdner(d) && (!such.length || FUND.has(d.id)))) { g.innerHTML = nurOrdner + `<div class="leer" data-datumleer><b>${h(zeitraumLeer())}</b>${such.length ? '<br>' + h('Die Suche ist dabei mitgezählt.') : ''}<br><button class="knopf klein" data-datumweg2>✕ jedes Datum</button></div>`; g.querySelector('[data-datumweg2]').onclick = () => { S.von = S.bis = ''; zeichneBibliothek(); }; alleOrdnerKnopf(); return; }
@@ -328,9 +327,35 @@
       return;
     }
     const bz = such.length ? bedeutungZusatz(FUND, imOrdner) : { html: '', docs: [] };
-    g.innerHTML = nurOrdner + sicht.map(d => karte(d, FUND.get(d.id))).join('') + bz.html + (such.length ? suchStand() : '');
+    /* Große Bibliothek (1.2.18): sofort nur die ersten Karten, mindestens bis unter die Stelle, an der man gerade steht; der Rest kommt in Stücken nach, damit
+       nichts hängt. Reihenfolge und Bindung sind dieselben. Solange Karten fehlen, trägt #dokGitter data-karten-offen (Zahl). */
+    const sofort = Math.max(KARTEN_SOFORT, bisHierhin(g)), rest = sicht.slice(sofort);
+    g.innerHTML = nurOrdner + sicht.slice(0, sofort).map(d => karte(d, FUND.get(d.id))).join('') + (rest.length ? '<i data-karten-rest hidden></i>' : '') + bz.html + (such.length ? suchStand() : '');
     alleOrdnerKnopf();
     kartenBinden(g, FUND);
+    if (rest.length) kartenNachlegen(g, rest, FUND, _kartenLauf);
+  }
+  // Eine Hülle dreht die Sortierung um („älteste zuerst“), bevor Karten entstehen; ein Fehler dort heißt: nicht umgedreht
+  const umgedreht = () => { try { return typeof window.WFPListeUmgedreht === 'function' && window.WFPListeUmgedreht() === true; } catch (_) { return false; } };
+  const KARTEN_SOFORT = 40, KARTEN_STUECK = 20;
+  let _kartenLauf = 0;
+  // Wie viele Karten braucht es, damit die Seite beim Neuzeichnen nicht unter dem Finger wegspringt?
+  function bisHierhin(g) {
+    if (window.scrollY < 200) return 0;
+    const k = g.querySelectorAll('.dok'); let a = 0, b = k.length;
+    while (a < b) { const m = (a + b) >> 1; if (k[m].getBoundingClientRect().top < innerHeight) a = m + 1; else b = m; }
+    return a ? a + KARTEN_STUECK : 0;
+  }
+  async function kartenNachlegen(g, rest, FUND, lauf) {
+    for (let i = 0; i < rest.length; i += KARTEN_STUECK) {
+      g.dataset.kartenOffen = rest.length - i;
+      await new Promise(r => setTimeout(r, 0));
+      const marke = g.querySelector('[data-karten-rest]'); if (lauf !== _kartenLauf || !marke) return;   // inzwischen neu gezeichnet
+      const neu = document.createElement('div'); neu.innerHTML = rest.slice(i, i + KARTEN_STUECK).filter(d => S.docs.some(x => x.id === d.id)).map(d => karte(d, FUND.get(d.id))).join('');
+      kartenBinden(neu, FUND); marke.before(...neu.children);
+    }
+    const marke = g.querySelector('[data-karten-rest]'); if (marke) marke.remove();
+    delete g.dataset.kartenOffen;
   }
   /* Eine Dokument-Karte. fund: Wort-Treffer (assets/suche.js) oder Bedeutungs-Treffer ({ bedeutung }). */
   function karte(d, fund) {
@@ -415,7 +440,7 @@
   async function modulLaden() {
     // Sprachmodell vom eigenen Server (Klaus 2026-10-13); antwortet er nicht, nimmt Modul 03 Hugging Face
     if (!window.SBKIM_MODEL_ROOT) window.SBKIM_MODEL_ROOT = 'https://family-projekt.de/models/';
-    if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=2');
+    if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=3');
     if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=2');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
   }
@@ -426,7 +451,7 @@
   // Die Zustandsanzeige unter dem Suchfeld: aus · lädt (Balken, Prozent, MB) · ordnet ein · bereit · Fehler
   function bedeutungZeichnen() {
     const l = $('bedeutungLeiste'); if (!l) return;
-    l.dataset.bedZustand = BED.zustand;
+    l.dataset.bedZustand = BED.zustand; l.toggleAttribute('data-bed-still', !!BED.still);
     const z = BED.zustand, st = BED.stand;
     let html = '';
     // Klaus 2026-11-28: Erklärtexte stehen hinter ⓘ (anfangs zu, die Wahl wird gemerkt) — sie nahmen oben zu viel Platz weg
@@ -442,17 +467,18 @@
       const p = o && o.gesamt ? Math.min(100, o.fertig / o.gesamt * 100) : 0;
       const sek = ms => (ms / 1000).toFixed(1).replace('.', ',');
       const min = ms => ms < 60000 ? 'unter 1' : String(Math.round(ms / 60000));
-      html = o
+      if (BED.still) html = `<span class="bed-t" data-bed-text>${BED.pause ? h('Einordnen macht Pause, bis das andere fertig ist.') : o ? 'Wird eingeordnet: ' + nm(o.name) + h(' · Seite ' + o.seite + ' von ' + o.seiten) : h('Dokumente werden geprüft …')}</span>`;
+      else html = (o
         ? `<span class="bed-t" data-bed-text>${'Wird eingeordnet: ' + nm(o.name) + h(' · Seite ' + o.seite + ' von ' + o.seiten)}</span>`
           + `<span class="bed-mb" data-bed-zeit>${h('Dokument ' + o.dok + ' von ' + o.doks + ' · ' + (o.msSeite == null ? 'Zeit je Seite wird gemessen …' : '≈ ' + sek(o.msSeite) + ' s je Seite · noch ≈ ' + min(o.restMs) + ' min'))}</span>`
-        : `<span class="bed-t" data-bed-text>${h('Dokumente werden geprüft …')}</span>`;
-      html += `<div class="fortschritt" data-bed-balken role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(p)}"><i style="width:${p.toFixed(1)}%"></i></div>`;
+        : `<span class="bed-t" data-bed-text>${h('Dokumente werden geprüft …')}</span>`)
+        + `<div class="fortschritt" data-bed-balken role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(p)}"><i style="width:${p.toFixed(1)}%"></i></div>`;
       html += BED.stopp ? `<span class="bed-t" data-bed-haelt>${h('Hält an …')}</span>` : '<button class="knopf klein" type="button" data-bed-stopp>■ Abbrechen</button>';
-      if (o) html += `<span class="bed-t bed-klein" data-bed-schon>${h('Suchen geht schon — was eingeordnet ist, wird gefunden.')}</span>`;
+      if (o && !BED.still) html += `<span class="bed-t bed-klein" data-bed-schon>${h('Suchen geht schon — was eingeordnet ist, wird gefunden.')}</span>`;
     } else if (z === 'bereit') {
       const offen = offeneEinordnen().length;
       html = `<span class="bed-t" data-bed-text>🧠 ${h('Suche nach Bedeutung an · ' + (S.docs.length - offen) + ' Dokumente eingeordnet')}</span>`
-        + (offen ? `<span class="bed-t" data-bed-offen="${offen}">${h((BED.angehalten ? 'Angehalten. ' : '') + offen + ' noch nicht eingeordnet — „Einordnen" über den Karten.')}</span>` : '')
+        + (offen ? `<span class="bed-t" data-bed-offen="${offen}">${h((EINST.bedAngehalten ? 'Angehalten. ' : '') + offen + ' noch nicht eingeordnet — „Einordnen" über den Karten.')}</span>` : '')
         + '<button class="knopf klein" type="button" data-bed-mehr title="Suche nach Bedeutung: Einstellungen" aria-label="Suche nach Bedeutung: Einstellungen">⚙️</button>';
     }
     else html = `<span class="bed-t bed-fehler" data-bed-text>⚠️ ${'Suche nach Bedeutung ging nicht:'} <span data-kein-ue>${h(BED.fehler)}</span></span><button class="knopf klein" type="button" data-bed-nochmal>↻ Nochmal</button><button class="knopf klein" type="button" data-bed-mehr>⚙️</button>`;
@@ -461,7 +487,7 @@
     if (b('[data-bed-an]')) b('[data-bed-an]').onclick = bedeutungDialog;
     if (b('[data-bed-hilfe]')) b('[data-bed-hilfe]').onclick = () => { hilfeMerken('bed', !hilfeOffen('bed')); bedeutungZeichnen(); };
     if (b('[data-bed-mehr]')) b('[data-bed-mehr]').onclick = bedeutungDialog;
-    if (b('[data-bed-nochmal]')) b('[data-bed-nochmal]').onclick = () => bedeutungStarten({ einordnen: !!BED.frei });
+    if (b('[data-bed-nochmal]')) b('[data-bed-nochmal]').onclick = () => bedeutungStarten({ einordnen: !EINST.bedAngehalten });
     if (b('[data-bed-stopp]')) b('[data-bed-stopp]').onclick = einordnenStopp;
     pruefLeiste();
   }
@@ -472,6 +498,7 @@
       <p><b>Was dafür aus dem Netz kommt:</b> einmalig ein Sprachmodell (multilingual-e5-small, rund 135 MB): das Programm von jsDelivr, die Modelldateien vom Server des Betreibers (family-projekt.de); antwortet er nicht, von Hugging Face. Der Balken zeigt, wie viel schon da ist. Danach liegt es im Speicher dieses Browsers.</p>
       <p><b>Was NICHT ins Netz geht:</b> deine Dokumente. Sie werden auf diesem Gerät eingeordnet.</p>
       <p class="hinweis">Eingeordnet werden <b>alle Seiten</b>, Satz für Satz. Bei einem langen Handbuch dauert das — die Leiste zeigt die Seite und die gemessene Zeit, und nach einer Unterbrechung geht es an derselben Stelle weiter. Suchen geht schon währenddessen.</p>
+      <p class="hinweis" data-bed-dauerhaft>Danach werden neue Dokumente von selbst eingeordnet, still im Hintergrund. „Abbrechen“ hält das an.</p>
       <p class="hinweis">Gezeigt wird, was höchstens ${String(BD.ABSTAND).replace('.', ',')} hinter dem besten Treffer liegt (nie unter ${String(BD.NAEHE_MIN).replace('.', ',')}), höchstens ${BD.MAX_ZEIGEN} Dokumente. Bei Fragen aus mehreren Wörtern zählen die Wörter mit.</p>
       ${an ? `<p data-bed-dlgstand>${'Stand:'} <b>${h({ laedt: 'lädt', ordnet: 'ordnet ein', bereit: 'bereit', fehler: 'Fehler' }[BED.zustand] || BED.zustand)}</b></p>` : ''}
       <div class="zeile">${an ? '<button class="knopf gefahr" data-bed-aus>Ausschalten</button>' : '<button class="knopf primaer" data-bed-laden>⬇️ Modell laden</button>'}<button class="knopf" data-x>Schließen</button></div>`, (d, zu) => {
@@ -481,7 +508,7 @@
     });
   }
   function bedeutungAus() {
-    EINST.bedeutung = false; einstSpeichern(); BED.frei = false;
+    EINST.bedeutung = false; einstSpeichern();
     BED.zustand = 'aus'; BED.ergebnis = null; BED.fehler = ''; S.bedeutungFund = new Map(); BED._lauf = null;
     bedeutungZeichnen(); if ($('sc-bib').classList.contains('on')) zeichneBibliothek();
   }
@@ -490,12 +517,21 @@
      bedeutungStarten({ einordnen: false }) nur das Modell (aus dem Vorrat des Browsers) und liest die schon
      gespeicherten Vektoren — gesucht werden kann sofort, eingeordnet wird erst auf „Einordnen“ (Arbeitsleiste
      über den Karten, für die Auswahl oder „Alle N?"). „Modell laden" im Dialog ist selbst der Tipp dafür und
-     ordnet danach alle ein. BED.frei: „Einordnen“ lief in dieser Sitzung für alle — dann ordnen sich neue
-     Dokumente (Einlesen, Scannen) von selbst mit ein, wie vorher. Wer neu lädt, tippt wieder. */
+     ordnet danach alle ein.
+     ⚠ Ersetzt seit 1.2.18 (Klaus 2026-12-25): Wer die Suche einmal eingeschaltet hat, bekommt neue und geänderte Dokumente dauerhaft still nachgeordnet
+     (nachordnen), auch nach dem Neuladen. „Abbrechen“ hält das an (EINST.bedAngehalten, gemerkt), bis „Einordnen“ oder „Modell laden“ getippt wird. Ist die
+     Suche aus, startet weiterhin nichts. */
+  /* Beim Öffnen nur, wenn das Modell noch auf dem Gerät liegt: Der Browser räumt seinen Vorrat bei wenig Platz, und ein Download (rund 135 MB) startet nie von
+     selbst. Fehlt es, steht das Angebot da wie bei ausgeschalteter Suche; ein Tipp lädt es neu. Liegt das Modell bei der App selbst (Hülle), ist es immer da. */
+  async function modellDa() {
+    const w = window.SBKIM_MODEL_ROOT; if (w) { try { if (new URL(w, location.href).origin === location.origin) return true; } catch (_) {} }
+    try { return (await (await caches.open('transformers-cache')).keys()).some(r => /multilingual-e5-small\/.*\.onnx/.test(r.url)); } catch (_) { return false; }
+  }
+  async function bedeutungBeimStart() { if (await modellDa() && BED.zustand === 'aus' && EINST.bedeutung) return bedeutungStarten({ einordnen: false }); }
   function bedeutungStarten(opt) {
     if (BED._lauf) return BED._lauf;
     const einordnen = !opt || opt.einordnen !== false;
-    if (einordnen) BED.frei = true;
+    if (einordnen && EINST.bedAngehalten) { EINST.bedAngehalten = false; einstSpeichern(); }
     BED.zustand = 'laedt'; BED.fehler = ''; BED.dateien = new Map(); BED.stand = { prozent: null, geladen: 0, gesamt: 0, datei: '' }; bedeutungZeichnen();
     if (!_bedFort) {
       _bedFort = ev => {
@@ -514,7 +550,7 @@
       if (BED._lauf !== lauf) return;
       BED.zustand = 'bereit'; BED.ergebnis = null; bedeutungZeichnen();
       if ($('sc-bib').classList.contains('on')) zeichneBibliothek();
-      if (BED.frei) await einordnenLauf(null);
+      if (einordnen) await einordnenLauf(null); else nachordnen();
     })().catch(e => {
       if (BED._lauf !== lauf) return;
       BED.zustand = 'fehler'; BED.fehler = String((e && e.message) || e).slice(0, 200); BED._lauf = null; bedeutungZeichnen();
@@ -529,34 +565,55 @@
     catch (_) { return null; }
   }
   // Dokumente, deren Abschnitte noch nicht (ganz) eingeordnet sind — aus dem, was gespeichert ist
-  const einzuordnen = d => { const e = BED.vek.get(d.id); return !e || e.st.length < e.n; };
+  // oder die seitdem geändert wurden (stand = Änderungszeit des Dokuments beim Einordnen)
+  const einzuordnen = d => { const e = BED.vek.get(d.id); return !e || e.st.length < e.n || (e.stand !== undefined && e.stand !== d.updatedAt); };
   const offeneEinordnen = () => S.docs.filter(einzuordnen);
   const einordnenMoeglich = () => BED.zustand === 'bereit' || BED.zustand === 'ordnet';
   /* Einordnen, Dokument für Dokument: nur = Set der Kennungen (Auswahl) oder null (alle). Ein Lauf zur Zeit;
      „Abbrechen" (Leiste oder Mitteilung) hält nach dem laufenden Abschnittsblock an — gespeichert ist, was fertig
      ist, „Einordnen" macht an derselben Stelle weiter. */
-  function einordnenLauf(nur) {
+  function einordnenLauf(nur, still) {
     if (BED.einLauf) { if (!nur) vektorenNachholen(null); return BED.einLauf; }
     if (!einordnenMoeglich()) return Promise.resolve();
-    if (!nur) BED.frei = true;
+    if (!nur && EINST.bedAngehalten) { EINST.bedAngehalten = false; einstSpeichern(); }   // ein eigener Tipp auf „Einordnen“ für alle
+    BED.still = !!still;
     const lauf = BED.einLauf = (async () => {
       await Promise.resolve();   // erst nach der Zuweisung weiter: die Leisten zeigen sonst den Lauf nicht
-      BED.stopp = false; BED.angehalten = false; BED.zustand = 'ordnet'; BED.ordnet = null; bedeutungZeichnen();
-      BED.hg = await hgBeginnen('einordnen', 'Einordnen läuft');
+      BED.stopp = false; BED.zustand = 'ordnet'; BED.ordnet = null; bedeutungZeichnen();
+      BED.hg = BED.still ? null : await hgBeginnen('einordnen', 'Einordnen läuft');   // still: keine Mitteilung für jedes neue Dokument
       if (BED.hg) BED.hg.signal.addEventListener('abort', () => { BED.stopp = true; bedeutungZeichnen(); }, { once: true });
       try { await vektorenNachholen(nur); }
       finally {
         if (BED.hg) { BED.hg.ende(); BED.hg = null; }
-        const angehalten = BED.stopp;
-        if (angehalten) BED.frei = false;   // wer anhält, will nicht, dass es beim nächsten Einlesen weiterläuft
-        BED.stopp = false; BED.einLauf = null;
-        if (BED.zustand === 'ordnet') { BED.zustand = 'bereit'; BED.ergebnis = null; }
-        BED.angehalten = angehalten;
+        const angehalten = BED.stopp, warStill = BED.still;
+        if (angehalten) { EINST.bedAngehalten = true; einstSpeichern(); }   // gilt über das Neuladen hinaus, bis zum nächsten eigenen Tipp
+        BED.stopp = false; BED.einLauf = null; BED.still = false; BED.pause = false;
+        if (BED.zustand === 'ordnet') BED.zustand = 'bereit';
         bedeutungZeichnen();
-        if ($('sc-bib').classList.contains('on')) zeichneBibliothek();
+        if (String(S.suche || '').trim()) bedeutungAuffrischen(); else if (!warStill && $('sc-bib').classList.contains('on')) zeichneBibliothek();
+        setTimeout(nachordnen, 0);   // was inzwischen dazukam
       }
     })();
     return lauf;
+  }
+  /* Still nachordnen: neue und geänderte Dokumente, Dokument für Dokument, ohne Frage und ohne Mitteilung. Jeden Stand eines Dokuments höchstens einmal je
+     Sitzung, damit ein Dokument, das sich nicht einordnen lässt, nicht endlos versucht wird. */
+  const _versucht = new Map(), NACH_STUECK = 25;   // in Stücken: das erste Dokument ist bald findbar, nicht erst, wenn alle gelesen sind
+  function nachordnen() {
+    if (!EINST.bedeutung || EINST.bedAngehalten || BED.zustand !== 'bereit' || BED.einLauf) return;
+    const ids = offeneEinordnen().filter(d => _versucht.get(d.id) !== String(d.updatedAt)).slice(0, NACH_STUECK).map(d => { _versucht.set(d.id, String(d.updatedAt)); return d.id; });
+    if (ids.length) einordnenLauf(new Set(ids), true).catch(e => console.warn('Einordnen', e));
+  }
+  /* Rechnet gerade etwas anderes, wartet das Einordnen: Einlesen und Sicherung (WFP.mitRuhe), Stapel, Prüfen, Texterkennung, und was eine Hülle über
+     window.WFPEinordnenPause() meldet (true = warten). */
+  let _ruhe = 0;
+  async function mitRuhe(fn) { _ruhe++; try { return await fn(); } finally { _ruhe--; } }
+  window.WFP.mitRuhe = mitRuhe;
+  const huelleRechnet = () => { try { return typeof window.WFPEinordnenPause === 'function' && window.WFPEinordnenPause() === true; } catch (_) { return false; } };   // ein Fehler dort ist keine Pause
+  const anderesRechnet = () => _ruhe > 0 || huelleRechnet() || ALLE.an || PRUEF.laufend.size > 0 || !!OCR_LAUF.id || !!(WFP.Stapel && WFP.Stapel.LAUF && WFP.Stapel.LAUF.an);
+  async function einordnenPause() {
+    while (anderesRechnet() && !BED.stopp && BED.zustand === 'ordnet') { if (!BED.pause) { BED.pause = true; bedeutungZeichnen(); } await new Promise(r => setTimeout(r, 300)); }
+    if (BED.pause) { BED.pause = false; bedeutungZeichnen(); }
   }
   function einordnenStopp() { if (BED.einLauf) { BED.stopp = true; bedeutungZeichnen(); } }
   async function einordnenKnopf() {
@@ -592,7 +649,9 @@
       if (!k.sig || !k.n || BED.vek.has(id)) continue;   // alte Fassung (ein Eintrag mit st) wird neu eingeordnet
       const st = [], bs = bloecke.get(id) || new Map();
       for (let b = 0; bs.has(b); b++) st.push(...bs.get(b));   // nur lückenlos — ein fehlender Block wird neu gerechnet
-      BED.vek.set(id, { id, sig: k.sig, n: k.n, st: st.slice(0, k.n) });
+      // Köpfe von vor 1.2.18 kennen den Stand des Dokuments nicht: sie gelten für den heutigen, ab jetzt gemerkt
+      let stand = k.stand; if (stand === undefined) { const d = S.docs.find(x => x.id === id); if (d) { stand = d.updatedAt; DB.put('vektoren', Object.assign({}, k, { stand })).catch(() => {}); } }
+      BED.vek.set(id, { id, sig: k.sig, n: k.n, st: st.slice(0, k.n), stand });
     }
     BED.speicherGelesen = true;
   }
@@ -603,28 +662,32 @@
     _vekLauf = (async () => {
       do {
         _vekNochmal = false;
-        await texteNachholen();
+        if (nur) { for (const d of S.docs.slice()) if (nur.has(d.id)) { await einordnenPause(); if (BED.stopp) return; await textHolen(d); } } else await texteNachholen();
         await vektorenAusSpeicher();
-        const plan = [];
+        const plan = [], pause = luft();
         for (const d of S.docs.slice()) {
           if (nur && !nur.has(d.id)) continue;
+          await pause();
           const st = BD.stuecke(d, TEXTE.get(d.id) ? TEXTE.get(d.id) : null);
           const sig = BD.signatur(st), alt = BED.vek.get(d.id);
           if (!st.length) { if (alt) { BED.vek.delete(d.id); DB.vektorenWeg(d.id).catch(() => {}); } continue; }
           const ab = alt && alt.sig === sig ? Math.min(alt.st.length, st.length) : 0;
-          if (ab < st.length) plan.push({ d, st, sig, ab });
+          if (ab < st.length) plan.push({ d, st, sig, ab, stand: d.updatedAt });
+          else if (alt.stand !== d.updatedAt) { alt.stand = d.updatedAt; DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: st.length, stand: d.updatedAt }).catch(() => {}); }   // geändert, aber nicht im Text
         }
         const da = new Set(S.docs.map(d => d.id)); for (const id of [...BED.vek.keys()]) if (!da.has(id)) BED.vek.delete(id);
         const gesamt = plan.reduce((n, x) => n + x.st.length - x.ab, 0);
         let fertig = 0;
         for (let i = 0; i < plan.length; i++) {
-          const { d, st, sig, ab } = plan[i];
+          const { d, st, sig, ab, stand } = plan[i];
           let e = BED.vek.get(d.id);
           if (!ab || !e || e.sig !== sig) {
-            e = { id: d.id, sig, n: st.length, st: [] }; BED.vek.set(d.id, e);
-            try { await DB.vektorenWeg(d.id); await DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: 0 }); } catch (_) {}
+            e = { id: d.id, sig, n: st.length, st: [], stand }; BED.vek.set(d.id, e);
+            try { await DB.vektorenWeg(d.id); await DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: 0, stand }); } catch (_) {}
           }
+          e.stand = stand;
           for (let k = e.st.length; k < st.length; k += 16) {
+            await einordnenPause();
             if (BED.zustand === 'aus' || BED.zustand === 'fehler' || BED.stopp) return;
             const teil = st.slice(k, k + 16), t0 = performance.now();
             const vs = await window.SbkimEmbedding.embedPassageBatch(teil.map(x => x.text));
@@ -637,9 +700,8 @@
               const b = Math.floor((n - 1) / VEK_BLOCK);
               try {
                 await DB.put('vektoren', { id: blockId(d.id, b), st: e.st.slice(b * VEK_BLOCK, (b + 1) * VEK_BLOCK) });
-                await DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: n });
+                await DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: n, stand });
               } catch (_) {}
-              BED.ergebnis = null;
             }
             const letzte = e.st[n - 1];
             BED.ordnet = { dok: i + 1, doks: plan.length, name: d.name, seite: letzte && letzte.page != null ? letzte.page + 1 : 1, seiten: d.pages.length || 1, fertig, gesamt,
@@ -648,13 +710,50 @@
             if (BED.zustand === 'ordnet') bedeutungZeichnen();
             if (BED.hg) BED.hg.stand(T('Dokument ' + (i + 1) + ' von ' + plan.length) + ' · ' + d.name, i, plan.length);
           }
-          BED.ergebnis = null;
-          if (BED.zustand === 'ordnet' && String(S.suche || '').trim() && $('sc-bib').classList.contains('on')) zeichneBibliothek();
+          bedeutungAuffrischen();
         }
         if (BED.gemessen >= 32) { EINST.bedMsStueck = Math.round(BED.msStueck * 10) / 10; einstSpeichern(); }
       } while (_vekNochmal);
     })().finally(() => { _vekLauf = null; });
     return _vekLauf;
+  }
+  let _frageVek = { q: null, v: null };
+  async function bedRechnen(q) {
+    try {
+      if (_frageVek.q !== q) {
+        let fassungen = [q];
+        try { const v = window.SbkimMatch.expandQuerySimple(q); if (Array.isArray(v) && v.length) fassungen = v.slice(0, 4); } catch (_) {}
+        _frageVek = { q, v: await Promise.all(fassungen.map(f => window.SbkimEmbedding.embedQuery(f))) };
+      }
+      const wa = wortAnteil(q);
+      return { frage: q, woerter: wa ? wa.anzahl : 0, r: BD.rangliste(_frageVek.v, BED.vek, window.SbkimMatch.match, { wortAnteil: wa }) };
+    } catch (e) { return { frage: q, fehler: String((e && e.message) || e) }; }
+  }
+  /* Beim Nachordnen springt die Trefferliste nicht (1.2.18): Nach jedem fertigen Dokument wird gerechnet, neu gezeichnet aber nur, wenn sich die Reihenfolge ändert
+     und kein Finger und keine Maustaste unten ist. Sonst zieht nur die Zeile „n von m“ nach. */
+  let _finger = false;
+  for (const a of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(a, e => { _finger = e.touches.length > 0; }, { capture: true, passive: true });
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') _finger = true; }, true);
+  for (const a of ['pointerup', 'pointercancel']) document.addEventListener(a, e => { if (e.pointerType !== 'touch') _finger = false; }, true);
+  window.addEventListener('blur', () => { _finger = false; });
+  const reihe = e => (e.fehler ? 'x' : e.r.gezeigt.map(x => x.id).join() + '|' + (e.r.gezeigt.length ? '' : e.r.schwach.map(x => x.id).join()));
+  let _frischt = null, _nochmalFrisch = false;
+  function bedeutungAuffrischen() {
+    _nochmalFrisch = true; if (_frischt) return _frischt;
+    const jetztFrage = () => ($('sc-bib').classList.contains('on') ? String(S.suche || '').trim() : '');
+    return (_frischt = (async () => {
+      while (_nochmalFrisch) {
+        _nochmalFrisch = false; const q = jetztFrage(), alt = BED.ergebnis;
+        if (!q) { BED.ergebnis = null; return; }
+        if (!alt || alt.frage !== q) { if (bedeutungSucht() && !_bedFrage) zeichneBibliothek(); return; }
+        const neu = await bedRechnen(q);
+        while (_finger && jetztFrage() === q) await new Promise(r => setTimeout(r, 120));
+        if (jetztFrage() !== q || BED.zustand === 'aus') return;
+        BED.ergebnis = neu;
+        if (reihe(neu) !== reihe(alt)) zeichneBibliothek();
+        else { const z = $('dokGitter').querySelector('[data-bed-nochnicht]'); if (z) z.outerHTML = nochNichtHtml(); }
+      }
+    })().finally(() => { _frischt = null; }));
   }
   // Die Frage einordnen und rangieren. Nur die LETZTE Frage zählt (wer weitertippt, überholt).
   let _bedFrage = null, _bedUhr = null;
@@ -663,14 +762,7 @@
     if (!q || !bedeutungSucht() || _bedFrage === q) return;
     _bedFrage = q; clearTimeout(_bedUhr);
     _bedUhr = setTimeout(async () => {
-      try {
-        let fassungen = [q];
-        try { const v = window.SbkimMatch.expandQuerySimple(q); if (Array.isArray(v) && v.length) fassungen = v.slice(0, 4); } catch (_) {}
-        const qv = await Promise.all(fassungen.map(f => window.SbkimEmbedding.embedQuery(f)));
-        if (String(S.suche || '').trim() !== q) return;
-        const wa = wortAnteil(q);
-        BED.ergebnis = { frage: q, woerter: wa ? wa.anzahl : 0, r: BD.rangliste(qv, BED.vek, window.SbkimMatch.match, { wortAnteil: wa }) };
-      } catch (e) { BED.ergebnis = { frage: q, fehler: String((e && e.message) || e) }; }
+      try { const e = await bedRechnen(q); if (String(S.suche || '').trim() !== q) return; BED.ergebnis = e; }
       finally { if (_bedFrage === q) _bedFrage = null; }
       if ($('sc-bib').classList.contains('on')) zeichneBibliothek();
     }, 300);
@@ -682,7 +774,7 @@
      Wörtern — ein einzelnes Wort ist Sache der Wortsuche. Gleiche Angleichung wie die Wortsuche. */
   const _vorbereitet = new WeakMap();
   function wortAnteil(q) {
-    const toks = SU.anfrage(q).filter(t => t.datum || t.k.length >= 4);
+    const toks = SU.anfrage(q).filter(t => t.datum || t.alltag || t.k.length >= 4);
     if (toks.length < 2) return null;
     const fn = text => {
       let b = _vorbereitet.get(toks); if (!b) { b = new Map(); _vorbereitet.set(toks, b); }
@@ -693,16 +785,23 @@
     fn.anzahl = toks.length;
     return fn;
   }
+  // „n von m noch nicht einbezogen“; steht immer da, verborgen, wenn nichts fehlt (bedeutungAuffrischen zieht sie an Ort und Stelle nach)
+  function nochNichtHtml() {
+    const offen = offeneEinordnen().length, ordnet = BED.zustand === 'ordnet';
+    return `<div class="hinweis bed-grenze" data-bed-nochnicht="${offen}"${offen || ordnet ? '' : ' hidden'}>${offen ? `<span>${h(offen + ' von ' + S.docs.length + ' Dokumenten noch nicht einbezogen.')}</span> ` : ''}${ordnet ? `<span>${h('Noch wird eingeordnet — was danach dazukommt, wird mitgefunden.')}</span>` : ''}</div>`;
+  }
   // Unter den Wort-Treffern: was NUR nach Bedeutung passt.
   function bedeutungZusatz(FUND, imOrdner) {
     S.bedeutungFund = new Map();
     const q = String(S.suche || '').trim();
-    if (BED.zustand === 'aus' || !q) return { html: '', docs: [] };
+    if (!q) return { html: '', docs: [] };
+    // Aus: bei jeder Suche anbieten, bis sie an ist (Klaus 2026-12-25). Eine Zeile, kein Fenster.
+    if (BED.zustand === 'aus') return { html: `<div class="hinweis bed-kopf bed-angebot" data-bed-angebot><span>${h('Gesucht wurde nur nach den Wörtern.')}</span> <button class="knopf klein" type="button" data-bed-angebot-an>🧠 Auch nach Bedeutung suchen …</button></div>`, docs: [] };
     if (!bedeutungSucht()) return { html: `<div class="hinweis bed-kopf" data-bed-wartet>${'🧠 Die Suche nach Bedeutung kommt dazu, sobald das Modell bereit ist.'}</div>`, docs: [] };
     const e = BED.ergebnis;
     if (!e || e.frage !== q) { bedeutungSuchen(); return { html: `<div class="hinweis bed-kopf" data-bed-sucht>${'🧠 Suche nach Bedeutung …'}</div>`, docs: [] }; }
     if (e.fehler) return { html: `<div class="hinweis bed-kopf" data-bed-fehler>⚠️ ${'Suche nach Bedeutung ging nicht:'} <span data-kein-ue>${h(e.fehler)}</span></div>`, docs: [] };
-    const nochNicht = BED.zustand === 'ordnet' ? `<div class="hinweis bed-grenze" data-bed-nochnicht>${h('Noch wird eingeordnet — was danach dazukommt, wird mitgefunden.')}</div>` : '';
+    const nochNicht = nochNichtHtml();
     const liste = (rs, schwach) => {
       const docs = [];
       for (const r of rs || []) {
@@ -755,6 +854,22 @@
   async function textAblegen(id, seiten, zusatz) { try { await DB.put('texte', Object.assign({ id, v: 1, seiten }, zusatz || {})); TEXTE.set(id, SU.vorbereiten(seiten)); } catch (_) {}
     if (BKA()) { try { await BKA().setzen(id, seiten); } catch (_) {} } }
   const BKA = () => window.WFP && WFP.BriefkopfAnsicht && WFP.Briefkopf ? WFP.BriefkopfAnsicht : null;
+  // Seitentext EINES Dokuments: aus der Datei lesen und merken; vorher (textHolen) im Speicher nachsehen
+  async function textLesen(d) {
+    const b = await DB.getFile(d.id); if (!b) { TEXTE.set(d.id, []); return false; }   // ohne Datei: nicht bei jeder Suche neu lesen
+    let pdf = null;
+    try { pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise; await textAblegen(d.id, await seitenText(pdf)); }
+    catch (_) { TEXTE.set(d.id, []); }   // unlesbar: nicht bei jedem Öffnen neu versuchen
+    finally { if (pdf) { try { pdf.destroy(); } catch (_) {} } }
+    return true;
+  }
+  async function textHolen(d) {
+    if (TEXTE.has(d.id)) return;
+    let r = null; try { r = await DB.get('texte', d.id); } catch (_) {}
+    if (r && !TEXTE.has(d.id)) TEXTE.set(d.id, SU.vorbereiten(r.seiten)); else if (!r) await textLesen(d);
+  }
+  // Lange Schleifen geben alle 10 ms einmal ab, damit die Seite bedienbar bleibt
+  function luft() { let t = performance.now(); return async () => { if (performance.now() - t > 10) { await new Promise(r => setTimeout(r, 0)); t = performance.now(); } }; }
   let _nachholen = null;
   function texteNachholen() {
     if (_nachholen) return _nachholen;
@@ -762,15 +877,11 @@
       // Kam Seitentext aus dem Speicher dazu, zählt das wie neu gelesen: die Trefferliste wird danach neu gezeichnet.
       // (Pro-Umbau 5: seit die Suche den Text erst nachholt, blieb die erste Suche nach dem Neuladen sonst leer stehen —
       // gefunden von tests/bildbeschreibung.mjs in der CI, lokal war der Speicher schneller als die Probe.)
-      let neu = false;
-      try { for (const r of await DB.all('texte')) if (!TEXTE.has(r.id)) { TEXTE.set(r.id, SU.vorbereiten(r.seiten)); neu = true; } } catch (_) {}
+      let neu = false; const pause = luft();
+      try { for (const r of await DB.all('texte')) if (!TEXTE.has(r.id)) { TEXTE.set(r.id, SU.vorbereiten(r.seiten)); neu = true; await pause(); } } catch (_) {}
       for (const d of S.docs.slice()) {
         if (TEXTE.has(d.id)) continue;
-        const b = await DB.getFile(d.id); if (!b) { TEXTE.set(d.id, []); continue; }   // ohne Datei: nicht bei jeder Suche neu lesen
-        let pdf = null;
-        try { pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise; await textAblegen(d.id, await seitenText(pdf)); neu = true; }
-        catch (_) { TEXTE.set(d.id, []); }   // unlesbar: nicht bei jedem Öffnen neu versuchen
-        finally { if (pdf) { try { pdf.destroy(); } catch (_) {} } }
+        if (await textLesen(d)) neu = true; else continue;
         if (S.suche && $('sc-bib').classList.contains('on')) zeichneBibliothek();
       }
       if (neu && S.suche && $('sc-bib').classList.contains('on')) zeichneBibliothek();
@@ -1280,11 +1391,12 @@
   function pruefLeiste() {
     const l = $('pruefAlle'); if (!l) return;
     const offen = offenePruefungen().length;
-    const einOffen = einordnenMoeglich() ? offeneEinordnen().length : 0;
+    const einLauf = !!BED.einLauf && !BED.still;   // das stille Nachordnen sperrt nichts und steht nur unter der Suche
+    const einOffen = einordnenMoeglich() && !BED.still ? offeneEinordnen().length : 0;
     const wahl = WAHL.size > 0;
     const pz = wahl ? gewaehlt(pruefbar).length : offen;
-    const ez = !einordnenMoeglich() ? 0 : wahl ? gewaehlt(einzuordnen).length : einOffen;
-    const laeuft = ALLE.an || !!BED.einLauf;
+    const ez = !einordnenMoeglich() || BED.still ? 0 : wahl ? gewaehlt(einzuordnen).length : einOffen;
+    const laeuft = ALLE.an || einLauf;
     const knoepfe = () => {
       let k = '';
       if (offen || (wahl && pz)) k += `<button class="knopf klein${pz ? ' rot' : ''} pruef-alle-knopf" type="button" data-pruef-alle-los data-pruefen${laeuft || !pz ? ' disabled' : ''}>▶ ${wahl ? 'Prüfen (' + pz + ')' : 'Prüfen'}</button>`;
@@ -1298,14 +1410,14 @@
       html = `<div class="pruef-alle-lauf" data-pruef-alle-lauf role="status"><span class="pruef-dreh" aria-hidden="true"></span><span>${ALLE.stopp ? 'Hält nach diesem Dokument an …' : `Prüfe Dokument ${Math.min(ALLE.fertig + 1, ALLE.gesamt)} von ${ALLE.gesamt} …`}</span></div>`
         + `<progress max="${ALLE.gesamt}" value="${ALLE.fertig}" data-pruef-alle-balken></progress>`
         + (ALLE.stopp ? '' : '<button class="knopf klein" type="button" data-pruef-alle-stopp>■ Abbrechen</button>');
-    } else if (ALLE.ende && !BED.einLauf) {   // läuft schon das Einordnen, zählt dessen Stand und sein „Abbrechen“
+    } else if (ALLE.ende && !einLauf) {   // läuft schon das Einordnen, zählt dessen Stand und sein „Abbrechen“
       const e = ALLE.ende;
       html = `<div class="pruef-alle-ende" data-pruef-alle-ende><span>✓ Fertig: ${e.geprueft} geprüft.</span>`
         + (e.warn ? ` <span class="warn" data-pruef-alle-warn>⚠ Mit Fund: ${e.warn}. Die Karte zeigt ihn.</span>` : '')
         + (e.abgebrochen ? ` <span data-pruef-alle-abgebrochen>Abgebrochen. Noch offen: ${e.offen}.</span>` : '')
         + '</div><button class="knopf klein" type="button" data-pruef-alle-zu title="Ausblenden" aria-label="Ausblenden">✕</button>'
         + knoepfe();
-    } else if (BED.einLauf) {
+    } else if (einLauf) {
       const o = BED.ordnet;
       html = `<div class="pruef-alle-lauf" data-einordnen-lauf role="status"><span class="pruef-dreh" aria-hidden="true"></span><span>${BED.stopp ? 'Hält an …' : o ? `Ordne Dokument ${o.dok} von ${o.doks} ein …` : 'Einordnen beginnt …'}</span></div>`
         + (BED.stopp ? '' : '<button class="knopf klein" type="button" data-einordnen-stopp>■ Abbrechen</button>');
@@ -1321,7 +1433,7 @@
     if (q('[data-pruef-alle-zu]')) q('[data-pruef-alle-zu]').onclick = () => { ALLE.ende = null; pruefLeiste(); };
   }
   async function pruefenKnopf() {
-    if (ALLE.an || BED.einLauf) return;
+    if (ALLE.an || (BED.einLauf && !BED.still)) return;
     if (WAHL.size) {
       const ids = gewaehlt(pruefbar);
       if (!ids.length) { toast('Unter den gewählten ist nichts mehr zu prüfen.'); return; }
@@ -1519,7 +1631,8 @@
         if (navigator.canShare) { try { const f = standDatei(S.doc, S.bytes); if (navigator.canShare({ files: [f] })) { b.insertAdjacentHTML('beforebegin', '<button class="knopf" data-teilen>📤 Teilen …</button>'); d.querySelector('[data-teilen]').onclick = () => navigator.share({ files: [f], title: S.doc.name }).catch(() => {}); } } catch (_) {} }
       });
   }
-  async function importDateien(dateien, ordnerName, opt) {
+  const importDateien = (dateien, ordnerName, opt) => mitRuhe(() => importLauf(dateien, ordnerName, opt));
+  async function importLauf(dateien, ordnerName, opt) {
     opt = opt || {};
     const staende = Array.from(dateien || []).filter(istStand);
     const staendeNeu = staende.length ? await staendeEinlesen(staende, opt) : [];
@@ -3782,7 +3895,7 @@
         if (p1 !== p2) { e.textContent = 'Die beiden Passwörter sind nicht gleich.'; return; }
         e.textContent = 'Verschlüssele … (das dauert einige Sekunden)';
         try {
-          const r = await SI.verschliessen(p1, DB);
+          const r = await mitRuhe(() => SI.verschliessen(p1, DB));
           const tag = new Date().toISOString().slice(0, 10);
           laden('Workfloh-PDF-Sicherung-' + tag + '.json', new TextEncoder().encode(JSON.stringify(r.datei)), 'application/json');
           lsSetz(SICH_ZULETZT, r.datei.erstellt);
@@ -3802,7 +3915,7 @@
         let datei; try { datei = JSON.parse(await f.text()); } catch (_) { e.textContent = '⚠️ ' + SICH_FEHLER['keine-sicherung']; return; }
         try {
           const inhalt = await SI.oeffnen(pw, datei);
-          const r = await SI.zusammenfuehren(DB, inhalt);
+          const r = await mitRuhe(() => SI.zusammenfuehren(DB, inhalt));
           q('#siPwZ').value = '';
           e.textContent = `✅ ${r.dazu} Dokument(e) dazu, ${r.schonDa} schon da` + (r.ordnerDazu ? `, ${r.ordnerDazu} Ordner dazu` : '') + '.' + (r.ohneDatei ? ` ${r.ohneDatei} Dokument(e) ohne Datei wurden übersprungen.` : '');
           await ladeBibliothek();
@@ -4136,8 +4249,10 @@
     // „Stapel prüfen“ (assets/stapel.js, Klaus 2026-12-09): Nähte wie bei der Bildbeschreibung
     if (window.WFP && WFP.Stapel) WFP.Stapel.init({ S, DB, dialog, frage, toast, laden, uid, neuesDok, textAblegen, importDateien, oeffneDok, ladeBibliothek });
     if (window.WFP && WFP.Bild) WFP.Bild.init({ S, EINST, einstSpeichern, DB, dialog, toast, neu: () => { if ($('sc-bib').classList.contains('on')) zeichneBibliothek(); }, sprechen: window.WFSprechen, micSprache: () => MIC_LANG[(WFP.Sprache && WFP.Sprache.lang) || 'de'] || 'de-DE' });
-    notstandEinspielen().then(ladeBibliothek).then(() => { if (EINST.bedeutung) bedeutungStarten({ einordnen: false }); if (window.WFP && WFP.Bild) WFP.Bild.start(); }).then(chromeTabRueckweg).then(geteiltUebernehmen).then(oeffnenMitEmpfangen).then(scanDirektstart).then(weiterNachNeuladen).catch(e => toast('⚠️ Speicher nicht verfügbar: ' + (e.message || e)));
-    window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, pruefungAlt, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
+    notstandEinspielen().then(ladeBibliothek).then(() => { if (EINST.bedeutung) bedeutungBeimStart(); if (window.WFP && WFP.Bild) WFP.Bild.start(); }).then(chromeTabRueckweg).then(geteiltUebernehmen).then(oeffnenMitEmpfangen).then(scanDirektstart).then(weiterNachNeuladen).catch(e => toast('⚠️ Speicher nicht verfügbar: ' + (e.message || e)));
+    // Die Muster der Alltagswörter baut der Browser beim ersten Gebrauch: vorab, solange nichts zu tun ist
+    if (window.WFP.Alltag) (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { for (let i = 0; i < 3; i++) { SU.anfrage('Unterlagen suchen'); WFP.Alltag.papierArten('unterlagen'); } });
+    window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, pruefungAlt, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, nachordnen, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
       // für tests/sprache.mjs: jeden Dialog einmal öffnen und seine Texte nachschlagen
       dlg: { neuerOrdner, verschieben, teilenDocs, wahlEnde, WAHL, wahlUmschalten, loeschen, speichernDialog, scanStarten, seiteDialog, erkannterText, erkennenDialog, exportDialog, uebersetzenStart, uebersetzenDialog, rueckwegDialog, einstellungen, installHinweis, hilfe, erklaervideo, videoFuer, spracheWaehlen, unterschreiben, chromeHinweis, zurueckBand, toast, zeichneFuss, platzierenStart, ordnerAusgabe, bedeutungDialog, sicherungDialog, sicherungErinnerung } };   // für die Probe
   }

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FAELLE = [
-  { name: 'das Modell lädt von selbst, ohne Knopf', datei: 'assets/app.js', anker: 'if (EINST.bedeutung) bedeutungStarten({ einordnen: false });', ersatz: 'bedeutungStarten({ einordnen: false });', trifft: /NICHT von selbst/ },
+  { name: 'das Modell lädt von selbst, ohne Knopf', datei: 'assets/app.js', anker: 'if (EINST.bedeutung) bedeutungBeimStart();', ersatz: 'bedeutungStarten({ einordnen: false });', trifft: /NICHT von selbst/ },
   { name: 'der Fortschritt kommt nicht an die Anzeige', datei: 'assets/app.js', anker: 'BED.stand = BD.ladeStand(BED.dateien, (ev && ev.detail) || {});', ersatz: '', trifft: /Ladebalken|Ladeanzeige/ },
   { name: 'Prozent falsch gerechnet (halb)', datei: 'assets/bedeutung.js', anker: 'geladen / gesamt * 100', ersatz: 'geladen / gesamt * 50', trifft: /12,5 %|100 %/ },
   { name: 'Ladeanzeige ohne MB', datei: 'assets/app.js', anker: '+ (st.gesamt ? `<span class="bed-mb"', ersatz: '+ (false ? `<span class="bed-mb"', trifft: /MB von MB/ },
@@ -26,7 +26,7 @@ const FAELLE = [
   { name: 'die Wahl wird nicht gemerkt', datei: 'assets/app.js', anker: 'zu(); EINST.bedeutung = true; einstSpeichern(); bedeutungStarten();', ersatz: 'zu(); bedeutungStarten();', trifft: /gemerkt/ },
   { name: 'Ausschalten lässt die Leiste an', datei: 'assets/app.js', anker: "    BED.zustand = 'aus'; BED.ergebnis = null;", ersatz: '    BED.ergebnis = null;', trifft: /^.*Aus: der Abschnitt/ },
   { name: 'ein Fehler wird verschluckt (Leiste geht still auf „aus")', datei: 'assets/app.js', anker: "BED.zustand = 'fehler'; BED.fehler =", ersatz: "BED.zustand = 'aus'; BED.fehler =", trifft: /Fehler: wird gesagt/ },
-  { name: '„Nochmal" tut nichts', datei: 'assets/app.js', anker: "b('[data-bed-nochmal]').onclick = () => bedeutungStarten({ einordnen: !!BED.frei });", ersatz: "b('[data-bed-nochmal]').onclick = () => {};", trifft: /Nochmal/ },
+  { name: '„Nochmal" tut nichts', datei: 'assets/app.js', anker: "b('[data-bed-nochmal]').onclick = () => bedeutungStarten({ einordnen: !EINST.bedAngehalten });", ersatz: "b('[data-bed-nochmal]').onclick = () => {};", trifft: /Nochmal/ },
   { name: 'aus der Bedeutung geöffnet wird nichts markiert', datei: 'assets/app.js', anker: 'S.funde = fundMarken(fund); S.fundIdx = S.funde.length ? 0 : -1;', ersatz: 'S.funde = []; S.fundIdx = -1;', trifft: /Editor/ },
   { name: 'die Grenze (Nähe, Höchstzahl, Rangfolge) steht nicht dabei', datei: 'assets/app.js', anker: "const grenze = `", ersatz: "const grenze = '', _grenze = `", trifft: /Grenze steht dabei/ },
   { name: 'Modul 04 ist nicht mehr byte-1:1 aus Sage', datei: 'vendor/sbkim/04_match.js', anker: '"MODUL 04 MATCH bereit, Funktionen:', ersatz: '"MODUL 04 MATCH  bereit, Funktionen:', trifft: /byte-1:1/ },
@@ -38,7 +38,7 @@ const FAELLE = [
   { name: 'die Blöcke werden nicht gespeichert (nach einer Unterbrechung geht alles von vorn los)', datei: 'assets/app.js', anker: "await DB.put('vektoren', { id: blockId(d.id, b), st: e.st.slice(b * VEK_BLOCK, (b + 1) * VEK_BLOCK) });", ersatz: '', trifft: /derselben Stelle|ALLE Abschnitte|aus dem Speicher/ },
   { name: 'während des Einordnens wird nicht gesucht', datei: 'assets/app.js', anker: "const bedeutungSucht = () => BED.zustand === 'bereit' || (BED.zustand === 'ordnet' && BED.vek.size > 0);", ersatz: "const bedeutungSucht = () => BED.zustand === 'bereit';", trifft: /während des Einordnens/ },
   { name: 'die Zeit wird geschätzt, bevor etwas gemessen ist', datei: 'assets/app.js', anker: 'msSeite: BED.gemessen >= 32 ?', ersatz: 'msSeite: true ?', trifft: /GEMESSEN/ },
-  { name: 'die Leiste nennt die Seite nicht', datei: 'assets/app.js', anker: "h(' · Seite ' + o.seite + ' von ' + o.seiten)", ersatz: "''", trifft: /Seite/ },
+  { name: 'die Leiste nennt die Seite nicht', datei: 'assets/app.js', anker: "<span class=\"bed-t\" data-bed-text>${'Wird eingeordnet: ' + nm(o.name) + h(' · Seite ' + o.seite + ' von ' + o.seiten)}", ersatz: "<span class=\"bed-t\" data-bed-text>${'Wird eingeordnet: ' + nm(o.name)}", trifft: /Seite/ },
 ];
 
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
