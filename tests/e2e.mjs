@@ -316,7 +316,8 @@ try {
   ok('festes PDF: Name steht im Feld (Grundlinie innerhalb des Kastens)', erika && erika.x >= kiName.x - 0.1 && erika.x < kiName.x + 3 && erika.y > kiName.y && erika.y <= kiName.y + kiName.h + 0.1, [erika, kiName]);
   const querT = txt.find(t => t.s.includes('Quertext'));
   ok('festes PDF: Text auf der gedrehten Seite steht aufrecht im Feld', querT && querT.page === 1 && querT.dx > 0 && Math.abs(querT.dy) < 0.01 && querT.x >= querF.x - 0.1 && querT.y > querF.y && querT.y <= querF.y + querF.h + 0.1, [querT, querF]);
-  ok('festes PDF: QR-Code als Grafik gezeichnet (Seite enthält viele Rechtecke)', (await PDFDocument.load(fest.bytes)).getPage(0).node.Contents() !== undefined && fest.bytes.length > bytes.length);
+  ok('festes PDF: QR-Code als Grafik gezeichnet (Seite enthält viele Rechtecke)', (await PDFDocument.load(fest.bytes)).getPage(0).node.Contents() !== undefined && fest.bytes.length > bytes.length,
+    { fest: fest.bytes.length, vorlage: bytes.length, qr: docJson.fields.filter(f => f.type === 'qr').map(f => [f.value, f.page]) });
 
   // 8. Kamera: Foto → Dokument
   await page.click('#edZurueck'); await page.waitForSelector('#sc-bib.on');

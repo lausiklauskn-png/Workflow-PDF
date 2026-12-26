@@ -15,7 +15,7 @@ const FAELLE = [
   { name: 'alte Befunde werden nicht erneuert', datei: A, a: 'if (pruefungAlt(akt()) && !PRUEF.erneuert.has(d.id) && n <= AUTO_PRUEF_MAX) {', e: 'if (false) {', trifft: /B: beim Öffnen einmal erneuert/ },
   { name: 'große Dokumente werden von selbst neu geprüft', datei: A, a: 'if (pruefungAlt(akt()) && !PRUEF.erneuert.has(d.id) && n <= AUTO_PRUEF_MAX) {', e: 'if (pruefungAlt(akt()) && !PRUEF.erneuert.has(d.id)) {', trifft: /E: 61 Seiten/ },
   { name: 'bei jedem Öffnen ein neuer Versuch', datei: A, a: '      PRUEF.erneuert.add(d.id);\n', e: '', trifft: /je Sitzung nur ein Versuch/ },
-  { name: 'eine Prüfung, die nicht lief, ersetzt den alten Befund', datei: A, a: "if (vorher && r.stand === 'ungeprueft' && (!r.art || vorher.stand !== 'ungeprueft')) {", e: 'if (false) {', trifft: /D: die Prüfung lief nicht/ },
+  { name: 'eine Prüfung, die nicht lief, ersetzt den alten Befund', datei: A, a: "if (vorher && r.stand === 'ungeprueft' && (!r.art || vorher.stand !== 'ungeprueft') && !(r.felderOffen && vorher.stand === 'sauber')) {", e: 'if (false) {', trifft: /D: die Prüfung lief nicht/ },
   { name: 'eine halbe Prüfung ersetzt die alte Warnung', datei: A, a: "(!r.art || vorher.stand !== 'ungeprueft')", e: '!r.art', trifft: /D: nicht ganz geprüft/ },
   { name: 'das Warnfenster geht für den bekannten Fund noch einmal auf', datei: A, a: "r.stand === 'warnung' && !bekannt &&", e: "r.stand === 'warnung' &&", trifft: /kein zweites Fenster/ },
   { name: 'ein Fund neuer Art bleibt still', datei: A, a: 'const bekannt = vorher && r.funde.every(f => (vorher.funde || []).some(v => v.kennung === f.kennung));', e: 'const bekannt = vorher;', trifft: /ANDERE Art Fund/ },

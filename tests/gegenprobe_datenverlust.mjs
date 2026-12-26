@@ -32,7 +32,7 @@ const FAELLE = [
   { name: 'ANHANG: Getipptes geht beim Wechsel verloren', datei: A, probe: AW, trifft: /getippt und sofort gewechselt/,
     ersetzen: [['if (_st) speichernJetzt(); await _sp;', ''], ['if (offen && !vor) speichernJetzt();', '']] },
   { name: 'DATENSATZ: die Prüfung schreibt den ganzen Datensatz zurück', datei: A, probe: DA, trifft: /Prüfung: Name und Feldwert/,
-    ersetzen: [["await WFP.dbAendern(DB, 'docs', id, d => { d.pruefung = r; })", "await (async () => { const d = await DB.get('docs', id); if (!d) return null; d.pruefung = r; await DB.put('docs', d); return d; })()"]] },
+    ersetzen: [["await WFP.dbAendern(DB, 'docs', id, d => { if (andere()) return false; d.pruefung = r; })", "await (async () => { const d = await DB.get('docs', id); if (!d) return null; d.pruefung = r; await DB.put('docs', d); return d; })()"]] },
   { name: 'DATENSATZ: der Befund steht nicht schon vor dem Schreiben im Arbeitsspeicher', datei: A, probe: DA, trifft: /der Befund steht am Dokument/,
     ersetzen: [["      merken();\n      if (!await WFP.dbAendern", '      if (!await WFP.dbAendern']] },
   { name: 'DATENSATZ: die Frage ab 61 Seiten schreibt den ganzen Datensatz zurück', datei: A, probe: DA, trifft: /Umbenennen dazwischen bleibt/,

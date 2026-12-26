@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), DATEI = 'assets/app.js';
 const FAELLE = [
+  { name: 'nach dem Setzen springt der Cursor aus „Inhalt“ in die Bezeichnung', a: "!(a && a.matches('#edFuss input, #edFuss textarea'))", e: 'true', trifft: /M: Feld gesetzt/ },
+  { name: 'nach dem Setzen steht der Cursor nirgends', a: "if (i && !(a && a.matches('#edFuss", e: "if (false && !(a && a.matches('#edFuss", trifft: /M: tippt niemand/ },
   { name: 'beim Drehen entstehen die Seiten wieder ganz neu (Eingabefeld wechselt)', a: 'if (!neu && seitenAnpassen(seitenBreite())) {', e: 'if (false) {', trifft: /dasselbe Eingabefeld/ },
   { name: 'Drehen wie vor 1.2.8: Feld weg, nichts zurückgesetzt', a: 'if (!neu && seitenAnpassen(seitenBreite())) {', e: 'if (false) {', auch: [['if (tipp && !neu) {', 'if (false) {']], trifft: /A: Drehen mitten im Wort/ },
   { name: 'nach dem Drehen bleibt das alte Blatt stehen', a: '_gerendert.delete(el); el._neuesBlatt = true; S.beob.unobserve(el); S.beob.observe(el);', e: '', trifft: /A: .*Blatt/ },
@@ -51,7 +53,7 @@ if (process.env.NUR_ANKER) {
 }
 const kopieAnlegen = () => { const k = fs.mkdtempSync(path.join(os.tmpdir(), 'wfpdf-gp-tippen-'));
   for (const e of fs.readdirSync(WURZEL)) { if (e === '.git') continue; if (['node_modules', 'vendor'].includes(e)) fs.symlinkSync(path.join(WURZEL, e), path.join(k, e)); else fs.cpSync(path.join(WURZEL, e), path.join(k, e), { recursive: true }); } return k; };
-const OHNE_J = 'ABCDEFGHIK';   // J und L dauern lange und laufen nur für ihre Fälle
+const OHNE_J = 'ABCDEFGHIKM';   // J und L dauern lange und laufen nur für ihre Fälle
 const lauf = (k, teil = OHNE_J) => new Promise(fertig => { const p = spawn('node', [path.join(k, 'tests/weitertippen.mjs')], { env: { ...process.env, WURZEL: k, NUR_TEIL: teil }, timeout: 400000 }); let aus = ''; p.stdout.on('data', x => { aus += x; }); p.on('close', status => fertig({ status, aus })); });
 { const k = kopieAnlegen(), b = await lauf(k, ''); fs.rmSync(k, { recursive: true, force: true }); if (b.status !== 0) { console.log('Ausgangslage ist schon rot.\n' + b.aus.slice(-1500)); process.exit(2); } }
 const rest = FAELLE.filter(f => !process.env.NUR_FALL || f.name.includes(process.env.NUR_FALL));

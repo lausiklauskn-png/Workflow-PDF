@@ -43,7 +43,7 @@
   const kiBereit = () => !!(EINST.schluessel[EINST.anbieter] || '').trim();
 
   /* ---------- Zustand ---------- */
-  const S = { ordner: [], docs: [], aktOrdner: 'alle', doc: null, bytes: null, pdf: null, modus: 'bearbeiten', sel: null,
+  const S = { ordner: [], docs: [], kaputt: [], aktOrdner: 'alle', doc: null, bytes: null, pdf: null, modus: 'bearbeiten', sel: null,
     zoom: 1, platzieren: null, beob: null, funde: [], fund: new Map() };
 
   /* ---------- Kleinkram ---------- */
@@ -185,7 +185,9 @@
   /* ---------- Bibliothek ---------- */
   async function ladeBibliothek() {
     S.ordner = (await DB.all('folders')).sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    S.docs = (await DB.all('docs')).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    /* Ein Dokument, das sich nicht zeichnen lässt, nahm bis 1.2.18 die ganze Bibliothek mit (0 Karten). Es kommt nicht in S.docs, sondern wird darüber genannt. */
+    const alle = await DB.all('docs'); S.kaputt = alle.filter(WFP.Stand.schaden);
+    S.docs = alle.filter(d => !S.kaputt.includes(d)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
     // Was DB.putFile/del weggeworfen hat, fällt auch aus dem Vorrat
     try { const da = new Set(await DB.keys('texte')); for (const id of [...TEXTE.keys()]) if (!da.has(id) && TEXTE.get(id).length) TEXTE.delete(id); } catch (_) {}
     zeichneBibliothek();
@@ -195,6 +197,35 @@
        Neue Dokumente ordnet die Bedeutung still nach, solange sie eingeschaltet und nicht angehalten ist (nachordnen). */
     if (BED.zustand === 'bereit') { bedeutungZeichnen(); nachordnen(); }   // die Zeile zählt neue, noch nicht eingeordnete Dokumente
     if (window.WFP && WFP.Bild) WFP.Bild.nachziehen();   // neue Fotos beschreiben, solange „Beschreiben“ in dieser Sitzung lief
+  }
+  // Eine Karte, die sich trotzdem nicht zeichnen lässt, fehlt allein und wird genannt
+  function karteSicher(d, fund) { try { return karte(d, fund); } catch (e) { console.warn('Karte', e); if (!S.kaputt.includes(d)) S.kaputt.push(d); kaputtZeigen(); return ''; } }
+  function kaputtZeigen() {
+    let k = $('dokKaputt'); const liste = S.kaputt || [];
+    if (!liste.length) { if (k) k.remove(); return; }
+    if (!k) { k = document.createElement('div'); k.id = 'dokKaputt'; k.className = 'hinweis'; k.setAttribute('role', 'status'); $('dokGitter').before(k); }
+    k.innerHTML = '<p>⚠️ Diese Dokumente sind beschädigt und lassen sich nicht anzeigen. Sie bleiben gespeichert. „Reparieren“ behält alle lesbaren Einträge.</p>'
+      + liste.map((d, i) => `<div class="zeile" data-kaputt="${i}">${nm(kaputtName(d))}<button class="knopf klein" data-k-heil>Reparieren</button><button class="knopf klein" data-k-pdf>PDF sichern</button><button class="knopf klein" data-k-weg>Löschen</button></div>`).join('');
+    k.querySelectorAll('[data-kaputt]').forEach(z => { const d = liste[+z.dataset.kaputt];
+      z.querySelector('[data-k-heil]').onclick = () => reparieren(d); z.querySelector('[data-k-pdf]').onclick = () => kaputtPdf(d); z.querySelector('[data-k-weg]').onclick = () => kaputtWeg(d); });
+  }
+  const kaputtName = d => WFP.Stand.alsText(d && d.name).trim() || 'Dokument';
+  async function kaputtPdf(d) { const b = await alsU8(await DB.getFile(d.id)); if (!b) { toast('Zu diesem Dokument liegt keine PDF mehr.'); return; } laden(dateiName(kaputtName(d)) + '.pdf', b, 'application/pdf'); }
+  async function kaputtWeg(d) {
+    if (!await frage('Dokument löschen?', `<p>„${nm(kaputtName(d))}“ wird aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen.</p>`, 'Löschen')) return;
+    await DB.del('docs', d.id); await DB.del('files', d.id); toast('🗑 gelöscht'); ladeBibliothek();
+  }
+  // So ein Dokument kam aus einer fremden Datei: es wird danach geprüft wie jeder Arbeitsstand. Erst steht das Neue ganz da, dann geht eine unbrauchbare alte Kennung.
+  async function reparieren(d) {
+    try {
+      const b = await alsU8(await DB.getFile(d.id)); if (!b) throw new Error('keine PDF');
+      const n = await standOrdnen(d, b); n.vonAussen = true; delete n.pruefung; delete n.pruefGefragt;
+      if (n.id !== d.id) { await DB.putFile(n.id, b); const o = await DB.get('files', d.id + ORIGINAL); if (o) await DB.put('files', Object.assign({}, o, { id: n.id + ORIGINAL })); }
+      ersetztZaehlen(n.id); await DB.put('docs', n);
+      if (n.id !== d.id) { await DB.del('docs', d.id); await DB.del('files', d.id); }
+      await ladeBibliothek(); ersetztZaehlen(n.id); toast('✓ Dokument repariert'); return;
+    } catch (e) { console.warn('Reparieren', e); toast('Das Dokument ließ sich nicht reparieren. Sichere die PDF und lies sie neu ein.'); }
+    await ladeBibliothek();
   }
   function offeneVorschlaege(d) { return (d.fields || []).filter(f => !f.geprueft).length; }
   /* Sortierung der Bibliothek (Klaus 2026-09-26: „Seite 1 bis 40 als erstes, dann Seite 41 bis 81
@@ -316,6 +347,7 @@
     wahlLeiste();
     pruefLeiste();
     if (window.WFP && WFP.Stapel) WFP.Stapel.leiste();
+    kaputtZeigen();
     const g = $('dokGitter'); _kartenLauf++; delete g.dataset.kartenOffen;
     const nurOrdner = such.length && S.aktOrdner !== 'alle' ? '<div class="hinweis such-ordner" data-suchordner><span>Gesucht nur in diesem Ordner.</span><button class="knopf klein" data-alleordner>In allen Ordnern suchen</button></div>' : '';
     const alleOrdnerKnopf = () => { const an = g.querySelector('[data-bed-angebot-an]'); if (an) an.onclick = bedeutungDialog; const b = g.querySelector('[data-alleordner]'); if (b) b.onclick = () => { S.aktOrdner = 'alle'; zeichneBibliothek(); }; };
@@ -330,7 +362,7 @@
     /* Große Bibliothek (1.2.18): sofort nur die ersten Karten, mindestens bis unter die Stelle, an der man gerade steht; der Rest kommt in Stücken nach, damit
        nichts hängt. Reihenfolge und Bindung sind dieselben. Solange Karten fehlen, trägt #dokGitter data-karten-offen (Zahl). */
     const sofort = Math.max(KARTEN_SOFORT, bisHierhin(g)), rest = sicht.slice(sofort);
-    g.innerHTML = nurOrdner + sicht.slice(0, sofort).map(d => karte(d, FUND.get(d.id))).join('') + (rest.length ? '<i data-karten-rest hidden></i>' : '') + bz.html + (such.length ? suchStand() : '');
+    g.innerHTML = nurOrdner + sicht.slice(0, sofort).map(d => karteSicher(d, FUND.get(d.id))).join('') + (rest.length ? '<i data-karten-rest hidden></i>' : '') + bz.html + (such.length ? suchStand() : '');
     alleOrdnerKnopf();
     kartenBinden(g, FUND);
     if (rest.length) kartenNachlegen(g, rest, FUND, _kartenLauf);
@@ -351,7 +383,7 @@
       g.dataset.kartenOffen = rest.length - i;
       await new Promise(r => setTimeout(r, 0));
       const marke = g.querySelector('[data-karten-rest]'); if (lauf !== _kartenLauf || !marke) return;   // inzwischen neu gezeichnet
-      const neu = document.createElement('div'); neu.innerHTML = rest.slice(i, i + KARTEN_STUECK).filter(d => S.docs.some(x => x.id === d.id)).map(d => karte(d, FUND.get(d.id))).join('');
+      const neu = document.createElement('div'); neu.innerHTML = rest.slice(i, i + KARTEN_STUECK).filter(d => S.docs.some(x => x.id === d.id)).map(d => karteSicher(d, FUND.get(d.id))).join('');
       kartenBinden(neu, FUND); marke.before(...neu.children);
     }
     const marke = g.querySelector('[data-karten-rest]'); if (marke) marke.remove();
@@ -365,7 +397,7 @@
       return `<div class="dok${WAHL.has(d.id) ? ' gewaehlt' : ''}" data-id="${d.id}"${fund && fund.bedeutung ? ' data-bedeutung' + (fund.schwach ? ' data-schwach' : '') : ''}>${nae}${tr ? `<span class="treffer-zahl dok-treffer" data-treffer="${tr}" title="Treffer in diesem Dokument">🔎${tr}</span>` : ''}
         <button class="dok-hoch" data-hoch title="Ganz nach oben" aria-label="Ganz nach oben">↑</button>
         <button class="dok-haken" data-haken title="Auswählen (mehrere teilen oder verschieben)" aria-label="Auswählen" aria-pressed="${WAHL.has(d.id)}">${WAHL.has(d.id) ? '✓' : ''}</button>
-        <button class="dok-bild" data-auf style="background-image:url('${d.thumb || ''}')" title="Öffnen">
+        <button class="dok-bild" data-auf style="background-image:url('${WFP.Stand.istBild(d.thumb) ? d.thumb : ''}')" title="Öffnen">
           <span class="marken">${v ? `<span class="marke-klein ki">🤖 ${v} zu prüfen</span>` : ''}${d.quelle === 'foto' ? '<span class="marke-klein">📷 Foto</span>' : ''}${d.uebersetzung ? `<span class="marke-klein">🌐 ${h((d.uebersetzung.von || '').toUpperCase())}→${h((d.uebersetzung.nach || '').toUpperCase())}${d.uebersetzung.gegenprobe ? ' Gegenprobe' : ''}</span>` : ''}${d.ausgefuellt ? `<span class="marke-klein">↩ ausgefüllt aus ${h((d.ausgefuellt.aus || '').toUpperCase())}</span>` : ''}</span></button>
         <div class="dok-info"><div class="dok-name" data-kein-ue title="${h(d.name)}">${nm(d.name)}</div>
           <div class="dok-meta">${d.pages.length} Seite${d.pages.length === 1 ? '' : 'n'} · ${d.fields.length} Feld${d.fields.length === 1 ? '' : 'er'}${EINST.sortierung === 'groesse' && _groesse.has(d.id) ? ' · ' + mbText(_groesse.get(d.id)) : ''}${ord && S.aktOrdner === 'alle' ? ' · 🗂️ ' + nm(ord.name) : ''}</div>${(EINST.sortierung === 'erstellt' || S.von || S.bis) ? '<div class="dok-meta dok-erstellt" data-erstellt="' + tagVon(d.createdAt) + '">' + (d.createdAt ? h('erstellt ' + tagText(tagVon(d.createdAt))) : h('ohne Erstellungsdatum')) + '</div>' : ''}${(EINST.sortierung === 'brief' || S.thema) && BKA() ? BKA().meta(d) : ''}${pruefMarke(d)}${restMarke(d)}${fund ? (fund.bedeutung ? bedeutungZeile(fund) : fundZeilen(fund)) : ''}</div>
@@ -1252,7 +1284,7 @@
     const text = await seitenText(pdf);
     try { pdf.destroy(); } catch (_) {}
     WFP.PdfRein.vermerken(d, bytes, await WFP.PdfRein.erledigt(alt, bytes));
-    await DB.putFile(d.id, bytes); await DB.put('docs', d); await textAblegen(d.id, text);
+    ersetztZaehlen(d.id); await DB.putFile(d.id, bytes); ersetztZaehlen(d.id); await DB.put('docs', d); await textAblegen(d.id, text);
     await DB.del('files', d.id + ORIGINAL);           // das alte Original gehört nicht mehr zu diesem Inhalt
     return d;
   }
@@ -1266,7 +1298,7 @@
      Absender nachfragen). Eine Prüfung nach der anderen — zwei Texterkennungen zugleich
      brächten ein Tablet ins Schwitzen. */
   const EINGANG_QUELLEN = ['pdf', 'foto'];
-  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set(), stand: new Map(), erneuert: new Set(), angehaengt: new Map() };
+  const PRUEF = { laufend: new Set(), kette: Promise.resolve(), fertig: 0, verwerfen: new Set(), stand: new Map(), erneuert: new Set(), angehaengt: new Map(), ersetzt: new Map() };
   /* Wie viele Scan-Seiten der Prüfkern selbst liest (Klaus 2026-12-10, Prüfkern aus Auslieferungsprüfer #67): bis
      AUTO_PRUEF_MAX Seiten alle (ocrSeitenMax 60), größere Dokumente nur auf „Ja“ bzw. Tipp — dann ALLE Seiten (Infinity),
      mit „Seite x von n“ und „■ Abbrechen“. Vorher las der Kern fest nur die ersten 10 Scan-Seiten. */
@@ -1276,7 +1308,7 @@
     abbrechen: () => PRUEF.verwerfen.has(id)
   });
   /* foto: geprüft wird das aufgehobene Originalfoto statt der Datei des Dokuments (pruefungNachholen entscheidet das an den Bytes) */
-  function eingangPruefen(id, name, bytes, foto, seiten, angehaengt) {
+  function eingangPruefen(id, name, bytes, foto, seiten, angehaengt, ersetzt = PRUEF.ersetzt.get(id) || 0) {
     if (!window.WFP || !WFP.Eingang) return;
     const b = new Uint8Array(bytes).slice(0);
     PRUEF.laufend.add(id);
@@ -1287,17 +1319,24 @@
       if (!foto && r.art && r.art !== 'pdf') { if (r.stand === 'sauber') r.stand = 'ungeprueft'; r.art = 'pdf'; r.hinweise.push('Die Datei beginnt nicht wie eine PDF. Ihre Seiten wurden nicht geprüft.'); }
       // „■ Abbrechen“: der Prüfkern hält vor der nächsten Seite an; das halbe Ergebnis wird verworfen, das Dokument bleibt „noch nicht geprüft“
       if (PRUEF.verwerfen.has(id) || r.abgebrochen) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }
+      await felderPruefen(id, r);
+      // Inzwischen liegt unter der Kennung ein anderes Dokument (Arbeitsstand eingelesen, neu abgelegt): dieser Befund gilt ihm nicht. Es bleibt ungeprüft; ist es offen, wird es gleich geprüft.
+      const andere = () => (PRUEF.ersetzt.get(id) || 0) !== ersetzt;
+      const verwerfen = () => { PRUEF.laufend.delete(id); PRUEF.fertig++; markeErneuern(id); if (S.doc && S.doc.id === id) autoPruefen(S.doc); };
+      if (andere()) return verwerfen();
       if ((PRUEF.angehaengt.get(id) || 0) !== (angehaengt || 0)) r.ueberholt = true;   // währenddessen kamen Seiten dazu, die sie nicht gesehen hat
       // Erneuerung eines alten Befunds: ein schlechteres Ergebnis (Prüfung lief nicht oder nicht ganz) ersetzt ihn nie.
       // Ein Befund, der gar nicht der PDF galt, zählt dabei nur, wenn er gewarnt hat.
       const da = S.docs.find(x => x.id === id) || {}, vorher = pruefungUeberholt(da) && da.pruefung.stand !== 'warnung' ? null : da.pruefung;
-      if (vorher && r.stand === 'ungeprueft' && (!r.art || vorher.stand !== 'ungeprueft')) { PRUEF.laufend.delete(id); PRUEF.fertig++; markeErneuern(id); return; }
+      if (vorher && r.stand === 'ungeprueft' && (!r.art || vorher.stand !== 'ungeprueft') && !(r.felderOffen && vorher.stand === 'sauber')) { PRUEF.laufend.delete(id); PRUEF.fertig++; markeErneuern(id); return; }
       // Dasselbe Objekt behalten, nur die Angabe setzen: andere Stellen (Suche, Einordnen) halten es in der Hand.
       // VOR dem Schreiben, sonst überschriebe ein gleichzeitiges Speichern den Befund; danach noch einmal, falls die Liste neu geladen wurde.
       const merken = () => { const e = S.docs.find(x => x.id === id); if (e) e.pruefung = r; if (S.doc && S.doc.id === id) S.doc.pruefung = r; };
       merken();
-      if (!await WFP.dbAendern(DB, 'docs', id, d => { d.pruefung = r; })) { PRUEF.laufend.delete(id); PRUEF.fertig++; return; }   // inzwischen gelöscht
+      if (!await WFP.dbAendern(DB, 'docs', id, d => { if (andere()) return false; d.pruefung = r; })) { if (andere()) return verwerfen(); PRUEF.laufend.delete(id); PRUEF.fertig++; return; }   // inzwischen gelöscht
+      if (andere()) return verwerfen();
       if (r.art) await originalAufraeumen(id, foto && b);
+      if (andere()) return verwerfen();
       merken();
       // Erst JETZT als fertig austragen: vorher stand ein „fertig" da, während der Befund noch fehlte
       // (die Probe las unter Last null — gemessen in der vollen npm-test-Kette, 2026-10-01).
@@ -1355,11 +1394,25 @@
   const pruefungUeberholt = d => !!(d.pruefung && (d.pruefung.art === 'text' || d.pruefung.ueberholt));
   // Seiten angehängt: der Befund am Dokument gilt ihnen nicht, der einer gerade laufenden Prüfung auch nicht (PRUEF.angehaengt zählt mit)
   const angehaengtZaehlen = id => { PRUEF.angehaengt.set(id, (PRUEF.angehaengt.get(id) || 0) + 1); PRUEF.erneuert.delete(id); };
+  // Unter derselben Kennung liegt jetzt ein anderes Dokument: vor und nach dem Schreiben der Datei zählen, dann trifft kein laufender Befund das neue
+  const ersetztZaehlen = id => { PRUEF.ersetzt.set(id, (PRUEF.ersetzt.get(id) || 0) + 1); PRUEF.erneuert.delete(id); };
   const befundUeberholt = d => { if (d && d.pruefung) d.pruefung = Object.assign({}, d.pruefung, { ueberholt: true }); };
-  const pruefbar = d => (!d.pruefung || pruefungUeberholt(d)) && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
+  /* Eigene Übersetzungen und Teile werden nicht geprüft: Die App hat sie selbst gebaut, und unter einer Übersetzung liegt immer unsichtbar der Originaltext. Das
+     gilt nur für hier Entstandenes. Was als Arbeitsstand (vonAussen) oder über den Eingang einer Pro-App (proEingang) kam, wird geprüft, egal was in „quelle“
+     steht: Die Angabe kommt aus der fremden Datei (bis 1.2.18 trug so ein Dokument gar keine Prüfmarke). */
+  const kamVonAussen = d => !!(d.vonAussen || d.proEingang);
+  const eigeneAusgabe = d => ['uebersetzung', 'teil'].includes(d.quelle) && !kamVonAussen(d);
+  async function felderPruefen(id, r) {
+    const d = (S.doc && S.doc.id === id && S.doc) || S.docs.find(x => x.id === id) || await DB.get('docs', id); if (!d || !kamVonAussen(d) || !r.art) return;
+    const z = WFP.Stand.texte(d), f = await WFP.Eingang.feldFunde(z.zeilen);
+    if (f.fehler) { if (r.stand === 'sauber') r.stand = 'ungeprueft'; r.felderOffen = true; r.hinweise.push('Die Einträge in den Feldern wurden nicht geprüft: ' + f.fehler); return; }
+    r.felder = true; r.hinweise.push('Name, Feldnamen, Einträge und mitgebrachter Text gelesen.' + (z.bilder ? ' Bilder in Feldern (' + z.bilder + ') wurden nicht geprüft.' : ''));
+    if (f.funde.length) { r.funde = r.funde.concat(f.funde); r.stand = 'warnung'; }
+  }
+  const pruefbar = d => (!d.pruefung || pruefungUeberholt(d)) && !PRUEF.laufend.has(d.id) && !eigeneAusgabe(d);
   /* Ein PDF-Befund nach älteren Prüfregeln (1.2.7, 2026-12-22): wird beim Öffnen einmal erneuert, siehe autoPruefen. Fotos nicht:
      geprüft wurde das Originalfoto, und das ist nach der Prüfung gelöscht. */
-  const pruefungAlt = d => !!(d.pruefung && d.pruefung.art === 'pdf' && window.WFP && WFP.Eingang && d.pruefung.kern !== WFP.Eingang.KERN_STAND) && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
+  const pruefungAlt = d => !!(d.pruefung && d.pruefung.art === 'pdf' && window.WFP && WFP.Eingang && (d.pruefung.kern !== WFP.Eingang.KERN_STAND || (kamVonAussen(d) && !d.pruefung.felder))) && !PRUEF.laufend.has(d.id) && !eigeneAusgabe(d);
   async function pruefungNachholen(ids) {
     for (const id of ids) {
       if (PRUEF.laufend.has(id)) continue;
@@ -1367,12 +1420,12 @@
       // einen Augenblick lang weiter „jetzt prüfen" da (gemessen von der Gegenprobe, 2026-10-14).
       PRUEF.laufend.add(id); markeErneuern(id);
       const d = S.docs.find(x => x.id === id) || await DB.get('docs', id);
-      const angehaengt = PRUEF.angehaengt.get(id) || 0;   // vor dem Lesen der Datei
+      const angehaengt = PRUEF.angehaengt.get(id) || 0, ersetzt = PRUEF.ersetzt.get(id) || 0;   // vor dem Lesen der Datei
       const o = d ? await DB.get('files', id + ORIGINAL) : null, datei = d ? await alsU8(await DB.getFile(id)) : null;
       const ob = o && window.WFP && WFP.Eingang && (d.pages || []).length <= 1 ? await alsU8(o.bytes) : null;
       const foto = !!ob && !!WFP.Eingang.fotoArt(ob) && !gleicheBytes(ob, datei), b = foto ? ob : datei;
       if (!b || !window.WFP || !WFP.Eingang) { PRUEF.laufend.delete(id); markeErneuern(id); continue; }
-      eingangPruefen(id, foto ? o.name : d.name + '.pdf', b, foto, (d.pages || []).length, angehaengt);
+      eingangPruefen(id, foto ? o.name : d.name + '.pdf', b, foto, (d.pages || []).length, angehaengt, ersetzt);
     }
   }
   /* „Alle prüfen" (Klaus 2026-10-22: „Dafür sollte es noch einen Knopf geben: alle Dokumente prüfen.
@@ -1553,6 +1606,7 @@
       <p class="pruef-name" data-kein-ue>${h(d.name)}</p>
       ${p.ueberholt ? '<p class="hinweis" data-pruef-alt>Seit dieser Prüfung wurden Seiten angehängt. Sie sind noch nicht geprüft.</p>' : pruefungAlt(d) || pruefungUeberholt(d) ? '<p class="hinweis" data-pruef-alt>Dieser Befund stammt aus einer älteren Fassung der Prüfung. Die neue erkennt mehr versteckte Anweisungen und irrt sich seltener.</p>' : ''}
       ${p.funde.length ? `<p>Beim Einlesen geprüft. Gefunden:</p><ul class="pruef-funde" data-pruef-funde>${p.funde.map(f => `<li data-kennung="${h(f.kennung)}"><b>${h(WFP.Eingang.NAME[f.kennung] || f.kennung)}</b><br><span data-kein-ue>${h(f.satz)}</span></li>`).join('')}</ul>` : ''}
+      ${d.quelle === 'uebersetzung' && arten.includes('PDF-VERSTECKTER-TEXT') ? '<p class="hinweis" data-pruef-uebersetzung>Dieses Dokument ist eine Übersetzung. Der Originaltext liegt unsichtbar darunter, deshalb ist unsichtbarer Text hier allein noch kein Verdacht. Lies trotzdem, was gefunden wurde.</p>' : ''}
       ${p.markiert ? `<figure class="pruef-markiert" data-pruef-markiert><img alt="Die Stelle im Bild, rot umrandet" src="${h(p.markiert)}"><figcaption>Die Stelle im Bild, rot umrandet. Das ist eine Kopie — das Original bleibt unverändert.</figcaption></figure>` : ''}
       ${tun.length ? `<div class="pruef-tun" data-was-tun><p><b>Was jetzt tun</b></p><ol>${tun.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ol></div>` : ''}
       ${p.stand === 'warnung' ? '<p class="hinweis" data-pruef-original>Nichts wurde entfernt: das Dokument steht unverändert in der Bibliothek. Vor dem Übersetzen' + (wegAus('kiErkennen') ? '' : ' oder dem Erkennen mit KI') + ': beim Absender nachfragen, was es mit dieser Stelle auf sich hat.</p>' : ''}
@@ -1585,13 +1639,28 @@
   }
   // Name und Grund getrennt: der Grund ist ein eigener Satz und lässt sich übersetzen
   const fehlerZeile = (name, satz) => `<li>${nm(name)}: <p class="hinweis">${h(satz)}</p></li>`;
+  /* Jede Angabe eines Arbeitsstands kann die falsche Form haben (assets/stand.js). Vor dem Speichern in Form bringen; taugen die Seitenangaben nicht, kommen sie
+     aus der PDF. Zuletzt probeweise zeichnen: was die Karte nicht kann, kommt nicht in die Bibliothek. Dasselbe tut „Reparieren“ für Älteres. */
+  async function standOrdnen(roh, bytes) {
+    const { d, seitenNeu, bildNeu } = WFP.Stand.ordnen(roh, { typen: Object.keys(TYPEN), uid, jetzt });
+    if (seitenNeu || bildNeu) {
+      try {
+        const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+        try { if (seitenNeu) { const alt = d.pages; d.pages = (await seitenInfo(pdf)).map((p, i) => alt[i] && alt[i].text ? Object.assign(p, { text: alt[i].text }) : p);
+          const uebrig = alt.slice(d.pages.length).map(p => p.text).filter(Boolean); if (uebrig.length && d.pages.length) { const l = d.pages[d.pages.length - 1]; l.text = [l.text, ...uebrig].filter(Boolean).join('\n'); } }
+          if (bildNeu) d.thumb = await vorschaubild(pdf); } finally { try { pdf.destroy(); } catch (_) {} }
+      } catch (e) { if (!d.pages.length || !d.pages.every(p => p.w > 0 && p.h > 0)) throw new Error('Die Datei ist beschädigt und lässt sich nicht einlesen.'); }
+    }
+    try { karte(d); if (WFP.Stand.schaden(d)) throw new Error(); } catch (_) { throw new Error('Die Datei ist beschädigt und lässt sich nicht einlesen.'); }
+    return d;
+  }
   async function staendeEinlesen(dateien, opt = {}) {
     const neu = [], fehler = [];
     for (const f of dateien) {
       try {
         const j = JSON.parse(await f.text());
         if (!j || j.format !== STAND_FORMAT || !j.doc || !j.pdf || !Array.isArray(j.doc.fields)) throw new Error('keine Workfloh-PDF-Arbeitsdatei');
-        const d = j.doc, bytes = ausB64(j.pdf); WFP.dateiPasst(bytes);
+        const bytes = ausB64(j.pdf); WFP.dateiPasst(bytes); const d = await standOrdnen(j.doc, bytes);
         const vorhanden = await DB.get('docs', d.id);
         let hinweis = '';
         if (vorhanden && String(vorhanden.updatedAt || '') > String(d.updatedAt || '')) {
@@ -1599,15 +1668,18 @@
           hinweis = ' · im Browser lag ein neuerer Stand, deshalb als Kopie';
         } else if (vorhanden) hinweis = ' · Stand im Browser ersetzt';
         if (d.folderId && !S.ordner.some(o => o.id === d.folderId)) d.folderId = null;
+        d.vonAussen = true;                                 // auch eine „Übersetzung“ oder ein „Teil“ wird dann geprüft
         delete d.pruefung; delete d.pruefGefragt;           // ein Befund aus einer fremden Datei wird nicht geglaubt — geprüft wird auf Knopfdruck
         if (typeof opt.vorSpeichern === 'function') await opt.vorSpeichern(d, { bytes, original: null });
-        await DB.putFile(d.id, bytes); await DB.put('docs', d);
+        ersetztZaehlen(d.id); await DB.putFile(d.id, bytes); ersetztZaehlen(d.id);
+        { const ru = WFP.dbRuhe && WFP.dbRuhe(); if (ru) await ru; }
+        await DB.put('docs', d);
         // Ersetzt der Stand ein Dokument, dessen Foto noch auf die Prüfung wartet: das Foto gehört nicht zu dieser PDF, sonst würde es statt ihrer geprüft
         const altesFoto = await DB.get('files', d.id + ORIGINAL); if (altesFoto && window.WFP.Eingang && WFP.Eingang.fotoArt(await alsU8(altesFoto.bytes))) await DB.del('files', d.id + ORIGINAL);
         neu.push({ d, hinweis });
       } catch (e) { fehler.push(fehlerZeile(f.name, WFP.fehlerSatz(e))); }
     }
-    await ladeBibliothek();
+    await ladeBibliothek(); for (const n of neu) ersetztZaehlen(n.d.id);   // eine Prüfung, die dazwischen begann, las noch die alten Einträge
     if (fehler.length) dialog(`<h2>Arbeitsstand nicht eingelesen</h2><ul>${fehler.join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
     if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) await oeffneDok(neu[0].d.id); }
     else if (neu.length) toast('📂 ' + neu.length + ' Arbeitsstände eingelesen');
@@ -2161,7 +2233,7 @@
         el.onclick = () => { f.value = !f.value; el.querySelector('.kreuz').textContent = f.value ? '✓' : ''; speichern(); };
         el.title = f.label || T('Kästchen');
       } else if (f.type === 'unterschrift') {
-        el.innerHTML = f.value ? `<img class="usbild" src="${h(f.value)}" alt="Unterschrift">` : '<span class="usleer">' + h(T('✒️ hier unterschreiben')) + '</span>';
+        el.innerHTML = WFP.Stand.istBild(f.value) ? `<img class="usbild" src="${h(f.value)}" alt="Unterschrift">` : '<span class="usleer">' + h(T('✒️ hier unterschreiben')) + '</span>';
         el.onclick = () => unterschreiben(f);
         el.title = f.label || T('Unterschrift');
       } else if (f.type === 'qr') {
@@ -2184,7 +2256,7 @@
     let inhalt = '';
     if (f.type === 'check') inhalt = `<span class="kreuz">${f.value ? '✓' : ''}</span>`;
     else if (f.type === 'qr') inhalt = `<div class="qrbild">${f.value ? qrSvg(f.value) : '<span class="qrleer">QR</span>'}</div>`;
-    else if (f.type === 'unterschrift') inhalt = f.value ? `<img class="usbild" src="${h(f.value)}" alt="">` : '';
+    else if (f.type === 'unterschrift') inhalt = WFP.Stand.istBild(f.value) ? `<img class="usbild" src="${h(f.value)}" alt="">` : '';
     else inhalt = `<span class="wert${f.mehrzeilig ? ' mz' : ''}">${h(feldText(f))}</span>`;
     el.innerHTML = inhalt + `<span class="etikett">${!f.geprueft ? '🤖 ' : ''}${h(f.label || T(TYPEN[f.type].name))}</span><span class="griff" title="${h(T('Größe ändern'))}"></span>`;
     requestAnimationFrame(() => schriftAnpassen(f, el.querySelector('.wert'), el));
@@ -2339,7 +2411,8 @@
     const f = { id: uid(), page: seite, type: t, label: TYPEN[t].name + ' ' + n, x, y, w, h: hKorr, value: t === 'check' ? false : '', herkunft: 'hand', geprueft: true, mehrzeilig: false };
     S.doc.fields.push(f); S.sel = f.id; S.platzieren = null; document.querySelectorAll('.seite').forEach(s => s.classList.remove('platzieren'));
     zeichneFelder(seite); zeichneFuss(); speichern();
-    setTimeout(() => { const i = $('eigLabel'); if (i) { i.focus(); i.select(); } }, 30);
+    // Nur wenn noch niemand im Fuß tippt: sonst landete, was unter „Inhalt“ getippt wird, in der Bezeichnung (gefunden in einem roten e2e-Lauf)
+    setTimeout(() => { const i = $('eigLabel'), a = document.activeElement; if (i && !(a && a.matches('#edFuss input, #edFuss textarea'))) { i.focus(); i.select(); } }, 30);
   }
   function vorlageSetzen(v, seite, e, lage) {
     const r = lage.getBoundingClientRect(), pg = S.doc.pages[seite], t = TYPEN[v.type] ? v.type : 'text';
@@ -2611,6 +2684,7 @@
         const vorher = (doc.fields || []).length;
         neu.fields = (doc.fields || []).filter(f => f.page < neu.pages.length)
           .map(f => Object.assign({}, f, { id: uid() }));
+        if (kamVonAussen(doc)) neu.vonAussen = true;
         if (doc.pruefung) neu.pruefung = doc.pruefung;   // derselbe Inhalt, derselbe Befund
         await DB.put('docs', neu);
         window.__wfpdfZuschnitt.fertig = { id: neu.id, original: doc.id, seiten: neu.pages.length, felder: neu.fields.length };
@@ -3419,6 +3493,7 @@
         kopien.forEach(k => neu.addPage(k));
         const b = await neu.save();
         const nd = await neuesDok(d.name + ' — Teil ' + t.nr + ' von ' + plan.teile.length + ' (S. ' + t.von + '–' + t.bis + ')', b, 'teil', ziel.id);
+        if (kamVonAussen(d)) nd.vonAussen = true;            // ein Teil eines fremden Dokuments ist selbst fremd und wird geprüft
         nd.teilVon = { quelle: d.id, nr: t.nr, n: plan.teile.length, von: t.von, bis: t.bis, geschaetztMB: +t.mb.toFixed(2), gemessenMB: +(b.length / 1048576).toFixed(2) };
         await DB.put('docs', nd); out.push(nd);
       }
@@ -4252,7 +4327,7 @@
     notstandEinspielen().then(ladeBibliothek).then(() => { if (EINST.bedeutung) bedeutungBeimStart(); if (window.WFP && WFP.Bild) WFP.Bild.start(); }).then(chromeTabRueckweg).then(geteiltUebernehmen).then(oeffnenMitEmpfangen).then(scanDirektstart).then(weiterNachNeuladen).catch(e => toast('⚠️ Speicher nicht verfügbar: ' + (e.message || e)));
     // Die Muster der Alltagswörter baut der Browser beim ersten Gebrauch: vorab, solange nichts zu tun ist
     if (window.WFP.Alltag) (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { for (let i = 0; i < 3; i++) { SU.anfrage('Unterlagen suchen'); WFP.Alltag.papierArten('unterlagen'); } });
-    window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, pruefungAlt, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, nachordnen, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
+    window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, pruefungAlt, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, nachordnen, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, ladeBibliothek, teileAnlegen, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
       // für tests/sprache.mjs: jeden Dialog einmal öffnen und seine Texte nachschlagen
       dlg: { neuerOrdner, verschieben, teilenDocs, wahlEnde, WAHL, wahlUmschalten, loeschen, speichernDialog, scanStarten, seiteDialog, erkannterText, erkennenDialog, exportDialog, uebersetzenStart, uebersetzenDialog, rueckwegDialog, einstellungen, installHinweis, hilfe, erklaervideo, videoFuer, spracheWaehlen, unterschreiben, chromeHinweis, zurueckBand, toast, zeichneFuss, platzierenStart, ordnerAusgabe, bedeutungDialog, sicherungDialog, sicherungErinnerung } };   // für die Probe
   }

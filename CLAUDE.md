@@ -22,6 +22,33 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🛡 Arbeitsstände von außen werden ganz geprüft (1.2.19, 2026-12-26)
+
+Lücken aus 1.2.17: Eine fremde `.workfloh.json` konnte sich als Übersetzung oder Teil ausgeben und blieb ohne Prüfung, und geprüft wurde nur die PDF, nicht was in den Feldern stand. Eine unabhängige Prüfung fand
+danach weitere: Steuerzeichen, ein Anfang wie ein Bild oder Text in falscher Form versteckten die Einträge, und ein einziges beschädigtes Dokument ließ die Bibliothek leer.
+- **`kamVonAussen(d)`** = `d.vonAussen` (setzt `staendeEinlesen` bei jedem Arbeitsstand; was die Datei selbst dazu sagt, zählt nicht) oder `d.proEingang` (Eingang einer Pro-App). ⚠ Nur **hier entstandene**
+  Übersetzungen und Teile sind von der Prüfung ausgenommen (`eigeneAusgabe`), nie allein wegen `d.quelle`. Teil und Zuschnitt eines fremden Dokuments tragen `vonAussen` weiter.
+- **`assets/stand.js`** (`WFP.Stand`, reine Rechnung): ⚠ **Aus einer fremden JSON-Datei kann jede Angabe jede Form haben.** `ordnen` bringt sie vor dem Speichern in Form, ohne Text zu verlieren (Listen und Objekte werden Text,
+  leere Einträge fallen weg, unbekannte Feldart → Text, unbrauchbare Kennung → neue, falsche Seitenangaben kommen aus der PDF, `standOrdnen` in app.js). `texte` sammelt alles Lesbare neben der PDF, auch Briefkopf und Angaben,
+  die die App nicht kennt; nur der Befund selbst und echte Bilder (`istBild`: lückenlos base64 und an den Bytes erkannt, nicht am `data:`) bleiben draußen.
+- **`felderPruefen`** gibt das an den Prüfkern (`WFP.Eingang.feldFunde`). ⚠ Der entscheidet am Anfang und an Steuerzeichen, ob er etwas als Text liest: deshalb fester Anfang, Leerzeichen statt Steuerzeichen, und der Text noch
+  einmal ohne sie, wenn sie mitten im Wort stehen. `art !== 'text'` ist ein Fehler. Misslingt das Lesen, ist nichts „sauber“, auch ein alter Befund ohne gelesene Einträge nicht. Eigene Einträge in einem normal eingelesenen PDF
+  werden nicht gemeldet.
+- **`pruefung.felder`** = die Einträge sind mitgelesen. Ein älterer Befund ohne das wird bei Dokumenten von außen beim Öffnen **einmal** erneuert (`pruefungAlt`).
+- **Andere PDF unter derselben Kennung** (`PRUEF.ersetzt`, `ersetztZaehlen`): ein laufender Befund wird verworfen, nicht eingetragen; ist das neue Dokument offen, wird es gleich geprüft. ⚠ Wer die Datei eines vorhandenen
+  Dokuments ersetzt, zählt vor und nach dem Schreiben.
+- **Beschädigte Dokumente** (`WFP.Stand.schaden`, `S.kaputt`): stehen nicht in `S.docs`, sondern mit Namen über den Karten (`#dokKaputt`: Reparieren, PDF sichern, Löschen). Repariertes gilt als von außen und ungeprüft. Eine Karte, die
+  aus anderem Grund wirft, fehlt allein (`karteSicher`). Eine Sicherung nimmt beschädigte Dokumente unverändert mit.
+- **Ausgabe:** Vorschaubild und Unterschrift nur als echtes Bild, nie als Adresse aus der Datei; HTML-Ausgabe: Lage nur als Zahl.
+- **Übersetzung von außen:** Unter jeder Übersetzung liegt der Originaltext unsichtbar. Der Fund „unsichtbarer Text“ bleibt deshalb stehen, der Bericht erklärt ihn (`[data-pruef-uebersetzung]`). Das trifft auch eine eigene
+  Übersetzung, die als Arbeitsstand gespeichert und wieder eingelesen wurde.
+- ⚠ **Grenzen:** Bilder in Feldern werden nicht geprüft, der Bericht nennt ihre Zahl. Was in der Web-Version vor 1.2.19 aus einem Arbeitsstand kam, trägt kein `vonAussen`. Eine hier entstandene Übersetzung eines
+  fremden Dokuments wird nicht noch einmal geprüft (jede trüge sonst eine Warnung), geprüft wird ihr Original. Aus einer Sicherung Zurückgeholtes behält sein Kennzeichen, bekommt aber keins dazu.
+- **Cursor nach dem Setzen eines Felds:** 30 ms danach sprang er in „Bezeichnung“, auch wenn schon jemand unter „Inhalt“ tippte; der Text landete im falschen Feld. Gefunden an einem roten e2e-Lauf (QR-Code fehlte im PDF).
+  Jetzt nur noch, wenn im Fuß niemand tippt. Probe `tests/weitertippen.mjs` Teil M, zwei Fälle in deren Gegenprobe.
+- Version **1.2.19**, Cache **v136**, `app.js?v=97`, `eingang.js?v=11`, `sprache-texte.js?v=68` (9 neue Sätze je EN/RU/AR). Neu `stand.js?v=1`, `html-export.js?v=5`. Probe `tests/arbeitsstand-pruefung.mjs` (in `npm test`, 60 grün) · Gegenprobe
+  `node tests/gegenprobe_arbeitsstand-pruefung.mjs` (34 Fälle). ⚠ Am Tablet, mit echten Arbeitsständen und in der Pro-App nicht gemessen.
+
 ## 🔎 Suche versteht Alltagswörter, Bedeutungssuche läuft mit (1.2.18, 2026-12-25)
 
 Klaus am Gerät: „ich suche meine Krankschreibungen“ fand keine Arbeitsunfähigkeitsbescheinigung, dafür eine Gehaltsabrechnung.
@@ -47,7 +74,7 @@ Klaus am Gerät: „ich suche meine Krankschreibungen“ fand keine Arbeitsunfä
   `window.WFPListeUmgedreht = () => true` um, nicht im DOM. Dazu: Schleifen geben alle 10 ms ab (`luft`), Strichsymbole werden geklont, `suche.js` siebt vor der genauen
   Prüfung (`kannSein`), nachgeordnet wird in Stücken zu 25 Dokumenten.
 - **Modul 03** byte-gleich aus Sage `a759d24` (#1220): löscht beim Reparieren keine Modell-Kopie mehr, die auch andere Apps nutzen.
-- Offen aus 1.2.17: fremde Dateien mit `quelle: 'uebersetzung'`/`'teil'`, Feldinhalte aus Arbeitsständen.
+- ✅ Die offenen Punkte aus 1.2.17 (fremde Übersetzungen und Teile, Feldinhalte aus Arbeitsständen) sind seit 1.2.19 erledigt, siehe oben.
 - Version **1.2.18**, Cache **v135**, `app.js?v=96`, `suche.js?v=4`, `alltagswoerter.js?v=1`, `sprache-texte.js?v=67`, `style.css?v=52`, `03_embedding.js?v=3`. Probe `tests/alltagssuche.mjs` (in `npm test`, 42 grün) · Gegenprobe
   `node tests/gegenprobe_alltagssuche.mjs` (29 von 29). `strich.js?v=2`. ⚠ Modell gestellt, am Tablet nicht gemessen.
 
@@ -286,8 +313,8 @@ Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wir
 - **Pro-App:** ihre Tipp-Brücke (`WPPCursorMerken`, `.wpp-bruecke` außerhalb der Seiten) hält den Fokus selbst; `tippStelle` findet dann nichts, der Kern hält sich
   heraus. Geprüft mit dem Bündel der Pro-App (Sammelstand 1.0.31) und diesem Kern: deren ganze Dokumentprobe (36 grün) und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
   Deren Probe A pinnt die Zeilen von `zoom()` und `resize` im Kern — beide unverändert.
-- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 48; J mit 2–6 s je Schreiben und gedrosseltem Rechner, L mit Störungen) · Gegenprobe
-  `node tests/gegenprobe_weitertippen.mjs` (33 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
+- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 48, mit 1.2.19 50; J mit 2–6 s je Schreiben und gedrosseltem Rechner, L mit Störungen) · Gegenprobe
+  `node tests/gegenprobe_weitertippen.mjs` (35 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
 
 ## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
 

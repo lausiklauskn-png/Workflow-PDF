@@ -42,7 +42,7 @@ await ctx.addInitScript(() => {
 });
 const page = await ctx.newPage(); const fehler = []; page.on('pageerror', e => fehler.push(String(e)));
 const bereit = () => page.waitForFunction(() => window.__wfpdf && window.WFP.Eingang && window.WFP.Eingang.__gezaehlt, null, { timeout: 30000 });
-const neuLaden = async () => { await page.reload(); await bereit(); };
+const neuLaden = async () => { await page.reload(); await bereit(); await page.waitForFunction(() => document.querySelector('.dok') && !document.getElementById('dokGitter').dataset.kartenOffen, null, { timeout: 15000 }).catch(() => {}); };   // erst mit den Karten steht die Marke da
 const auf = () => page.evaluate(() => window.__auf);
 const befund = id => page.evaluate(async i => (await window.WFP.DB.get('docs', i)).pruefung || {}, id);
 const arten = b => (b.funde || []).map(f => f.kennung);
