@@ -22,6 +22,25 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## ⏱ Suche nach Bedeutung wartet nie endlos (1.2.20, 2026-12-26)
+
+Modul 03 hat keine Frist: Verstummt sein Rechenteil (Worker, vermutlich nach dem Standby), meldet es weiter „bereit“ und antwortet nie. Einordnen und Suche standen dann für immer.
+- **Wächter** (`rechnen`, `BD.wachFrist`, Werte in `BD.FRIST`): je Block mindestens 40 s, sonst das Zehnfache des auf dem Gerät Gemessenen, höchstens 20 s je Abschnitt; je Suche 30 s, dazu die Frist eines gerade laufenden Blocks. Gezählt
+  wird **Wachzeit**: im Standby stehen Seite und Rechenteil still, das ist kein Schweigen. Das Einordnen insgesamt, das Lesen und der Download haben keine Grenze, nur ein Stillstand. ⚠ Werte gewählt, nicht am Tablet gemessen.
+- **Einmal frisch laden** (`modellFrisch`): kommt nichts oder ein Fehler, wird das Modell neu gestartet und **dieselbe** Arbeit wiederholt. Was sonst noch wartet, geht mit demselben Neustart weiter. ⚠ Modul 03 kann nicht zurück auf
+  Anfang: die Datei läuft noch einmal, der alte Rechenteil wird beendet (beim Anlegen gemerkt, `modellInit`). Bringt eine Hülle `SbkimEmbedding` selbst mit (`BED.eigenesModul` leer), bleibt es stehen und wird nur noch einmal gefragt.
+  Neu gestartet wird nur aus dem Vorrat des Geräts, nie ungefragt aus dem Netz.
+- **Danach** (`modellTot`): Zustand `fehler`, Satz mit „↻ Erneut versuchen“ in der Leiste und unter den Worttreffern. Nie „bereit“. Rechnet das Modell sonst noch, wird nur das eine Dokument ausgelassen (`BED.gescheitert`, gezählt in der Leiste).
+- **„Bereit“ nur mit Zahl:** ist nichts eingeordnet, sagen Leiste und Suche genau das (`[data-bed-leer]`).
+- **Kennung des Modells** hinten im Fingerabdruck (`signatur(st, modell)`, `n-hash@modell@384`). ⚠ Das Modell von vor 1.2.20 (`MODELL_ALT`) trägt **keine**: der heutige Bestand gilt weiter. Anderes Modell → alles einmal neu, mit Satz in der
+  Leiste. `netz.js` nimmt nur Vektoren des geladenen Modells.
+- **Speicher voll oder hängt** (`vekSichern`, `BED.speicherVoll`): Hinweis, weiter im Arbeitsspeicher, bis zum nächsten eigenen Tipp kein weiteres Schreiben. Hängt schon das Lesen, wird nichts überschrieben. Auch Seitentext, der sich nicht
+  speichern lässt, zählt für die Suche.
+- **stand.js:** fehlende `fields`/`pages` sind kein Schaden (`ohneLuecken`, Seiten beim Öffnen aus der PDF). Unpassender `briefkopf`, `termine`, `uebersetzung` liegt unter `d.beiseite`, wird beim Einlesen gesagt und mitgeprüft.
+- **Haftung:** `impressum.html` `#haftung` beginnt mit einem Absatz zur privaten und geschäftlichen Nutzung (`#haftung-nutzung`, dazu EN/RU/AR, nicht von Muttersprachlern geprüft).
+- Version **1.2.20**, Cache **v137**, `app.js?v=98`, `bedeutung.js?v=3`, `netz.js?v=3`, `stand.js?v=2`, `sprache-texte.js?v=69` (12 neue Sätze je EN/RU/AR). Probe `tests/suche-frist.mjs` (in `npm test`, 61 grün; L mit dem echten Modul 03) ·
+  Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (33 Fälle). ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+
 ## 🛡 Arbeitsstände von außen werden ganz geprüft (1.2.19, 2026-12-26)
 
 Lücken aus 1.2.17: Eine fremde `.workfloh.json` konnte sich als Übersetzung oder Teil ausgeben und blieb ohne Prüfung, und geprüft wurde nur die PDF, nicht was in den Feldern stand. Eine unabhängige Prüfung fand

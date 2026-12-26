@@ -183,11 +183,13 @@
   }
 
   /* ---------- Bibliothek ---------- */
+  // Fehlen einem Dokument Felder oder Seitenangaben, ist es nicht beschädigt: Felder hat es dann keine, die Seiten nimmt das Öffnen aus der PDF (seiten)
+  function ohneLuecken(d, seiten) { if (!d.fields) d.fields = []; if (!d.pages || (seiten && !d.pages.length)) d.pages = seiten || []; return d; }
   async function ladeBibliothek() {
     S.ordner = (await DB.all('folders')).sort((a, b) => a.name.localeCompare(b.name, 'de'));
     /* Ein Dokument, das sich nicht zeichnen lässt, nahm bis 1.2.18 die ganze Bibliothek mit (0 Karten). Es kommt nicht in S.docs, sondern wird darüber genannt. */
     const alle = await DB.all('docs'); S.kaputt = alle.filter(WFP.Stand.schaden);
-    S.docs = alle.filter(d => !S.kaputt.includes(d)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    S.docs = alle.filter(d => !S.kaputt.includes(d)).map(d => ohneLuecken(d)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
     // Was DB.putFile/del weggeworfen hat, fällt auch aus dem Vorrat
     try { const da = new Set(await DB.keys('texte')); for (const id of [...TEXTE.keys()]) if (!da.has(id) && TEXTE.get(id).length) TEXTE.delete(id); } catch (_) {}
     zeichneBibliothek();
@@ -350,7 +352,7 @@
     kaputtZeigen();
     const g = $('dokGitter'); _kartenLauf++; delete g.dataset.kartenOffen;
     const nurOrdner = such.length && S.aktOrdner !== 'alle' ? '<div class="hinweis such-ordner" data-suchordner><span>Gesucht nur in diesem Ordner.</span><button class="knopf klein" data-alleordner>In allen Ordnern suchen</button></div>' : '';
-    const alleOrdnerKnopf = () => { const an = g.querySelector('[data-bed-angebot-an]'); if (an) an.onclick = bedeutungDialog; const b = g.querySelector('[data-alleordner]'); if (b) b.onclick = () => { S.aktOrdner = 'alle'; zeichneBibliothek(); }; };
+    const alleOrdnerKnopf = () => { const an = g.querySelector('[data-bed-angebot-an]'); if (an) an.onclick = bedeutungDialog; const er = g.querySelector('[data-bed-erneut]'); if (er) er.onclick = bedErneut; const b = g.querySelector('[data-alleordner]'); if (b) b.onclick = () => { S.aktOrdner = 'alle'; zeichneBibliothek(); }; };
     if (!sicht.length) {
       if (bildFilterAn() && S.docs.some(d => imOrdner(d) && (!such.length || FUND.has(d.id)) && imZeitraum(d))) { g.innerHTML = nurOrdner + `<div class="leer" data-bildleer><b>Kein Foto mit Bildbeschreibung${such.length ? ' passt zu „' + nm(S.suche.trim()) + '"' : ''}.</b><br>Der Schalter „Bildbeschreibung" zeigt nur beschriebene Fotos.<br><button class="knopf klein" data-bildfilterweg>Schalter aus</button></div>`; g.querySelector('[data-bildfilterweg]').onclick = () => WFP.Bild.filterSetzen(false); alleOrdnerKnopf(); return; }
       if ((S.von || S.bis) && S.docs.some(d => imOrdner(d) && (!such.length || FUND.has(d.id)))) { g.innerHTML = nurOrdner + `<div class="leer" data-datumleer><b>${h(zeitraumLeer())}</b>${such.length ? '<br>' + h('Die Suche ist dabei mitgezählt.') : ''}<br><button class="knopf klein" data-datumweg2>✕ jedes Datum</button></div>`; g.querySelector('[data-datumweg2]').onclick = () => { S.von = S.bis = ''; zeichneBibliothek(); }; alleOrdnerKnopf(); return; }
@@ -459,7 +461,7 @@
      Dialog sagt VORHER, was aus dem Netz kommt. Aus dem Netz kommt nur das Modell (jsDelivr,
      Hugging Face); die Dokumente werden auf dem Gerät eingeordnet und verlassen es nicht.
      Die Zerlegung und Rangfolge stehen in assets/bedeutung.js. */
-  const BED = { zustand: 'aus', stand: { prozent: null, geladen: 0, gesamt: 0, datei: '' }, text: '', vek: new Map(), dateien: new Map(), ergebnis: null, fehler: '', ordnet: null };
+  const BED = { zustand: 'aus', stand: { prozent: null, geladen: 0, gesamt: 0, datei: '' }, text: '', vek: new Map(), dateien: new Map(), ergebnis: null, fehler: '', ordnet: null, gescheitert: new Map() };
   S.bedeutungFund = new Map();
   const mb = n => (n / 1048576).toFixed(1).replace('.', ',');
   function skriptLaden(src) {
@@ -469,10 +471,57 @@
       document.head.appendChild(el);
     });
   }
+  const MODUL03 = 'vendor/sbkim/03_embedding.js?v=3';
+  /* Das Modell laden. Meldungen über den Fortschritt setzen die Frist zurück: ein langsamer Download hat keine Grenze, ein Stillstand schon. Modul 03 gibt seinen
+     Rechenteil (Worker) nicht heraus; damit ein stummer beendet werden kann und nicht neben dem neuen im Speicher bleibt, wird er beim Anlegen gemerkt. */
+  async function modellInit(frist) {
+    const alt = window.Worker, merken = BED.eigenesModul && typeof alt === 'function' && class extends alt { constructor(u, o) { super(u, o); if (o && o.type === 'module' && /^blob:/.test(String(u))) BED.rechenteil = this; } };
+    let kam = false; const ruf = () => { kam = true; }; window.addEventListener('sbkim:embedding-progress', ruf);
+    if (merken) window.Worker = merken;
+    try { await BD.wachFrist(window.SbkimEmbedding.init(), frist || BD.FRIST.laden, { lebt: () => { const k = kam; kam = false; return k; } }); }
+    finally { window.removeEventListener('sbkim:embedding-progress', ruf); if (merken && window.Worker === merken) window.Worker = alt; }
+  }
+  // Modul 03 hat keinen Weg zurück auf Anfang: die Datei läuft noch einmal und beginnt mit einem neuen Rechenteil. Bringt eine Hülle ihr eigenes Modul mit, bleibt es stehen.
+  async function modulNeu(frist) {
+    if (BED.eigenesModul) { const r = BED.rechenteil; BED.rechenteil = null; await skriptLaden(MODUL03); try { if (r) r.terminate(); } catch (_) {} }
+    await modellInit(frist);
+  }
+  /* Rechnen mit Wächter (1.2.20): Antwortet das Modell nicht oder wirft es, wird es EINMAL frisch geladen und dieselbe Arbeit wiederholt; erst dann ist es ein Fehler.
+     Wartet gleichzeitig anderes, geht es mit demselben Neustart weiter. Geladen wird dabei nur aus dem Vorrat des Geräts, nie ungefragt aus dem Netz. */
+  const _wartende = new Set(); let _frisch = null;
+  async function rechnen(fn, frist) {
+    for (let versuch = 0; ;) {
+      if (_frisch) await _frisch;
+      let raus; const lauf = BED.lauf03 || 0;
+      try { return await BD.wachFrist(Promise.resolve().then(fn), frist, { ab: nein => { raus = () => nein(Object.assign(new Error('neu gestartet'), { neustart: true })); _wartende.add(raus); } }); }
+      catch (e) {
+        if (e && e.neustart) continue;
+        if (BED.zustand === 'aus' || versuch++) throw e;
+        if (lauf === (BED.lauf03 || 0)) await modellFrisch();
+      } finally { _wartende.delete(raus); }
+    }
+  }
+  function modellFrisch() {
+    return _frisch || (_frisch = (async () => {
+      if (!await modellDa()) throw Object.assign(new Error('Modell fehlt im Vorrat'), { fehlt: true });
+      BED.lauf03 = (BED.lauf03 || 0) + 1; for (const f of [..._wartende]) f();
+      BED.neustart = true; bedeutungZeichnen(); await modulNeu(BD.FRIST.neustart);
+    })().finally(() => { _frisch = null; BED.neustart = false; bedeutungZeichnen(); }));
+  }
+  // Das Modell rechnet nicht: die Suche nach Bedeutung steht, die nach Wörtern geht weiter. Nie „bereit“, bis „Erneut versuchen“ gelingt.
+  function modellTot(e) {
+    if (BED.zustand === 'aus') return;
+    BED.zustand = 'fehler'; BED.fehlerArt = e && e.fehlt ? 'fehlt' : e && e.stumm ? 'stumm' : ''; BED.fehler = String((e && e.message) || e).slice(0, 200); BED._lauf = null; BED.modellTot = true;
+    bedeutungZeichnen(); if (String(S.suche || '').trim() && $('sc-bib').classList.contains('on')) zeichneBibliothek();
+  }
+  const bedErneut = () => bedeutungStarten({ einordnen: !EINST.bedAngehalten });
+  const bedFehlerHtml = () => (BED.fehlerArt === 'stumm' ? h('Das Sprachmodell antwortet nicht, auch nach einem neuen Start. Gesucht wird nur nach den Wörtern.')
+    : BED.fehlerArt === 'fehlt' ? h('Das Sprachmodell antwortet nicht und liegt nicht mehr auf dem Gerät. „Erneut versuchen“ lädt es neu, rund 135 MB. Gesucht wird nur nach den Wörtern.')
+      : `Suche nach Bedeutung ging nicht: <span data-kein-ue>${h(BED.fehler)}</span>`);
   async function modulLaden() {
     // Sprachmodell vom eigenen Server (Klaus 2026-10-13); antwortet er nicht, nimmt Modul 03 Hugging Face
     if (!window.SBKIM_MODEL_ROOT) window.SBKIM_MODEL_ROOT = 'https://family-projekt.de/models/';
-    if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=3');
+    if (!window.SbkimEmbedding) { BED.eigenesModul = true; await skriptLaden(MODUL03); }
     if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=2');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
   }
@@ -487,7 +536,8 @@
     const z = BED.zustand, st = BED.stand;
     let html = '';
     // Klaus 2026-11-28: Erklärtexte stehen hinter ⓘ (anfangs zu, die Wahl wird gemerkt) — sie nahmen oben zu viel Platz weg
-    if (z === 'aus') { const offen = hilfeOffen('bed');
+    if (BED.neustart && (z === 'bereit' || z === 'ordnet')) html = `<span class="bed-t" data-bed-text data-bed-neustart>${h('Das Sprachmodell antwortet nicht. Es wird neu gestartet …')}</span>`;
+    else if (z === 'aus') { const offen = hilfeOffen('bed');
       html = `<button class="knopf klein" type="button" data-bed-an>🧠 Suche nach Bedeutung einschalten</button><button class="bild-info" type="button" data-bed-hilfe aria-expanded="${offen}" aria-controls="bedHilfe" title="${offen ? 'Hilfe ausblenden' : 'Hilfe anzeigen'}" aria-label="Suche nach Bedeutung: Hilfe">ℹ</button><span class="bed-t bed-hilfe" id="bedHilfe"${offen ? '' : ' hidden'}>findet auch Dokumente, in denen andere Wörter stehen</span>`; }
     else if (z === 'laedt') {
       const p = st.prozent;
@@ -508,18 +558,21 @@
       html += BED.stopp ? `<span class="bed-t" data-bed-haelt>${h('Hält an …')}</span>` : '<button class="knopf klein" type="button" data-bed-stopp>■ Abbrechen</button>';
       if (o && !BED.still) html += `<span class="bed-t bed-klein" data-bed-schon>${h('Suchen geht schon — was eingeordnet ist, wird gefunden.')}</span>`;
     } else if (z === 'bereit') {
-      const offen = offeneEinordnen().length;
-      html = `<span class="bed-t" data-bed-text>🧠 ${h('Suche nach Bedeutung an · ' + (S.docs.length - offen) + ' Dokumente eingeordnet')}</span>`
+      const offen = offeneEinordnen().length, drin = S.docs.length - offen;   // „bereit“ steht nie ohne Zahl da
+      html = `<span class="bed-t" data-bed-text data-bed-drin="${drin}">🧠 ${h(drin ? 'Suche nach Bedeutung an · ' + drin + ' Dokumente eingeordnet' : 'Suche nach Bedeutung an · noch kein Dokument eingeordnet')}</span>`
         + (offen ? `<span class="bed-t" data-bed-offen="${offen}">${h((EINST.bedAngehalten ? 'Angehalten. ' : '') + offen + ' noch nicht eingeordnet — „Einordnen" über den Karten.')}</span>` : '')
+        + (offen && BED.neuesModell ? `<span class="bed-t" data-bed-neuesmodell>${h('Das Sprachmodell ist ein anderes als vorher. Alle Dokumente werden dafür einmal neu eingeordnet.')}</span>` : '')
+        + (offen && BED.gescheitert.size ? `<span class="bed-t" data-bed-gescheitert>${h('Bei ' + BED.gescheitert.size + ' davon ging es nicht.')}</span>` : '')
         + '<button class="knopf klein" type="button" data-bed-mehr title="Suche nach Bedeutung: Einstellungen" aria-label="Suche nach Bedeutung: Einstellungen">⚙️</button>';
     }
-    else html = `<span class="bed-t bed-fehler" data-bed-text>⚠️ ${'Suche nach Bedeutung ging nicht:'} <span data-kein-ue>${h(BED.fehler)}</span></span><button class="knopf klein" type="button" data-bed-nochmal>↻ Nochmal</button><button class="knopf klein" type="button" data-bed-mehr>⚙️</button>`;
+    else html = `<span class="bed-t bed-fehler" data-bed-text>⚠️ ${bedFehlerHtml()}</span><button class="knopf klein" type="button" data-bed-nochmal>↻ Erneut versuchen</button><button class="knopf klein" type="button" data-bed-mehr>⚙️</button>`;
+    if (BED.speicherVoll && (z === 'bereit' || z === 'ordnet')) html += `<span class="bed-t bed-fehler" data-bed-speicher>${h('Das Einordnen ließ sich nicht speichern, vielleicht ist der Speicher voll. Gefunden wird es trotzdem, bis du die App schließt.')}</span>`;
     l.innerHTML = html;
     const b = sel => l.querySelector(sel);
     if (b('[data-bed-an]')) b('[data-bed-an]').onclick = bedeutungDialog;
     if (b('[data-bed-hilfe]')) b('[data-bed-hilfe]').onclick = () => { hilfeMerken('bed', !hilfeOffen('bed')); bedeutungZeichnen(); };
     if (b('[data-bed-mehr]')) b('[data-bed-mehr]').onclick = bedeutungDialog;
-    if (b('[data-bed-nochmal]')) b('[data-bed-nochmal]').onclick = () => bedeutungStarten({ einordnen: !EINST.bedAngehalten });
+    if (b('[data-bed-nochmal]')) b('[data-bed-nochmal]').onclick = bedErneut;
     if (b('[data-bed-stopp]')) b('[data-bed-stopp]').onclick = einordnenStopp;
     pruefLeiste();
   }
@@ -532,7 +585,7 @@
       <p class="hinweis">Eingeordnet werden <b>alle Seiten</b>, Satz für Satz. Bei einem langen Handbuch dauert das — die Leiste zeigt die Seite und die gemessene Zeit, und nach einer Unterbrechung geht es an derselben Stelle weiter. Suchen geht schon währenddessen.</p>
       <p class="hinweis" data-bed-dauerhaft>Danach werden neue Dokumente von selbst eingeordnet, still im Hintergrund. „Abbrechen“ hält das an.</p>
       <p class="hinweis">Gezeigt wird, was höchstens ${String(BD.ABSTAND).replace('.', ',')} hinter dem besten Treffer liegt (nie unter ${String(BD.NAEHE_MIN).replace('.', ',')}), höchstens ${BD.MAX_ZEIGEN} Dokumente. Bei Fragen aus mehreren Wörtern zählen die Wörter mit.</p>
-      ${an ? `<p data-bed-dlgstand>${'Stand:'} <b>${h({ laedt: 'lädt', ordnet: 'ordnet ein', bereit: 'bereit', fehler: 'Fehler' }[BED.zustand] || BED.zustand)}</b></p>` : ''}
+      ${an ? `<p data-bed-dlgstand>${'Stand:'} <b>${h({ laedt: 'lädt', ordnet: 'ordnet ein', bereit: S.docs.length > offeneEinordnen().length ? 'bereit' : 'an, noch nichts eingeordnet', fehler: 'Fehler' }[BED.zustand] || BED.zustand)}</b></p>` : ''}
       <div class="zeile">${an ? '<button class="knopf gefahr" data-bed-aus>Ausschalten</button>' : '<button class="knopf primaer" data-bed-laden>⬇️ Modell laden</button>'}<button class="knopf" data-x>Schließen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
       const la = d.querySelector('[data-bed-laden]'); if (la) la.onclick = () => { zu(); EINST.bedeutung = true; einstSpeichern(); bedeutungStarten(); };
@@ -574,18 +627,17 @@
       window.addEventListener('sbkim:embedding-progress', _bedFort);
     }
     const lauf = BED._lauf = (async () => {
-      await modulLaden();
-      await window.SbkimEmbedding.init();
+      const neu = BED.modellTot; await modulLaden(); if (neu) await modulNeu(); else await modellInit();
       if (BED._lauf !== lauf) return;
       if (!BED.msStueck && EINST.bedMsStueck) { BED.msStueck = EINST.bedMsStueck; BED.gemessen = 32; }
+      BED.modellTot = false; BED.speicherVoll = false; BED.gescheitert.clear(); BED.modell = BD.kennung(window.SbkimEmbedding);
       await vektorenAusSpeicher();
       if (BED._lauf !== lauf) return;
       BED.zustand = 'bereit'; BED.ergebnis = null; bedeutungZeichnen();
       if ($('sc-bib').classList.contains('on')) zeichneBibliothek();
       if (einordnen) await einordnenLauf(null); else nachordnen();
     })().catch(e => {
-      if (BED._lauf !== lauf) return;
-      BED.zustand = 'fehler'; BED.fehler = String((e && e.message) || e).slice(0, 200); BED._lauf = null; bedeutungZeichnen();
+      if (BED._lauf === lauf) modellTot(e);
     });
     return lauf;
   }
@@ -615,6 +667,7 @@
       BED.hg = BED.still ? null : await hgBeginnen('einordnen', 'Einordnen läuft');   // still: keine Mitteilung für jedes neue Dokument
       if (BED.hg) BED.hg.signal.addEventListener('abort', () => { BED.stopp = true; bedeutungZeichnen(); }, { once: true });
       try { await vektorenNachholen(nur); }
+      catch (e) { console.warn('Einordnen', e); modellTot(e); }   // nie still zurück auf „bereit“
       finally {
         if (BED.hg) { BED.hg.ende(); BED.hg = null; }
         const angehalten = BED.stopp, warStill = BED.still;
@@ -655,7 +708,7 @@
       if (!ids.length) { toast('Unter den gewählten ist nichts mehr einzuordnen.'); return; }
       return einordnenLauf(new Set(ids));
     }
-    const n = offeneEinordnen().length; if (!n) return;
+    BED.speicherVoll = false; const n = offeneEinordnen().length; if (!n) return;
     const ms = Number(EINST.bedMsStueck) || 0, seiten = offeneEinordnen().reduce((a, d) => a + ((d.pages && d.pages.length) || 1), 0);
     const dauer = ms ? ' ' + 'Zuletzt gemessen: ≈ ' + (ms * 4 / 1000).toFixed(1).replace('.', ',') + ' s je Seite, zusammen ≈ ' + Math.max(1, Math.round(ms * 4 * seiten / 60000)) + ' min.' : '';
     if (!await frage('Alle ' + n + ' Dokumente einordnen?', '<p>' + h('Läuft im Hintergrund, Dokument für Dokument. Du kannst weiterarbeiten; nach einer Unterbrechung geht es an derselben Stelle weiter.') + (dauer ? '</p><p class="hinweis" data-einordnen-dauer>' + h(dauer.trim()) : '') + '</p>', 'Einordnen')) return;
@@ -670,7 +723,12 @@
   const blockId = (id, b) => id + '#' + String(b).padStart(5, '0');
   async function vektorenAusSpeicher() {
     if (BED.speicherGelesen) return;
-    let alle = []; try { alle = await DB.all('vektoren'); } catch (_) {}
+    /* Eintrag für Eintrag in Stücken: das Lesen insgesamt hat keine Grenze, nur ein Stillstand. Kommt nichts mehr, wird weitergesucht mit dem, was da ist, und nichts
+       mehr geschrieben (sonst überschriebe eine halbe Liste die ganze). */
+    const alle = []; let halb = false;
+    try { const ids = (await BD.wachFrist(DB.keys('vektoren'), WFP.speicherFrist)).v;
+      for (let i = 0; i < ids.length; i += 64) alle.push(...(await BD.wachFrist(Promise.all(ids.slice(i, i + 64).map(id => DB.get('vektoren', id))), WFP.speicherFrist)).v.filter(Boolean)); }
+    catch (e) { console.warn('Vektoren lesen', e); BED.speicherVoll = halb = true; }
     const koepfe = new Map(), bloecke = new Map();
     for (const r of alle) {
       const i = r.id.indexOf('#');
@@ -678,6 +736,7 @@
       else { const id = r.id.slice(0, i); if (!bloecke.has(id)) bloecke.set(id, new Map()); bloecke.get(id).set(+r.id.slice(i + 1), r.st || []); }
     }
     for (const [id, k] of koepfe) {
+      if (k.sig && BD.modellVon(k.sig) !== BED.modell) { BED.neuesModell = true; continue; }   // mit einem anderen Modell eingeordnet: nicht vergleichbar
       if (!k.sig || !k.n || BED.vek.has(id)) continue;   // alte Fassung (ein Eintrag mit st) wird neu eingeordnet
       const st = [], bs = bloecke.get(id) || new Map();
       for (let b = 0; bs.has(b); b++) st.push(...bs.get(b));   // nur lückenlos — ein fehlender Block wird neu gerechnet
@@ -685,9 +744,23 @@
       let stand = k.stand; if (stand === undefined) { const d = S.docs.find(x => x.id === id); if (d) { stand = d.updatedAt; DB.put('vektoren', Object.assign({}, k, { stand })).catch(() => {}); } }
       BED.vek.set(id, { id, sig: k.sig, n: k.n, st: st.slice(0, k.n), stand });
     }
-    BED.speicherGelesen = true;
+    BED.speicherGelesen = !halb;
+  }
+  /* Vektoren schreiben. Geht es nicht oder hängt es (Speicher voll), geht es im Arbeitsspeicher weiter, mit Hinweis; bis zum nächsten eigenen Tipp wird nichts
+     mehr geschrieben: ein halb geräumter Bestand mit neuem Kopf gälte sonst als ganz. */
+  async function vekSichern(fn) {
+    if (BED.speicherVoll) return;
+    try { if (await WFP.mitFrist(fn())) return; } catch (e) { console.warn('Einordnen speichern', e); }
+    BED.speicherVoll = true; bedeutungZeichnen();
   }
   let _vekLauf = null, _vekNochmal = false;
+  // Eine Antwort zählt nur, wenn zu jedem Text ein brauchbarer Vektor da ist
+  function vekPruefen(vs, n) { if (!vs || vs.length !== n || !Array.from(vs).every(v => v && v.length && Number.isFinite(v[0]))) throw new Error('unbrauchbare Antwort'); return vs; }
+  async function blockRechnen(texte) {
+    const frist = BD.blockFrist(texte.length, BED.msStueck); BED.blockFrist = frist;
+    try { return await rechnen(async () => vekPruefen(await window.SbkimEmbedding.embedPassageBatch(texte), texte.length), frist); }
+    finally { BED.blockFrist = 0; }
+  }
   // nur: Set der Kennungen (Einordnen für die Auswahl) oder null (alle)
   function vektorenNachholen(nur) {
     if (_vekLauf) { _vekNochmal = true; return _vekLauf; }
@@ -701,7 +774,7 @@
           if (nur && !nur.has(d.id)) continue;
           await pause();
           const st = BD.stuecke(d, TEXTE.get(d.id) ? TEXTE.get(d.id) : null);
-          const sig = BD.signatur(st), alt = BED.vek.get(d.id);
+          const sig = BD.signatur(st, BED.modell), alt = BED.vek.get(d.id);
           if (!st.length) { if (alt) { BED.vek.delete(d.id); DB.vektorenWeg(d.id).catch(() => {}); } continue; }
           const ab = alt && alt.sig === sig ? Math.min(alt.st.length, st.length) : 0;
           if (ab < st.length) plan.push({ d, st, sig, ab, stand: d.updatedAt });
@@ -715,25 +788,32 @@
           let e = BED.vek.get(d.id);
           if (!ab || !e || e.sig !== sig) {
             e = { id: d.id, sig, n: st.length, st: [], stand }; BED.vek.set(d.id, e);
-            try { await DB.vektorenWeg(d.id); await DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: 0, stand }); } catch (_) {}
+            await vekSichern(async () => { await DB.vektorenWeg(d.id); await DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: 0, stand }); });
           }
           e.stand = stand;
-          for (let k = e.st.length; k < st.length; k += 16) {
+          for (let k = e.st.length; k < st.length; k = e.st.length) {
             await einordnenPause();
             if (BED.zustand === 'aus' || BED.zustand === 'fehler' || BED.stopp) return;
-            const teil = st.slice(k, k + 16), t0 = performance.now();
-            const vs = await window.SbkimEmbedding.embedPassageBatch(teil.map(x => x.text));
-            const ms = (performance.now() - t0) / teil.length;
+            // Blöcke zu 16; auf einem Gerät, das noch nie gemessen hat, zuerst ein einzelner Abschnitt: danach ist die Frist je Block bekannt
+            const teil = st.slice(k, k + (BED.msStueck ? 16 - k % 16 : 1)); let vs, ms;
+            try { const r = await blockRechnen(teil.map(x => x.text)); vs = r.v; ms = r.ms / teil.length; }
+            catch (e2) {
+              // Liegt es am Modell oder an diesem Dokument? Rechnet das Modell sonst noch, wird nur dieses Dokument ausgelassen (bis zum nächsten eigenen Tipp).
+              if (BED.zustand === 'aus') return;
+              if (e2 && e2.fehlt) throw e2;
+              try { if (e2 && e2.stumm) await modellFrisch(); await BD.wachFrist(window.SbkimEmbedding.embedPassageBatch(['Probe']), BD.FRIST.mindest).then(x => vekPruefen(x.v, 1)); } catch (_) { throw e2; }
+              console.warn('Nicht einzuordnen', d.name, e2); BED.gescheitert.set(d.id, stand); _versucht.set(d.id, String(d.updatedAt)); break;
+            }
             BED.msStueck = BED.msStueck ? BED.msStueck * 0.8 + ms * 0.2 : ms; BED.gemessen = (BED.gemessen || 0) + teil.length;
             teil.forEach((x, j) => e.st.push({ page: x.page, text: x.text, box: x.box, v: vs[j] }));
-            fertig += teil.length;
+            fertig += teil.length; if (e.st.length === st.length) BED.gescheitert.delete(d.id);
             const n = e.st.length;
             if (n % VEK_BLOCK === 0 || n === st.length) {
               const b = Math.floor((n - 1) / VEK_BLOCK);
-              try {
+              await vekSichern(async () => {
                 await DB.put('vektoren', { id: blockId(d.id, b), st: e.st.slice(b * VEK_BLOCK, (b + 1) * VEK_BLOCK) });
                 await DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: n, stand });
-              } catch (_) {}
+              });
             }
             const letzte = e.st[n - 1];
             BED.ordnet = { dok: i + 1, doks: plan.length, name: d.name, seite: letzte && letzte.page != null ? letzte.page + 1 : 1, seiten: d.pages.length || 1, fertig, gesamt,
@@ -755,7 +835,8 @@
       if (_frageVek.q !== q) {
         let fassungen = [q];
         try { const v = window.SbkimMatch.expandQuerySimple(q); if (Array.isArray(v) && v.length) fassungen = v.slice(0, 4); } catch (_) {}
-        _frageVek = { q, v: await Promise.all(fassungen.map(f => window.SbkimEmbedding.embedQuery(f))) };
+        // Rechnet gerade ein Block, kommt die Frage erst danach dran: seine Frist zählt dazu
+        _frageVek = { q, v: (await rechnen(async () => vekPruefen(await Promise.all(fassungen.map(f => window.SbkimEmbedding.embedQuery(f))), fassungen.length), BD.FRIST.frage + (BED.blockFrist || 0)).catch(e => { modellTot(e); throw e; })).v };
       }
       const wa = wortAnteil(q);
       return { frage: q, woerter: wa ? wa.anzahl : 0, r: BD.rangliste(_frageVek.v, BED.vek, window.SbkimMatch.match, { wortAnteil: wa }) };
@@ -829,6 +910,7 @@
     if (!q) return { html: '', docs: [] };
     // Aus: bei jeder Suche anbieten, bis sie an ist (Klaus 2026-12-25). Eine Zeile, kein Fenster.
     if (BED.zustand === 'aus') return { html: `<div class="hinweis bed-kopf bed-angebot" data-bed-angebot><span>${h('Gesucht wurde nur nach den Wörtern.')}</span> <button class="knopf klein" type="button" data-bed-angebot-an>🧠 Auch nach Bedeutung suchen …</button></div>`, docs: [] };
+    if (BED.zustand === 'fehler') return { html: `<div class="hinweis bed-kopf" data-bed-fehler><span>⚠️ ${bedFehlerHtml()}</span> <button class="knopf klein" type="button" data-bed-erneut>↻ Erneut versuchen</button></div>`, docs: [] };
     if (!bedeutungSucht()) return { html: `<div class="hinweis bed-kopf" data-bed-wartet>${'🧠 Die Suche nach Bedeutung kommt dazu, sobald das Modell bereit ist.'}</div>`, docs: [] };
     const e = BED.ergebnis;
     if (!e || e.frage !== q) { bedeutungSuchen(); return { html: `<div class="hinweis bed-kopf" data-bed-sucht>${'🧠 Suche nach Bedeutung …'}</div>`, docs: [] }; }
@@ -851,6 +933,7 @@
     if (docs.length) return { html: `<div class="bed-kopf" data-bed-kopf>${'🧠 Nach Bedeutung ähnlich — ohne die gesuchten Wörter'}</div>` + docs.map(d => karte(d, S.bedeutungFund.get(d.id))).join('') + grenze + nochNicht, docs };
     docs = liste(e.r.schwach, true);
     if (docs.length) return { html: `<div class="bed-kopf" data-bed-schwach>${'🧠 Nichts liegt klar nah — die nächsten, mit schwacher Nähe:'}</div>` + docs.map(d => karte(d, S.bedeutungFund.get(d.id))).join('') + grenze + nochNicht, docs };
+    if (!e.r.alle.length) return { html: `<div class="hinweis bed-kopf" data-bed-leer>${h('🧠 Nach Bedeutung noch nichts: es ist noch kein Dokument eingeordnet.')}</div>` + nochNicht, docs };
     return { html: `<div class="hinweis bed-kopf" data-bed-nichts>${'🧠 Nach Bedeutung passt kein weiteres Dokument.'}</div>` + grenze + nochNicht, docs };
   }
   function bedeutungZeile(fund) {
@@ -883,7 +966,7 @@
     }
     return seiten;
   }
-  async function textAblegen(id, seiten, zusatz) { try { await DB.put('texte', Object.assign({ id, v: 1, seiten }, zusatz || {})); TEXTE.set(id, SU.vorbereiten(seiten)); } catch (_) {}
+  async function textAblegen(id, seiten, zusatz) { try { await WFP.mitFrist(DB.put('texte', Object.assign({ id, v: 1, seiten }, zusatz || {}))); } catch (e) { console.warn('Seitentext nicht gespeichert', e); } try { TEXTE.set(id, SU.vorbereiten(seiten)); } catch (_) {}
     if (BKA()) { try { await BKA().setzen(id, seiten); } catch (_) {} } }
   const BKA = () => window.WFP && WFP.BriefkopfAnsicht && WFP.Briefkopf ? WFP.BriefkopfAnsicht : null;
   // Seitentext EINES Dokuments: aus der Datei lesen und merken; vorher (textHolen) im Speicher nachsehen
@@ -1144,7 +1227,7 @@
   async function duplizieren(id) {
     const d = await DB.get('docs', id); const b = await DB.getFile(id); if (!d || !b) return;
     const n = JSON.parse(JSON.stringify(d)); n.id = uid(); n.name = d.name + ' (Kopie)'; n.createdAt = n.updatedAt = jetzt();
-    n.fields.forEach(f => f.id = uid());
+    ohneLuecken(n).fields.forEach(f => f.id = uid());
     await DB.putFile(n.id, b); await DB.put('docs', n); toast('⧉ Kopie angelegt'); ladeBibliothek();
   }
   async function loeschen(id) {
@@ -1641,8 +1724,9 @@
   const fehlerZeile = (name, satz) => `<li>${nm(name)}: <p class="hinweis">${h(satz)}</p></li>`;
   /* Jede Angabe eines Arbeitsstands kann die falsche Form haben (assets/stand.js). Vor dem Speichern in Form bringen; taugen die Seitenangaben nicht, kommen sie
      aus der PDF. Zuletzt probeweise zeichnen: was die Karte nicht kann, kommt nicht in die Bibliothek. Dasselbe tut „Reparieren“ für Älteres. */
+  const _beiseite = new WeakSet(), BEISEITE = 'Angaben zu Briefkopf, Terminen oder Übersetzung hatten eine unbekannte Form. Sie sind nicht zu sehen, bleiben aber am Dokument gespeichert.';
   async function standOrdnen(roh, bytes) {
-    const { d, seitenNeu, bildNeu } = WFP.Stand.ordnen(roh, { typen: Object.keys(TYPEN), uid, jetzt });
+    const { d, seitenNeu, bildNeu, beiseite } = WFP.Stand.ordnen(roh, { typen: Object.keys(TYPEN), uid, jetzt }); if (beiseite.length) _beiseite.add(d);
     if (seitenNeu || bildNeu) {
       try {
         const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
@@ -1659,7 +1743,7 @@
     for (const f of dateien) {
       try {
         const j = JSON.parse(await f.text());
-        if (!j || j.format !== STAND_FORMAT || !j.doc || !j.pdf || !Array.isArray(j.doc.fields)) throw new Error('keine Workfloh-PDF-Arbeitsdatei');
+        if (!j || j.format !== STAND_FORMAT || !j.doc || !j.pdf || (j.doc.fields != null && !Array.isArray(j.doc.fields))) throw new Error('keine Workfloh-PDF-Arbeitsdatei');
         const bytes = ausB64(j.pdf); WFP.dateiPasst(bytes); const d = await standOrdnen(j.doc, bytes);
         const vorhanden = await DB.get('docs', d.id);
         let hinweis = '';
@@ -1681,6 +1765,7 @@
     }
     await ladeBibliothek(); for (const n of neu) ersetztZaehlen(n.d.id);   // eine Prüfung, die dazwischen begann, las noch die alten Einträge
     if (fehler.length) dialog(`<h2>Arbeitsstand nicht eingelesen</h2><ul>${fehler.join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
+    if (neu.some(n => _beiseite.has(n.d))) dialog(`<h2>Eingelesen, mit einem Hinweis</h2><ul>${neu.filter(n => _beiseite.has(n.d)).map(n => fehlerZeile(n.d.name, BEISEITE)).join('')}</ul><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
     if (neu.length === 1) { toast('📂 Arbeitsstand „' + neu[0].d.name + '“ eingelesen' + neu[0].hinweis); if (!opt.still) await oeffneDok(neu[0].d.id); }
     else if (neu.length) toast('📂 ' + neu.length + ' Arbeitsstände eingelesen');
     return neu.map(item => item.d);
@@ -1818,8 +1903,9 @@
        wechselte S.doc schon vor dem Lesen des PDFs, und die Zeichen aus dieser Zeit gingen verloren. Vor dem Umschalten wird gespeichert und
        der Datensatz noch einmal gelesen — ab dann in einem Zug, ohne await. Getippt wird auch währenddessen: was nach dem Abdruck dazukam,
        trägt nachtragen ein. NICHT warten, bis niemand mehr tippt: bei langsamer Ablage ginge das Dokument sonst nie auf. */
+    const info = d.pages && d.pages.length ? null : await seitenInfo(pdf); ohneLuecken(d, info);
     const seiten = d.pages.length, vor = S.doc && S.doc.id === id ? S.doc : null, stand = vor && abdruck(vor);
-    await gespeichertSein(); d = await DB.get('docs', id);
+    await gespeichertSein(); d = await DB.get('docs', id); if (d) ohneLuecken(d, info);
     if (nr !== _oeffnenNr || !d) { try { pdf.destroy(); } catch (_) {} return; }
     if (d.pages.length !== seiten) { try { pdf.destroy(); } catch (_) {} return oeffneDok(id, fund); }   // inzwischen Seiten angehängt: die Datei ist eine andere
     const tipp = S.doc && S.doc.id === id ? tippStelle() : null, modus = S.modus, sel = S.sel, offen = _st;

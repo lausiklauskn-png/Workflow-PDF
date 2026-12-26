@@ -25,10 +25,11 @@ const FAELLE = [
   { name: 'die Ordner-Leiste bekommt keinen Schieber', datei: A, anker: "WFSchieber.an($('ordnerLeiste')); ", ersatz: '', trifft: /Ordner-Knöpfen/ },
   { name: 'Größenänderung vor dem Zurück wirft wieder (Befund beim Bau)', datei: A, anker: '_rz = setTimeout(() => { if (!S.doc) return;', ersatz: '_rz = setTimeout(() => {', trifft: /keine Fehler/ },
   { name: 'HAFTUNG: der Satz zu Vorsatz und grober Fahrlässigkeit fehlt', datei: 'impressum.html', anker: 'Die Haftung für Vorsatz und grobe Fahrlässigkeit', ersatz: 'Die Haftung für Vorsatz', trifft: /Haftungsausschluss mit allen Punkten/ },
+  { name: 'HAFTUNG: der Satz zur geschäftlichen Nutzung fehlt', datei: 'impressum.html', anker: 'Nutzt du die App geschäftlich, bist du selbst verantwortlich', ersatz: 'Du bist selbst verantwortlich', trifft: /beginnt mit der Nutzung/ },
   { name: 'HAFTUNG: der Link in den Einstellungen nennt die Haftung nicht', datei: 'assets/app.js', anker: 'Impressum, Datenschutz &amp; Haftung</a></p>', ersatz: 'Impressum &amp; Datenschutz</a></p>', trifft: /in den Einstellungen und nur dort/ },
   { name: 'HAFTUNG: der Link steht wieder unter der Bibliothek', datei: 'index.html', anker: '    <div class="rechtfuss-zeile">', ersatz: '    <p><a href="impressum.html">Impressum</a></p>\n    <div class="rechtfuss-zeile">', trifft: /in den Einstellungen und nur dort/ },
   { name: 'DATUM: der Datenschutztext ändert sich, das Datum bleibt', datei: 'impressum.html', anker: 'Eine Speicherung auf Servern des Betreibers findet nicht statt.', ersatz: '', trifft: /das Datum der Datenschutzerklärung/ },
-  { name: 'DATUM: das Datum ändert sich, der Vermerk nicht', datei: 'impressum.html', anker: 'Stand: 25.12.2026.', ersatz: 'Stand: 01.01.2027.', trifft: /das Datum der Datenschutzerklärung/ },
+  { name: 'DATUM: das Datum ändert sich, der Vermerk nicht', datei: 'impressum.html', anker: 'Stand: 26.12.2026.', ersatz: 'Stand: 01.01.2027.', trifft: /das Datum der Datenschutzerklärung/ },
 ];
 
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;

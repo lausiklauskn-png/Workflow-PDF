@@ -98,12 +98,39 @@
     return out;
   }
 
+  /* Womit wurde eingeordnet? Vektoren verschiedener Modelle sind nicht vergleichbar. Die Kennung steht hinten im Fingerabdruck. Das Modell von vor 1.2.20 trägt
+     keine: so gelten alle schon gespeicherten Vektoren weiter, und nichts wird dafür neu gerechnet. */
+  const MODELL_ALT = 'Xenova/multilingual-e5-small@384';
+  const kennung = modul => { const m = modul && modul._meta; return m && m.model ? m.model + '@' + (m.dim || '') : MODELL_ALT; };
+  const modellVon = sig => { const i = String(sig || '').indexOf('@'); return i < 0 ? MODELL_ALT : String(sig).slice(i + 1); };
   // Kurzer, stabiler Fingerabdruck der Texte (FNV-1a) — kein Schutz, nur „hat sich etwas geändert?"
-  function signatur(st) {
+  function signatur(st, modell) {
     let h = 0x811c9dc5;
     const s = ZERLEGUNG + '\n' + st.map(x => (x.page == null ? '-' : x.page) + ':' + x.text).join('\n');
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-    return st.length + '-' + h.toString(36);
+    return st.length + '-' + h.toString(36) + (modell && modell !== MODELL_ALT ? '@' + modell : '');
+  }
+
+  /* Fristen (1.2.20). Der Rechenteil des Modells kann verstummen, etwa nach dem Standby: dann kommt nie eine Antwort und auch kein Fehler. In Millisekunden, gewählt:
+     eintrag   höchstens je Abschnitt eines Blocks · mindest  so lange wartet jeder Block mindestens · frage  je Suche
+     laden     so lange darf beim Laden des Modells gar nichts vorangehen (jede Meldung zählt neu; der Download selbst hat keine Grenze)
+     neustart  dasselbe beim Neustart aus dem Vorrat des Geräts */
+  const FRIST = { eintrag: 20000, mindest: 40000, frage: 30000, laden: 180000, neustart: 90000 };
+  // Ein Block von n Abschnitten: das Zehnfache dessen, was dieses Gerät zuletzt je Abschnitt brauchte, in diesen Grenzen
+  const blockFrist = (n, msStueck) => Math.max(FRIST.mindest, Math.min(FRIST.eintrag * n, msStueck ? 10 * msStueck * n : Infinity));
+  /* Wartet höchstens ms, in denen die Seite wach ist: im Standby stehen Seite und Rechenteil still, diese Zeit zählt nicht. Ergebnis { v, ms } (ms = wach gebrauchte
+     Zeit). Kommt nichts: Fehler mit stumm = true. opt.lebt() === true setzt die Zeit zurück; opt.ab(fn) bekommt eine Funktion, die das Warten sofort beendet. */
+  function wachFrist(p, ms, opt) {
+    const o = opt || {}, takt = Math.max(20, Math.min(1000, ms / 10)), start = performance.now(); let alt = start, wach = 0, verloren = 0, uhr;
+    const ab = new Promise((_, nein) => {
+      if (o.ab) o.ab(nein);
+      uhr = setInterval(() => {
+        const t = performance.now(), d = t - alt, z = Math.min(d, takt * 3); alt = t; wach += z; verloren += d - z;
+        if (o.lebt && o.lebt()) wach = 0;
+        if (wach >= ms) nein(Object.assign(new Error('keine Antwort'), { stumm: true }));
+      }, takt);
+    });
+    return Promise.race([Promise.resolve(p).then(v => ({ v, ms: performance.now() - start - verloren })), ab]).finally(() => clearInterval(uhr));
   }
 
   /* Fortschritt: transformers.js meldet JE DATEI {status, file, progress, loaded, total}.
@@ -153,7 +180,7 @@
     return { gezeigt, schwach, alle, unter: alle.length - gezeigt.length, min, abstand, max, grenze };
   }
 
-  const API = { STUECK_ZIEL, STUECK_MAX, ZERLEGUNG, NAEHE_MIN, ABSTAND, MAX_ZEIGEN, SCHWACH_ZEIGEN, WORT_BONUS, stuecke, signatur, ladeStand, rangliste };
+  const API = { STUECK_ZIEL, STUECK_MAX, ZERLEGUNG, NAEHE_MIN, ABSTAND, MAX_ZEIGEN, SCHWACH_ZEIGEN, WORT_BONUS, MODELL_ALT, kennung, modellVon, FRIST, blockFrist, wachFrist, stuecke, signatur, ladeStand, rangliste };
   if (typeof window !== 'undefined') { window.WFP = window.WFP || {}; window.WFP.Bedeutung = API; }
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (typeof globalThis !== 'undefined') globalThis.__WFP_BEDEUTUNG = API;
