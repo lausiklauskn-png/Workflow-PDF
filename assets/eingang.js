@@ -129,12 +129,17 @@
     const A = window.PrueferAnhang;
     return A && A.wasTun ? A.wasTun(kennung) : [];
   }
-  /* Was in einem Arbeitsstand neben der PDF steht (Feldnamen, Einträge, Name): derselbe Prüfkern wie für eine Textdatei. Alles der Reihe nach und danach
-     nur die Einträge (werte) am Stück, damit eine auf mehrere Felder verteilte Anweisung auffällt, auch wenn Feldnamen dazwischen stehen. Nur Warnungen zählen; Personenbezug ist in einem Formular normal. Wirft nie. */
-  async function feldFunde(zeilen, werte = []) {
+  /* Was in einem Arbeitsstand neben der PDF steht (zeilen: WFP.Stand.texte): derselbe Prüfkern wie für eine Textdatei. Nur Warnungen zählen; Personenbezug ist
+     in einem Formular normal. Wirft nie. Der Prüfkern entscheidet am Anfang und an Steuerzeichen, ob er etwas als Text liest. Beides kommt hier aus der fremden
+     Datei, deshalb ein fester Anfang und Leerzeichen statt Steuerzeichen; stehen solche oder unsichtbare Zeichen mitten im Wort, folgt der Text noch einmal ganz
+     ohne sie. Hat er ihn trotzdem nicht als Text oder nicht ganz gelesen, ist das ein Fehler, nie „sauber“. */
+  const STEUER = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, UNSICHTBAR = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
+  async function feldFunde(zeilen) {
     try {
-      const A = await bereit(), text = zeilen.join('\n') + '\n\n' + werte.join(' ');
-      const b = (await A.pruefe('Felder.txt', new TextEncoder().encode(text))).befunde.filter(x => WARN.includes(x.kennung));
+      const A = await bereit(), roh = zeilen.join('\n'), ohne = roh.replace(UNSICHTBAR, '');
+      const r = await A.pruefe('Felder.txt', new TextEncoder().encode('Angaben aus dem Arbeitsstand\n\n' + roh.replace(STEUER, ' ') + (ohne !== roh ? '\n\n' + ohne : '')));
+      if (r.art !== 'text' || r.bildUngeprueft || r.nichtGanzGeprueft) return { funde: [], fehler: 'der Prüfkern hat sie nicht als Text gelesen' };
+      const b = r.befunde.filter(x => WARN.includes(x.kennung));
       return { funde: [...new Set(b.map(x => x.kennung))].map(k => { const x = b.find(y => y.kennung === k); return { kennung: k, satz: 'Neben der PDF, in Feldern, Namen oder mitgebrachtem Text: ' + String(x.satz).replace(/ \(Zeile \d+\)$/, '') }; }) };
     } catch (e) { return { funde: [], fehler: String(e && e.message || e) }; }
   }
