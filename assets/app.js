@@ -1287,6 +1287,7 @@
       if (!foto && r.art && r.art !== 'pdf') { if (r.stand === 'sauber') r.stand = 'ungeprueft'; r.art = 'pdf'; r.hinweise.push('Die Datei beginnt nicht wie eine PDF. Ihre Seiten wurden nicht geprüft.'); }
       // „■ Abbrechen“: der Prüfkern hält vor der nächsten Seite an; das halbe Ergebnis wird verworfen, das Dokument bleibt „noch nicht geprüft“
       if (PRUEF.verwerfen.has(id) || r.abgebrochen) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }
+      await felderPruefen(id, r);
       if ((PRUEF.angehaengt.get(id) || 0) !== (angehaengt || 0)) r.ueberholt = true;   // währenddessen kamen Seiten dazu, die sie nicht gesehen hat
       // Erneuerung eines alten Befunds: ein schlechteres Ergebnis (Prüfung lief nicht oder nicht ganz) ersetzt ihn nie.
       // Ein Befund, der gar nicht der PDF galt, zählt dabei nur, wenn er gewarnt hat.
@@ -1356,10 +1357,24 @@
   // Seiten angehängt: der Befund am Dokument gilt ihnen nicht, der einer gerade laufenden Prüfung auch nicht (PRUEF.angehaengt zählt mit)
   const angehaengtZaehlen = id => { PRUEF.angehaengt.set(id, (PRUEF.angehaengt.get(id) || 0) + 1); PRUEF.erneuert.delete(id); };
   const befundUeberholt = d => { if (d && d.pruefung) d.pruefung = Object.assign({}, d.pruefung, { ueberholt: true }); };
-  const pruefbar = d => (!d.pruefung || pruefungUeberholt(d)) && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
+  /* Eigene Übersetzungen und Teile werden nicht geprüft: Die App hat sie selbst gebaut, und unter einer Übersetzung liegt immer unsichtbar der Originaltext. Das
+     gilt nur für hier Entstandenes. Was als Arbeitsstand (vonAussen) oder über den Eingang einer Pro-App (proEingang) kam, wird geprüft, egal was in „quelle“
+     steht: Die Angabe kommt aus der fremden Datei (bis 1.2.18 trug so ein Dokument gar keine Prüfmarke). */
+  const kamVonAussen = d => !!(d.vonAussen || d.proEingang);
+  const eigeneAusgabe = d => ['uebersetzung', 'teil'].includes(d.quelle) && !kamVonAussen(d);
+  // Was ein Arbeitsstand neben der PDF mitbringt; Bilder in Feldern (data:) liest die Prüfung nicht
+  const feldZeilen = d => [d.name, d.bild && d.bild.eigen, d.bild && d.bild.modell, ...(d.pages || []).map(p => p && p.text), ...(d.fields || []).flatMap(f => [f.label, f.value])].filter(x => typeof x === 'string' && x.trim() && !/^data:/.test(x));
+  async function felderPruefen(id, r) {
+    const d = (S.doc && S.doc.id === id && S.doc) || S.docs.find(x => x.id === id) || await DB.get('docs', id); if (!d || !kamVonAussen(d) || !r.art) return;
+    const z = feldZeilen(d), bilder = (d.fields || []).filter(f => /^data:/.test(String(f.value || ''))).length, f = z.length ? await WFP.Eingang.feldFunde(z, (d.fields || []).map(f => f.value).filter(x => typeof x === 'string' && x.trim() && !/^data:/.test(x))) : { funde: [] };
+    if (f.fehler) { if (r.stand === 'sauber') r.stand = 'ungeprueft'; r.hinweise.push('Die Einträge in den Feldern wurden nicht geprüft: ' + f.fehler); return; }
+    r.felder = true; r.hinweise.push('Name, Feldnamen, Einträge und mitgebrachter Text gelesen, Stücke: ' + z.length + '.' + (bilder ? ' Bilder in Feldern (' + bilder + ') wurden nicht geprüft.' : ''));
+    if (f.funde.length) { r.funde = r.funde.concat(f.funde); r.stand = 'warnung'; }
+  }
+  const pruefbar = d => (!d.pruefung || pruefungUeberholt(d)) && !PRUEF.laufend.has(d.id) && !eigeneAusgabe(d);
   /* Ein PDF-Befund nach älteren Prüfregeln (1.2.7, 2026-12-22): wird beim Öffnen einmal erneuert, siehe autoPruefen. Fotos nicht:
      geprüft wurde das Originalfoto, und das ist nach der Prüfung gelöscht. */
-  const pruefungAlt = d => !!(d.pruefung && d.pruefung.art === 'pdf' && window.WFP && WFP.Eingang && d.pruefung.kern !== WFP.Eingang.KERN_STAND) && !PRUEF.laufend.has(d.id) && !['uebersetzung', 'teil'].includes(d.quelle);
+  const pruefungAlt = d => !!(d.pruefung && d.pruefung.art === 'pdf' && window.WFP && WFP.Eingang && (d.pruefung.kern !== WFP.Eingang.KERN_STAND || (kamVonAussen(d) && !d.pruefung.felder && (d.fields || []).some(f => typeof f.value === 'string' && f.value.trim())))) && !PRUEF.laufend.has(d.id) && !eigeneAusgabe(d);
   async function pruefungNachholen(ids) {
     for (const id of ids) {
       if (PRUEF.laufend.has(id)) continue;
@@ -1553,6 +1568,7 @@
       <p class="pruef-name" data-kein-ue>${h(d.name)}</p>
       ${p.ueberholt ? '<p class="hinweis" data-pruef-alt>Seit dieser Prüfung wurden Seiten angehängt. Sie sind noch nicht geprüft.</p>' : pruefungAlt(d) || pruefungUeberholt(d) ? '<p class="hinweis" data-pruef-alt>Dieser Befund stammt aus einer älteren Fassung der Prüfung. Die neue erkennt mehr versteckte Anweisungen und irrt sich seltener.</p>' : ''}
       ${p.funde.length ? `<p>Beim Einlesen geprüft. Gefunden:</p><ul class="pruef-funde" data-pruef-funde>${p.funde.map(f => `<li data-kennung="${h(f.kennung)}"><b>${h(WFP.Eingang.NAME[f.kennung] || f.kennung)}</b><br><span data-kein-ue>${h(f.satz)}</span></li>`).join('')}</ul>` : ''}
+      ${d.quelle === 'uebersetzung' && arten.includes('PDF-VERSTECKTER-TEXT') ? '<p class="hinweis" data-pruef-uebersetzung>Dieses Dokument ist eine Übersetzung. Der Originaltext liegt unsichtbar darunter, deshalb ist unsichtbarer Text hier allein noch kein Verdacht. Lies trotzdem, was gefunden wurde.</p>' : ''}
       ${p.markiert ? `<figure class="pruef-markiert" data-pruef-markiert><img alt="Die Stelle im Bild, rot umrandet" src="${h(p.markiert)}"><figcaption>Die Stelle im Bild, rot umrandet. Das ist eine Kopie — das Original bleibt unverändert.</figcaption></figure>` : ''}
       ${tun.length ? `<div class="pruef-tun" data-was-tun><p><b>Was jetzt tun</b></p><ol>${tun.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ol></div>` : ''}
       ${p.stand === 'warnung' ? '<p class="hinweis" data-pruef-original>Nichts wurde entfernt: das Dokument steht unverändert in der Bibliothek. Vor dem Übersetzen' + (wegAus('kiErkennen') ? '' : ' oder dem Erkennen mit KI') + ': beim Absender nachfragen, was es mit dieser Stelle auf sich hat.</p>' : ''}
@@ -1599,6 +1615,7 @@
           hinweis = ' · im Browser lag ein neuerer Stand, deshalb als Kopie';
         } else if (vorhanden) hinweis = ' · Stand im Browser ersetzt';
         if (d.folderId && !S.ordner.some(o => o.id === d.folderId)) d.folderId = null;
+        d.vonAussen = true;                                 // auch eine „Übersetzung“ oder ein „Teil“ wird dann geprüft
         delete d.pruefung; delete d.pruefGefragt;           // ein Befund aus einer fremden Datei wird nicht geglaubt — geprüft wird auf Knopfdruck
         if (typeof opt.vorSpeichern === 'function') await opt.vorSpeichern(d, { bytes, original: null });
         await DB.putFile(d.id, bytes); await DB.put('docs', d);
@@ -2339,7 +2356,8 @@
     const f = { id: uid(), page: seite, type: t, label: TYPEN[t].name + ' ' + n, x, y, w, h: hKorr, value: t === 'check' ? false : '', herkunft: 'hand', geprueft: true, mehrzeilig: false };
     S.doc.fields.push(f); S.sel = f.id; S.platzieren = null; document.querySelectorAll('.seite').forEach(s => s.classList.remove('platzieren'));
     zeichneFelder(seite); zeichneFuss(); speichern();
-    setTimeout(() => { const i = $('eigLabel'); if (i) { i.focus(); i.select(); } }, 30);
+    // Nur wenn noch niemand im Fuß tippt: sonst landete, was unter „Inhalt“ getippt wird, in der Bezeichnung (gefunden in einem roten e2e-Lauf)
+    setTimeout(() => { const i = $('eigLabel'), a = document.activeElement; if (i && !(a && a.matches('#edFuss input, #edFuss textarea'))) { i.focus(); i.select(); } }, 30);
   }
   function vorlageSetzen(v, seite, e, lage) {
     const r = lage.getBoundingClientRect(), pg = S.doc.pages[seite], t = TYPEN[v.type] ? v.type : 'text';

@@ -22,6 +22,24 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🛡 Arbeitsstände von außen werden ganz geprüft (1.2.19, 2026-12-26)
+
+Zwei Lücken aus 1.2.17: Eine fremde `.workfloh.json` konnte sich als Übersetzung oder Teil ausgeben und blieb dann ohne Prüfung. Und geprüft wurde nur die PDF, nicht was in den Feldern stand.
+- **`kamVonAussen(d)`** = `d.vonAussen` (setzt `staendeEinlesen` bei jedem Arbeitsstand; was die Datei selbst dazu sagt, zählt nicht) oder `d.proEingang` (Eingang einer Pro-App). ⚠ Nur **hier entstandene**
+  Übersetzungen und Teile sind von der Prüfung ausgenommen (`eigeneAusgabe`), nie allein wegen `d.quelle`.
+- **`felderPruefen`** liest bei Dokumenten von außen Name, Feldnamen, Einträge, Bildbeschreibung und mitgebrachten Seitentext (`d.pages[].text`) mit dem Prüfkern (`WFP.Eingang.feldFunde`), dazu die Einträge allein
+  aneinandergehängt: eine Anweisung, die auf mehrere Felder verteilt ist, fällt so auch auf, obwohl Feldnamen dazwischen stehen. Der Befund beginnt mit „Neben der PDF, in Feldern, Namen oder mitgebrachtem Text:“ und macht das Dokument zur Warnung.
+  Misslingt das Lesen, ist nichts „sauber“. Eigene Einträge in einem normal eingelesenen PDF werden nicht gemeldet.
+- **`pruefung.felder`** = die Einträge sind mitgelesen. Ein älterer Befund ohne das wird bei Dokumenten von außen mit Einträgen beim Öffnen **einmal** erneuert (`pruefungAlt`).
+- **Übersetzung von außen:** Unter jeder Übersetzung liegt der Originaltext unsichtbar. Der Fund „unsichtbarer Text“ bleibt deshalb stehen, der Bericht erklärt ihn (`[data-pruef-uebersetzung]`). Das trifft auch eine eigene
+  Übersetzung, die als Arbeitsstand gespeichert und wieder eingelesen wurde.
+- ⚠ **Grenzen:** Bilder in Feldern (Unterschrift, Foto) werden nicht geprüft, der Bericht nennt ihre Zahl. Was in der Web-Version vor 1.2.19 aus einem Arbeitsstand kam, trägt kein `vonAussen` und ist nicht zu erkennen.
+  Aus einer Sicherung Zurückgeholtes gilt nicht als von außen (es behält sein Kennzeichen, wenn es eins hatte).
+- **Cursor nach dem Setzen eines Felds:** 30 ms danach sprang er in „Bezeichnung“, auch wenn schon jemand unter „Inhalt“ tippte; der Text landete im falschen Feld. Gefunden an einem roten e2e-Lauf (QR-Code fehlte im PDF).
+  Jetzt nur noch, wenn im Fuß niemand tippt. Probe `tests/weitertippen.mjs` Teil M, zwei Fälle in deren Gegenprobe.
+- Version **1.2.19**, Cache **v136**, `app.js?v=97`, `eingang.js?v=11`, `sprache-texte.js?v=68` (1 neuer Satz je EN/RU/AR). Probe `tests/arbeitsstand-pruefung.mjs` (in `npm test`, 22 grün) · Gegenprobe
+  `node tests/gegenprobe_arbeitsstand-pruefung.mjs` (14 Fälle). ⚠ Am Tablet, mit echten Arbeitsständen und in der Pro-App nicht gemessen.
+
 ## 🔎 Suche versteht Alltagswörter, Bedeutungssuche läuft mit (1.2.18, 2026-12-25)
 
 Klaus am Gerät: „ich suche meine Krankschreibungen“ fand keine Arbeitsunfähigkeitsbescheinigung, dafür eine Gehaltsabrechnung.
@@ -47,7 +65,7 @@ Klaus am Gerät: „ich suche meine Krankschreibungen“ fand keine Arbeitsunfä
   `window.WFPListeUmgedreht = () => true` um, nicht im DOM. Dazu: Schleifen geben alle 10 ms ab (`luft`), Strichsymbole werden geklont, `suche.js` siebt vor der genauen
   Prüfung (`kannSein`), nachgeordnet wird in Stücken zu 25 Dokumenten.
 - **Modul 03** byte-gleich aus Sage `a759d24` (#1220): löscht beim Reparieren keine Modell-Kopie mehr, die auch andere Apps nutzen.
-- Offen aus 1.2.17: fremde Dateien mit `quelle: 'uebersetzung'`/`'teil'`, Feldinhalte aus Arbeitsständen.
+- ✅ Die offenen Punkte aus 1.2.17 (fremde Übersetzungen und Teile, Feldinhalte aus Arbeitsständen) sind seit 1.2.19 erledigt, siehe oben.
 - Version **1.2.18**, Cache **v135**, `app.js?v=96`, `suche.js?v=4`, `alltagswoerter.js?v=1`, `sprache-texte.js?v=67`, `style.css?v=52`, `03_embedding.js?v=3`. Probe `tests/alltagssuche.mjs` (in `npm test`, 42 grün) · Gegenprobe
   `node tests/gegenprobe_alltagssuche.mjs` (29 von 29). `strich.js?v=2`. ⚠ Modell gestellt, am Tablet nicht gemessen.
 
@@ -286,8 +304,8 @@ Befund: Gerät gedreht oder Bildschirm geteilt, während in ein Feld getippt wir
 - **Pro-App:** ihre Tipp-Brücke (`WPPCursorMerken`, `.wpp-bruecke` außerhalb der Seiten) hält den Fokus selbst; `tippStelle` findet dann nichts, der Kern hält sich
   heraus. Geprüft mit dem Bündel der Pro-App (Sammelstand 1.0.31) und diesem Kern: deren ganze Dokumentprobe (36 grün) und `tests/weitertippen.mjs` darin, nichts fehlt, nichts doppelt.
   Deren Probe A pinnt die Zeilen von `zoom()` und `resize` im Kern — beide unverändert.
-- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 48; J mit 2–6 s je Schreiben und gedrosseltem Rechner, L mit Störungen) · Gegenprobe
-  `node tests/gegenprobe_weitertippen.mjs` (33 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
+- Version **1.2.8**, Cache **v125**, `app.js?v=87`, `db.js?v=9`. Probe `tests/weitertippen.mjs` (in `npm test`, Reihenfolge erzwungen; auf 1.2.7 17 von 26 rot, seitdem 48, mit 1.2.19 50; J mit 2–6 s je Schreiben und gedrosseltem Rechner, L mit Störungen) · Gegenprobe
+  `node tests/gegenprobe_weitertippen.mjs` (35 Fälle). ⚠ Am Tablet nicht gemessen, auch nicht mit einer echten Bildschirmtastatur.
 
 ## ↻ Kein Fehlalarm bei senkrechter Randnummer, alte Befunde einmal erneuern (1.2.7, 2026-12-22)
 

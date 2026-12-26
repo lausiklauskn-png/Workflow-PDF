@@ -129,6 +129,15 @@
     const A = window.PrueferAnhang;
     return A && A.wasTun ? A.wasTun(kennung) : [];
   }
+  /* Was in einem Arbeitsstand neben der PDF steht (Feldnamen, Einträge, Name): derselbe Prüfkern wie für eine Textdatei. Alles der Reihe nach und danach
+     nur die Einträge (werte) am Stück, damit eine auf mehrere Felder verteilte Anweisung auffällt, auch wenn Feldnamen dazwischen stehen. Nur Warnungen zählen; Personenbezug ist in einem Formular normal. Wirft nie. */
+  async function feldFunde(zeilen, werte = []) {
+    try {
+      const A = await bereit(), text = zeilen.join('\n') + '\n\n' + werte.join(' ');
+      const b = (await A.pruefe('Felder.txt', new TextEncoder().encode(text))).befunde.filter(x => WARN.includes(x.kennung));
+      return { funde: [...new Set(b.map(x => x.kennung))].map(k => { const x = b.find(y => y.kennung === k); return { kennung: k, satz: 'Neben der PDF, in Feldern, Namen oder mitgebrachtem Text: ' + String(x.satz).replace(/ \(Zeile \d+\)$/, '') }; }) };
+    } catch (e) { return { funde: [], fehler: String(e && e.message || e) }; }
+  }
   /* Welches Foto ist das? Nur an den Bytes erkannt und nur die Arten, die der Prüfkern als Bild liest (artVon dort, tests/pruefung-original.mjs hält beide
      gleich). '' = kein Foto: Arbeitsstand, PDF, SVG, unbekannt. Nie nach Name, Typ oder d.quelle fragen: die können aus der fremden Datei kommen. */
   function fotoArt(bytes) {
@@ -138,5 +147,5 @@
     if (b.length >= 6 && s(0, 4) === 'GIF8') return 'gif';
     return b.length >= 12 && s(0, 4) === 'RIFF' && s(8, 4) === 'WEBP' ? 'webp' : '';
   }
-  WFP.Eingang = { pruefen, bereit, wasTun, fotoArt, KERN_STAND, WARN, NAME, HERKUNFT, ANGABE_NAME };
+  WFP.Eingang = { pruefen, feldFunde, bereit, wasTun, fotoArt, KERN_STAND, WARN, NAME, HERKUNFT, ANGABE_NAME };
 })();

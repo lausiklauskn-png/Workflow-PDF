@@ -244,6 +244,14 @@ await teil('L', async () => {
     gleich(`L: Seite verlassen, während langsam geschrieben wird${ohneAendern ? ' (Ablage ohne aendern)' : ''}: nach dem Neuladen steht alles da`, await bis(wert, 'Mara Testfeld'), 'Mara Testfeld');
   }
 });
+await teil('M', async () => {
+  /* Feld setzen; gleich = im selben Takt steht der Cursor schon unter „Inhalt“, vor dem 30-ms-Sprung in die Bezeichnung */
+  const setzen = async gleich => { await vorbereiten(); return page.evaluate(async gleich => { const S = window.__wfpdf.S; document.getElementById('mBearbeiten').click(); document.querySelector('[data-t="qr"]').click();
+    const l = document.querySelector('.seite[data-i="0"] .lage'), b = l.getBoundingClientRect(); l.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: b.left + b.width * 0.7, clientY: b.top + b.height * 0.5 }));
+    if (gleich) document.getElementById('eigWert').focus(); await new Promise(r => setTimeout(r, 150)); document.execCommand('insertText', false, 'Mara'); const f = S.doc.fields.find(x => x.type === 'qr'); return [f.value, f.label]; }, gleich); };
+  gleich('M: Feld gesetzt und sofort unter „Inhalt“ getippt: der Text bleibt dort', await setzen(true), ['Mara', 'QR-Code 1']);
+  gleich('M: tippt niemand, steht der Cursor wie bisher in der Bezeichnung', await setzen(false), ['', 'Mara']);
+});
 ok('keine Skriptfehler, nichts in der Konsole', !fehler.length, fehler);
 await browser.close(); srv.close();
 console.log(`\n${gruen} grün · ${rot} ROT`);
