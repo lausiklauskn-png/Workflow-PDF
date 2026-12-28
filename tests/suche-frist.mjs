@@ -40,7 +40,7 @@ await teil('A', async () => {
 });
 
 /* Die gestellte Bibliothek fragt vor jeder Rechnung hier nach. st = Störung, z = was geschah; beides gilt über Neuladen und Neustart hinweg. */
-let st = {}, z; const neuZaehlen = () => { z = { laden: 0, passagen: [], fragen: 0, stumm: 0, netz: [], geholt: [] }; }; neuZaehlen();
+let st = {}, z; const neuZaehlen = () => { z = { laden: 0, passagen: [], fragen: 0, stumm: 0, netz: [], geholt: [], gefragt: 0 }; }; neuZaehlen();
 function antwort(texte) {
   const q = texte[0].startsWith('query: '), t = texte.map(x => x.replace(/^(query|passage): /, ''));
   let stumm = !!st.immerStumm;
@@ -52,7 +52,7 @@ function antwort(texte) {
 }
 const typ = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.pdf': 'application/pdf' };
 const srv = http.createServer((q, r) => {
-  if (q.url === '/__lib') { let s = ''; q.on('data', x => { s += x; }); q.on('end', () => { const a = JSON.parse(s); let o; if (a.geholt) { z.geholt.push(a.geholt); o = {}; } else if (a.laden) { z.laden++; o = { vorrat: !st.nichtImVorrat }; } else o = antwort(a.texte); r.writeHead(200); r.end(JSON.stringify(o)); }); return; }
+  if (q.url === '/__lib') { let s = ''; q.on('data', x => { s += x; }); q.on('end', () => { const a = JSON.parse(s); let o; if (a.geholt) { z.geholt.push(a.geholt); o = {}; } else if (a.laden) { z.laden++; o = { vorrat: !st.nichtImVorrat, kaputt: st.kaputt }; } else o = antwort(a.texte); r.writeHead(200); r.end(JSON.stringify(o)); }); return; }
   if (q.url === '/ordner/Xenova/multilingual-e5-small/config.json') { r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{}'); return; }
   let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(WURZEL, p); if (!f.startsWith(WURZEL) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
@@ -65,15 +65,16 @@ try { const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-11
 const HF = 'https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/', EIGEN = 'https://family-projekt.de/models/Xenova/multilingual-e5-small/', DATEIEN = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'];
 const LIB = `const W = { kuendigung: 1, beenden: 1, vertrag: 1, rechnung: 2, betrag: 2, garantie: 4 }, D = 384, frag = async o => (await fetch('${URL0}__lib', { method: 'POST', body: JSON.stringify(o) })).json();
 const vek = t => { const v = new Float32Array(D); v[0] = 1; for (const w of t.toLowerCase().replace(/ü/g, 'ue').split(/[^a-z]+/)) if (W[w]) v[W[w]] = 1; const s = Math.hypot(...v); return v.map(x => x / s); };
-export const env = {}; export async function pipeline(art, modell) { const vorrat = (await frag({ laden: 1 })).vorrat, c = await caches.open('transformers-cache');
+export const env = {}; export async function pipeline(art, modell) { const { vorrat, kaputt } = await frag({ laden: 1 }), c = await caches.open('transformers-cache');
   // Jede Datei unter der Adresse der benutzten Quelle; fehlt sie dort im Vorrat, wird sie „geholt“ (die echte Bibliothek sähe auch unter der anderen Adresse nach, die Probe ist strenger)
+  if (kaputt === (env.allowLocalModels ? 'eigen' : 'hf')) throw new Error('Can not create a session (Probe)');
   for (const f of ${JSON.stringify(DATEIEN)}) { const u = env.allowLocalModels ? new URL(env.localModelPath + modell + '/' + f, '${URL0}').href : '${HF}' + f; if (await c.match(u)) continue; await frag({ geholt: u }); if (vorrat) await c.put(u, new Response('{}')); }
   return async function (ts) { const l = Array.isArray(ts) ? ts : [ts], a = await frag({ texte: l }); if (a.stumm) await new Promise(() => {}); if (a.wirft) throw new Error('Rechenfehler (Probe)'); if (a.takt) await new Promise(r => setTimeout(r, a.takt)); const o = new Float32Array(D * l.length); l.forEach((t, i) => o.set(vek(t), i * D)); return { data: o }; }; }`;
 const FRISTEN = { eintrag: 700, mindest: 700, nachfrage: 200, frage: 1600, laden: 4000 };
 const seite = async (stoer = {}, vorher, arg) => {
   st = stoer; neuZaehlen();
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 }, serviceWorkers: 'block' });
-  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const u = r.request().url(); if (/xenova\/transformers/.test(u)) return r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: LIB }); if (st.serverDa && u === EIGEN + 'config.json') return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }); z.netz.push(u); return r.abort(); });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const u = r.request().url(); if (/xenova\/transformers/.test(u)) return r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: LIB }); if (u === EIGEN + 'config.json') z.gefragt++; if (st.serverDa && u === EIGEN + 'config.json') return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }); z.netz.push(u); return r.abort(); });
   await ctx.addInitScript(F => {
     /* Rechenteile zählen: neu angelegt, beendet, höchstens zugleich */
     const W = window.Worker, R = window.__rechen = { neu: 0, tot: 0, zugleich: 0 }, zaehl = () => { R.zugleich = Math.max(R.zugleich, R.neu - R.tot); }, t = W.prototype.terminate;
@@ -238,15 +239,25 @@ await teil('O', async () => {
     ok('O: ' + name + ': das erste Laden holt die vier Dateien', z.geholt.length === 4 && z.geholt.every(u => u.startsWith(erst === 'da' ? EIGEN : HF)) && await quelle(page) === soll, await sagt(page));
     for (const jetzt of ['da', 'weg', 'da']) {
       st = jetzt === 'da' ? { serverDa: true } : {}; await neuLaden(page); await zustand(page, 'bereit'); const s = await suchen(page, 'Kündigung');
-      ok('O: ' + name + ', Neustart, Server ' + jetzt + ': die erste Suche nimmt diese Kopie, geholt wird nichts, gefragt auch nicht', s.bed.join() === 'Brief' && !z.geholt.length && await quelle(page) === soll && !(await page.$('.dlg')), [s, await sagt(page)]);
+      ok('O: ' + name + ', Neustart, Server ' + jetzt + ': die erste Suche nimmt diese Kopie, geholt wird nichts, gefragt auch nicht, auch der eigene Server nicht', s.bed.join() === 'Brief' && !z.geholt.length && !z.gefragt && await quelle(page) === soll && !(await page.$('.dlg')), [s, await sagt(page)]);
     }
     // Verstummt und „Erneut versuchen“; beim eigenen Server kommt die Frage, „Nicht laden“ heißt: vom Gerät
     await page.evaluate(() => { const E = window.SbkimEmbedding, r = E.reload; window.__reload = 0; E.reload = (...a) => { window.__reload++; return r.apply(E, a); }; });
     st = { serverDa: true, immerStumm: true }; await page.fill('#bibSuche', ''); await einlesen(page, 'Zweiter Brief', BRIEF); await zustand(page, 'fehler'); await page.evaluate(() => { window.__reload = 0; }); st = { serverDa: true };
     await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); const frage = await page.waitForSelector('.dlg', { timeout: 1200 }).then(() => true, () => false); if (frage) await page.click('.dlg button:text("Nicht laden")', { timeout: 4000 }).catch(() => {});
-    ok('O: ' + name + ', verstummt: ' + (erst === 'da' ? '„Nicht laden“' : '„Erneut versuchen“') + ' lädt vom Gerät, geholt wird nichts, und es geht weiter', frage === (erst === 'da') && await allesDrin(page) && !z.geholt.length && await quelle(page) === soll, [frage, await sagt(page)]);
+    ok('O: ' + name + ', verstummt: ' + (erst === 'da' ? '„Nicht laden“' : '„Erneut versuchen“') + ' lädt vom Gerät, es geht keine Anfrage hinaus, und es geht weiter', frage === (erst === 'da') && await allesDrin(page) && !z.geholt.length && !z.gefragt && await quelle(page) === soll, [frage, await sagt(page)]);
     ok('O: … dabei bleibt der Weg gesperrt, der herunterladen dürfte (reload)', await page.evaluate(() => window.__reload) === 0, await page.evaluate(() => window.__reload)); await schluss('O ' + erst, page);
   }
+  // Nach dem Laden mit Zustimmung ist der Weg wieder zu: auch reload() holt nichts mehr
+  const w = await seite({ serverDa: true }); await einlesen(w, 'Brief', BRIEF); await an(w); await allesDrin(w); await w.evaluate(() => caches.delete('transformers-cache')); neuZaehlen(); const rl = await w.evaluate(() => window.SbkimEmbedding.reload().then(() => 'geladen', e => e.code));
+  ok('O: nach dem Laden mit Zustimmung holt auch reload() nichts mehr', rl === 'modell_nicht_auf_dem_geraet' && !z.geholt.length && !z.gefragt, [rl, await sagt(w)]); await schluss('O zu', w);
+  // Bringt eine Hülle ein Modul 03 mit, das „nurVomGeraet“ nicht kennt, hält die App allein dicht (die kleine Anfrage nach config.json bleibt dann)
+  const ALT = () => { let m; Object.defineProperty(window, 'SbkimEmbedding', { configurable: true, get: () => m, set: v => { const i = v.init; v.init = o => { const p = Object.assign({}, o); delete p.nurVomGeraet; return i(p); }; m = v; } }); };
+  for (const erst of ['weg', 'da']) { const a = await seite(erst === 'da' ? { serverDa: true } : {}, ALT), soll = erst === 'da' ? 'local' : 'remote'; await einlesen(a, 'Brief', BRIEF); await an(a); await allesDrin(a);
+    st = { serverDa: true }; await neuLaden(a); await zustand(a, 'bereit'); const s = await suchen(a, 'Kündigung');
+    ok('O: Modul ohne „nurVomGeraet“, Kopie ' + (erst === 'da' ? 'vom eigenen Server' : 'von Hugging Face') + ': genau diese wird genommen, geholt wird nichts', s.bed.join() === 'Brief' && !z.geholt.length && await quelle(a) === soll, [s, await sagt(a)]);
+    if (erst === 'da') { await a.fill('#bibSuche', ''); await neuLaden(a); await zustand(a, 'bereit'); await a.evaluate(async u => (await caches.open('transformers-cache')).delete(u), EIGEN + 'tokenizer.json'); await suchen(a, 'Kündigung', '#dokGitter [data-bed-fehler]');
+      ok('O: Modul ohne „nurVomGeraet“, eine Datei fehlt: es wird gesagt, geholt wird nichts', !z.laden && !z.geholt.length && /nicht mehr auf dem Gerät/.test(await textVon(a, '#dokGitter [data-bed-fehler]')), await sagt(a)); } await schluss('O alt ' + erst, a); }
   // Unvollständige Kopie: eine Datei fehlt
   const page = await seite({ serverDa: true }); await einlesen(page, 'Brief', BRIEF); await an(page); await allesDrin(page); await neuLaden(page); await zustand(page, 'bereit');
   await page.evaluate(async u => (await caches.open('transformers-cache')).delete(u), EIGEN + 'tokenizer.json'); await suchen(page, 'Kündigung', '#dokGitter [data-bed-fehler]');
@@ -254,6 +265,17 @@ await teil('O', async () => {
   // „Im Netz antworten“ rechnet auch: ohne Modell auf dem Gerät lädt es nichts
   const n = await page.evaluate(async () => { window.SbkimRendezvous = { _meta: { network: 'eigen' }, configure() {}, enableAnswering: async () => ({ ok: true }), disableAnswering() {}, connectAndAnnounce: async () => ({ ok: true }) }; window.SbkimMatch = window.SbkimMatch || { setLocalCorpus() {}, queryLocal: async () => [] }; const r = await window.WFPNetz.an({}); return [r.ok, r.grund]; });
   ok('O: „Im Netz antworten“ holt das Modell auch nicht ungefragt', n[0] === false && /nicht auf dem Gerät/.test(n[1]) && !z.laden && !z.geholt.length, [n, await sagt(page)]); await schluss('O unvollständig', page);
+  // Vollständig da, lässt sich aber nicht starten: nie von selbst neu laden, erst fragen
+  const k = await seite({ serverDa: true }); await einlesen(k, 'Brief', BRIEF); await an(k); await allesDrin(k); const kaputt = { serverDa: true, kaputt: 'eigen' };
+  st = kaputt; await neuLaden(k); await zustand(k, 'bereit'); await suchen(k, 'Kündigung', '#dokGitter [data-bed-fehler]');
+  ok('O: kaputte Kopie: es wird gesagt, geholt und gefragt wird nichts', /nicht mehr auf dem Gerät/.test(await textVon(k, '#dokGitter [data-bed-fehler]')) && !z.geholt.length && !z.gefragt && !(await k.$('.dlg')), await sagt(k));
+  const erneut = async knopf => { await tippe(k, '#bedeutungLeiste [data-bed-nochmal]'); const da = await k.waitForSelector('.dlg', { timeout: 5000 }).then(() => true, () => false); await k.click('.dlg button:text("' + knopf + '")', { timeout: 4000 }).catch(() => {}); return da; };
+  const f1 = await erneut('Nicht laden'); await k.waitForTimeout(900); ok('O: … „Nicht laden“: weiterhin geht nichts hinaus', f1 && !z.geholt.length && !z.gefragt && (await lage(k)).zustand === 'fehler', await sagt(k));
+  const f2 = await erneut('Neu laden'); ok('O: … „Neu laden“ holt es, und die Suche geht wieder', f2 && await allesDrin(k) && z.geholt.length === 4 && z.geholt.every(u => u.startsWith(HF)) && (await suchen(k, 'Kündigung')).bed.join() === 'Brief', await sagt(k));
+  await k.fill('#bibSuche', ''); await neuLaden(k); await zustand(k, 'bereit'); const s2 = await suchen(k, 'Kündigung'); ok('O: … beim nächsten Öffnen gilt von selbst die heile Kopie', s2.bed.join() === 'Brief' && !z.geholt.length && !z.gefragt && !(await k.$('.dlg')) && await quelle(k) === 'remote', [s2, await sagt(k)]);
+  await schluss('O kaputt', k);
+  const nurConfig = await seite({ kaputt: 'eigen' }, () => { window.SBKIM_MODEL_ROOT = '/ordner/'; }); await einlesen(nurConfig, 'Brief', BRIEF); await nurConfig.evaluate(() => { window.__wfpdf.EINST.bedeutung = true; return window.__wfpdf.bedeutung.bedeutungStarten({ einordnen: false }); }); await zustand(nurConfig, 'fehler');
+  ok('O: im Ordner der Hülle liegt nur config.json: wie „Modell fehlt“, geholt wird nichts aus dem Netz', /nicht mehr auf dem Gerät/.test((await lage(nurConfig)).leiste) && !z.geholt.length && !z.gefragt && !z.netz.some(u => /huggingface|family-projekt/.test(u)), await sagt(nurConfig)); await schluss('O nur config', nurConfig);
   // Der freigegebene Ordner einer Hülle ist weg
   const o = await seite({}, () => { if (!window.SBKIM_MODEL_ROOT) window.SBKIM_MODEL_ROOT = localStorage.getItem('probe_ordner') || '/ordner/'; }); await einlesen(o, 'Brief', BRIEF); await an(o); await allesDrin(o); const zuerst = await quelle(o);
   await suchen(o, 'Kündigung'); await o.evaluate(async () => { localStorage.setItem('probe_ordner', '/weg/'); await caches.delete('transformers-cache'); }); neuZaehlen(); await neuLaden(o); await o.waitForTimeout(900); const l = await lage(o);

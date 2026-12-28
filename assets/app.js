@@ -490,7 +490,7 @@
       document.head.appendChild(el);
     });
   }
-  /* Modul 03 (Sage f172cde5) hat eigene Fristen in Wachzeit: Antwortet der Rechenteil nicht, fragt es einmal nach, beendet ihn und lädt beim nächsten Aufruf frisch,
+  /* Modul 03 (Sage a38e3f20) hat eigene Fristen in Wachzeit: Antwortet der Rechenteil nicht, fragt es einmal nach, beendet ihn und lädt beim nächsten Aufruf frisch,
      aber nur, was schon auf dem Gerät liegt. Die App stellt die Fristen nur ein (Bauregel § 10: 20 s je Abschnitt; ist das Gerät gemessen, das Zehnfache davon) und
      startet nie selbst einen zweiten Rechenteil daneben. */
   const jeAbschnitt = () => Math.round(BD.jeAbschnitt(BED.msStueck));
@@ -501,7 +501,19 @@
     try { await BD.wachFrist(laden(), BD.FRIST.laden * 1.2, { lebt: () => { const k = kam; kam = false; return k; } }); }
     finally { window.removeEventListener('sbkim:embedding-progress', ruf); }
   }
-  const modellInit = () => mitFortschritt(() => window.SbkimEmbedding.init(fristen()));
+  /* erlaubt: Der Nutzer hat dem Download gerade zugestimmt. Sonst (und nach jedem geglückten Laden wieder) gilt nurVomGeraet: Modul 03 lädt nur eine vollständige Kopie
+     vom Gerät, fragt keinen Server, und auch reload() lädt nichts herunter. neu: den alten Rechenteil verwerfen. */
+  async function modellInit(erlaubt, neu) {
+    const E = window.SbkimEmbedding, o = Object.assign(fristen(), { nurVomGeraet: !erlaubt });
+    try {
+      await mitFortschritt(() => { const p = E.init(o); if (!neu || !E.reload) return p; p.catch(() => {}); return E.reload(); });
+      if (erlaubt) await E.init(Object.assign(fristen(), { nurVomGeraet: true }));
+    } catch (e) {
+      // Es liegt etwas da, lässt sich aber nicht starten (kaputte Kopie, im Ordner der Hülle nur config.json): wie „fehlt“, also erst fragen, dann laden
+      if (!erlaubt && e && !e.code && !e.stumm && e.name === 'ModelLoadError' && !/transformers\.js-Bibliothek/.test(String(e.message))) throw modellFehlt();
+      throw e;
+    }
+  }
   window.WFP.modellBereit = () => modellBereit();   // für netz.js: nie ungefragt aus dem Netz
   const modellFehlt = () => Object.assign(new Error('Modell liegt nicht auf dem Gerät'), { code: 'modell_nicht_auf_dem_geraet' });
   const verstummt = e => !!e && (e.stumm || e.code === 'zeitueberschreitung' || e.code === 'rechenteil_ausgefallen');
@@ -525,7 +537,7 @@
         catch (e) {
           if (BED.zustand === 'aus' || versuch++) throw e;
           if (verstummt(e)) { BED.neustart = true; bedeutungZeichnen(); }
-          if (e.stumm && window.SbkimEmbedding.reload) { await quelleSetzen(false); await mitFortschritt(() => window.SbkimEmbedding.reload()); }
+          if (e.stumm && window.SbkimEmbedding.reload) { await quelleSetzen(false); await modellInit(false, true); }
         }
       }
     } finally { if (BED.neustart) { BED.neustart = false; bedeutungZeichnen(); } }
@@ -543,7 +555,7 @@
   async function bedErneutLauf() {
     if (BED.fehlerArt === 'angehalten') { _erneut = null; return bedeutungStarten({ einordnen: false }); }   // wie beim Öffnen
     let erlaubt = false; const da = await modellDa(), E = window.SbkimEmbedding, ausOrdner = BED.fehlerArt === 'stumm' && !BED.ohneOrdner && !!(E && E.getModelSource && E.getModelSource() === 'local');
-    if (BED.modellTot && (!da || ausOrdner)) {
+    if (BED.modellTot && (!da || ausOrdner || BED.fehlerArt === 'fehlt')) {
       const ja = await frage('Das Sprachmodell antwortet nicht', '<p>' + h('Das Modell auf dem Gerät antwortet nicht. Neu aus dem Netz laden (rund 135 MB)?') + '</p>', 'Neu laden', 'Nicht laden');
       if (!ja && !da) return; erlaubt = ja; if (ja && ausOrdner) BED.ohneOrdner = true;   // dann nicht wieder dieselbe Kopie
     }
@@ -557,7 +569,7 @@
   async function modulLaden() {
     // Sprachmodell vom eigenen Server (Klaus 2026-10-13), außer auf dem Gerät liegt schon eine vollständige Kopie der anderen Quelle
     const q = await modellQuelle(); window.SBKIM_MODEL_ROOT = q !== null ? q : BED.ohneOrdner ? '' : wurzel();   // Antwortet der eigene Server nicht, nimmt Modul 03 Hugging Face
-    if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=4');
+    if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=5');
     if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=2');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
   }
@@ -684,10 +696,10 @@
     }
     const lauf = BED._lauf = (async () => {
       const neu = BED.modellTot; await modulLaden();
-      /* Beim Öffnen reicht, was gespeichert ist; geladen wird das Modell beim ersten Rechnen (modellBereit). Nach einem Ausfall: reload() darf herunterladen, also nur
-         mit Zustimmung oder wenn der alte Rechenteil noch hängt (dann liegt eine vollständige Kopie da). Sonst init(): Nach einem Ausfall bleibt Modul 03 dabei am Gerät. */
+      /* Beim Öffnen reicht, was gespeichert ist; geladen wird das Modell beim ersten Rechnen (modellBereit). Den alten Rechenteil
+         verwirft reload(): mit Zustimmung (nur so lädt Modul 03 nach einem Ausfall herunter) oder wenn er noch hängt. */
       const laden = neu || einordnen || netzAn(); if (laden) await quelleSetzen(erlaubt);
-      if (neu && window.SbkimEmbedding.reload && (erlaubt || BED.haengt)) await mitFortschritt(() => window.SbkimEmbedding.reload()); else if (laden) await modellInit();
+      if (laden) await modellInit(erlaubt, neu && (erlaubt || BED.haengt));
       if (BED._lauf !== lauf) return;
       if (!BED.msStueck && EINST.bedMsStueck) { BED.msStueck = EINST.bedMsStueck; BED.gemessen = 32; }
       BED.modellTot = false; BED.speicherVoll = false; BED.gescheitert.clear(); BED.modell = BD.kennung(window.SbkimEmbedding); BED.dim = BD.laenge(window.SbkimEmbedding);

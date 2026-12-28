@@ -33,21 +33,24 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 - ⚠ **`SBKIM_SIEGEL_WIZ` nie `sampleContent` geben** (`siegel-inhalt.js`): Modul 16b rechnete den öffentlichen Vektor sonst aus Inhalten.
 - **Schneller öffnen:** Die Karten suchten ihr Dokument je Karte in der ganzen Liste (`bildbeschreibung.js`, `stapel.js`), und sortiert wurde mit `localeCompare` je Paar. ⚠ Wer beim Kartenzeichnen etwas nachschlägt, geht die Liste einmal durch. 2800 Dokumente im
   Behälter rund 1,07 s → 0,72 s (drei Läufe je Stand). Anlass: `tests/suche-frist.mjs` M war auf dem GitHub-Rechner rot (1158 und 1198 ms, Grenze 1 s); die Grenze ist unverändert.
-- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `app.js?v=100`, `netz.js?v=4`, `sprache-texte.js?v=71`, `stapel.js?v=6`, `bildbeschreibung.js?v=6`. Probe `tests/netz.mjs` (57 grün; Teil C mit den echten Modulen und einem
+- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `app.js?v=100`, `netz.js?v=4`, `sprache-texte.js?v=71`, `stapel.js?v=6`, `bildbeschreibung.js?v=6`, `03_embedding.js?v=5`. Probe `tests/netz.mjs` (57 grün; Teil C mit den echten Modulen und einem
   Relais im Speicher) · Gegenprobe `node tests/gegenprobe_netz.mjs` (24 Fälle). ⚠ Echtes Relais und Tablet nicht gemessen.
 
 ## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)
 
 ⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`** (main `35486fbb`, Prüfablauf (a)–(f) in § 7; dieselbe in Mein-Rezeptbuch `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`). Anlass: Verstummte der Rechenteil des Sprachmodells (Worker), warteten Einordnen und Suche für immer, und
 die App zeigte weiter „bereit“.
-- **Modul 03** byte-gleich aus Sage (main `f172cde5`), mit eigenen Fristen in Wachzeit, `reload()`, `getModelInfo()` und Fehler-Codes. ⚠ **Die App startet nie selbst einen Rechenteil**: sie stellt die Fristen ein (`fristen`, `BD.FRIST`: 20 s je Abschnitt; ist das Gerät
+- **Modul 03** byte-gleich aus Sage (seit 1.2.22 main `a38e3f20`, sha256 `f5d632a5…`), mit eigenen Fristen in Wachzeit, `reload()`, `getModelInfo()` und Fehler-Codes. ⚠ **Die App startet nie selbst einen Rechenteil**: sie stellt die Fristen ein (`fristen`, `BD.FRIST`: 20 s je Abschnitt; ist das Gerät
   gemessen, das Zehnfache davon; mindestens 20 s je Aufruf, dann 5 s Nachfrage). Das Modul beendet den stummen und lädt beim nächsten Aufruf frisch, nur vom Gerät.
 - **`rechnen`** wiederholt dieselbe Arbeit EINMAL (eine abgebrochene Suche wiederholt das Modul nicht), dazu ein Rückhalt der App für Module ohne eigene Fristen. Danach `modellTot`: Zustand `fehler`, Meldung mit „↻ Erneut versuchen“ in der
   Leiste und unter den Worttreffern, nie „bereit“. Beim Einordnen mit Zahl („n von m Dokumenten konnten nicht eingeordnet werden“).
 - **Suche: 30 s Wachzeit**, dann steht eine Meldung da (`[data-bed-dauert]`); kommt das Ergebnis doch noch, ersetzt es sie. Das Einordnen insgesamt, das Lesen und der Download haben keine Grenze, nur ein Stillstand.
 - **Quelle des Modells** (`modellQuelle`, `quelleSetzen`): Es gibt zwei Kopien, vom eigenen Server und von Hugging Face. Modul 03 fragt immer zuerst die Wurzel in `SBKIM_MODEL_ROOT`. ⚠ **Vor jedem Laden wird sie auf die Quelle gesetzt, deren vier
   Dateien vollständig auf dem Gerät liegen** (`''` = Hugging Face); sonst lüde es rund 135 MB neu, obwohl die andere Kopie da ist. Ohne Zustimmung geht es nur über `init`; `reload()` darf herunterladen und läuft nur mit Zustimmung oder wenn der alte Rechenteil
-  noch hängt. „Im Netz antworten“ geht über `WFP.modellBereit`. ⚠ Offen in Modul 03: Lässt sich eine vollständige Kopie vom eigenen Server nicht starten, weicht es von selbst auf Hugging Face aus und lädt; und vor dem Vorrat fragt es den Server nach `config.json`.
+  noch hängt. „Im Netz antworten“ geht über `WFP.modellBereit`.
+  **Seit 1.2.22** lädt die App ohne Zustimmung nur mit `init({ nurVomGeraet: true })` (`modellInit`): Modul 03 fragt dann keinen Server, probiert jede vollständige Kopie der Reihe nach und lädt auch über `reload()` nichts herunter. Nach dem Laden mit Zustimmung gilt
+  das sofort wieder. Lässt sich eine Kopie nicht starten (kaputt, im Ordner der Hülle nur `config.json`), gilt sie als fehlend: erst die Frage, dann der Download. Der eigene Schutz bleibt für Hüllen mit einem älteren Modul 03. ⚠ Eine Hülle, die nicht unter
+  `localhost` läuft und das Modell selbst mitliefert (Windows: `tauri.localhost`), erkennt Modul 03 nicht als mitgeliefert.
 - **Gesperrte Ablage ist kein Fehler** (`ablage`, `ablageGesperrt`): Der Tresor der Pro-App lässt Aufrufe während der Sperre offen oder wirft `VAULT_RECOVERY_REQUIRED`. Dann steht ein ruhiger Hinweis da, nach dem Entsperren geht es von selbst weiter, nichts wird neu gerechnet,
   „Abbrechen“ wirkt. Eine Hülle kann es mit `WFP.speicherGesperrt()` (`true` = gesperrt) selbst sagen. Hängt eine fremde Ablage ohne diese Angabe wirklich, steht derselbe Hinweis da.
   Seit 1.2.22: Auch wenn das Lesen der PDF oder des Seitentexts hängt, steht er nach rund 30 s da; beim Öffnen trägt er „Abbrechen“ (`BED.ladeHalt`, danach „Angehalten: …“ mit „Erneut versuchen“, kein Fehler).
@@ -59,8 +62,8 @@ die App zeigte weiter „bereit“.
 - **Scheitert nur ein Dokument**, wird es ausgelassen und gezählt (`BED.gescheitert`), mit „Erneut versuchen“. **Speicher voll oder hängt** (`vekSichern`): Hinweis, weiter im Arbeitsspeicher. Auch Seitentext, der sich nicht speichern lässt, zählt.
 - **Abweichung von der Regel, benannt:** Der Fingerabdruck bleibt der bisherige (FNV-1a je Dokument, nicht SHA-256 je Eintrag), sonst würde der ganze Bestand neu gerechnet. Kein Riegel für eine fremd angelegte Datenbank ohne Tabelle: unsere
   Vektoren liegen in der Datenbank der App selbst.
-- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`, `stapel.js?v=5`. Probe `tests/suche-frist.mjs` (in `npm test`, 125 grün; echtes Modul 03, gestellt ist die Bibliothek
-  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (64 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`, `stapel.js?v=5`. Probe `tests/suche-frist.mjs` (in `npm test`, 133 grün; echtes Modul 03, gestellt ist die Bibliothek
+  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (68 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
 
 ## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
 

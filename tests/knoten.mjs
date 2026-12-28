@@ -22,7 +22,7 @@ console.log('Workfloh PDF — SBKIM-Knoten');
 const PIN = {
   'sbkim/01_storage.js': '5a5a4bf64dfcc107da7ed70fb755d7db5cce7d80e963b3e2fbc2004537747820',
   'sbkim/02_spore.js': '0cbf0664e2a79f1301c03e52f7ac0030d4b2961f03b97b38e8634827a52353c5',
-  'vendor/sbkim/03_embedding.js': '1293977faa92a0b87f91ac8e448c7cbe0de3d4744a89c75e56a2482c7e922078',
+  'vendor/sbkim/03_embedding.js': 'f5d632a551c3563cad0422e11decc6a29de2de5d7df13d580f0519104fcccd84',
   'vendor/sbkim/04_match.js': 'dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927',
   'sbkim/05_anastomose.js': '865cfd97ce64ec40586fff8b1d6496d5f608a79b14650dc111c54ad1d28e44ca',
   'sbkim/05b_nostr_relay.js': '37eee5b196b3efad57131edd1cc3c0ee23acb97b5ca40740d6a0771db4b4a421',
