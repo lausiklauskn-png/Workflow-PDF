@@ -54,20 +54,39 @@
     clearTimeout(_tt); _tt = setTimeout(() => t.classList.remove('an'), aktion ? 7000 : 4200);
   }
   function hops() { const f = $('floh'); f.classList.remove('hopst'); void f.offsetWidth; f.classList.add('hopst'); }
-  function dialog(html, onMount) {
+  /* Neues Aussehen (1.2.26, Maßstab Workflow PDF Pro): Titel und ✕ stehen fest oben, die Knöpfe fest unten, dazwischen rollt der Inhalt. Erklärtexte in
+     [data-fe-info] liegen hinter ⓘ neben dem Titel. ✕ tut dasselbe wie der Knopf zum Schließen. Umgestellt werden nur Knoten, die schon da sind. */
+  let _feNr = 0;
+  function fensterBauen(d, zu, ohneX) {
+    const teil = k => { const e = document.createElement('div'); e.className = k; return e; }, kopf = teil('fe-kopf'), rumpf = teil('fe-rumpf'), h2 = d.querySelector('h2');
+    rumpf.append(...[...d.childNodes].filter(n => n !== h2)); kopf.append(h2); h2.id = 'feTitel' + (++_feNr); d.setAttribute('aria-labelledby', h2.id); d.classList.add('fenster');
+    const info = rumpf.querySelector('[data-fe-info]'), knopf = (k, wort) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fe-rund ' + k; b.setAttribute('aria-label', wort); b.title = wort; kopf.append(b); return b; };
+    if (info) {
+      info.classList.add('fe-info'); info.hidden = true; info.id = 'feInfo' + _feNr; rumpf.prepend(info); const i = knopf('fe-i', 'Erklärung'); i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
+      i.setAttribute('aria-controls', info.id); i.setAttribute('aria-expanded', 'false'); i.onclick = () => { info.hidden = !info.hidden; i.setAttribute('aria-expanded', String(!info.hidden)); if (!info.hidden) rumpf.scrollTop = 0; };
+    }
+    const ende = rumpf.querySelector('[data-x],[data-n],[data-abbruch],[data-hinok]');
+    if (!ohneX) { const x = knopf('fe-zu', 'Schließen'); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'; x.onclick = () => { if (ende && ende.isConnected && !ende.disabled) ende.click(); else zu(); }; }
+    d.append(kopf, rumpf); let fuss = ende && ende.closest('.zeile');
+    if (fuss) { if (fuss !== rumpf.lastElementChild) { fuss = teil('zeile'); fuss.append(ende); } fuss.classList.add('fe-fuss'); d.append(fuss); }
+  }
+  // art: 'fenster' = neues Aussehen, 'lauf' = dasselbe ohne ✕ (Fortschritt)
+  function dialog(html, onMount, art) {
     const g = document.createElement('div'); g.className = 'dlg-grund';
     g.innerHTML = '<div class="dlg" role="dialog" aria-modal="true">' + html + '</div>';
     g.addEventListener('click', e => { if (e.target === g) zu(); });
     const zu = () => { g.remove(); document.removeEventListener('keydown', esc); };
     const esc = e => { if (e.key === 'Escape') zu(); };
     document.addEventListener('keydown', esc);
+    if (art) fensterBauen(g.firstElementChild, () => zu(), art === 'lauf');
     $('modals').appendChild(g);
     if (onMount) onMount(g.querySelector('.dlg'), zu);
     return zu;
   }
+  const fensterDialog = (html, onMount) => dialog(html, onMount, 'fenster');
   function frage(titel, text, ja, nein) {
     return new Promise(res => {
-      dialog(`<h2>${h(titel)}</h2><div>${text}</div><div class="zeile"><button class="knopf" data-n>${h(nein || 'Abbrechen')}</button><button class="knopf rot" data-j>${h(ja || 'OK')}</button></div>`,
+      fensterDialog(`<h2>${h(titel)}</h2><div>${text}</div><div class="zeile"><button class="knopf" data-n>${h(nein || 'Abbrechen')}</button><button class="knopf rot" data-j>${h(ja || 'OK')}</button></div>`,
         (d, zu) => { d.querySelector('[data-j]').onclick = () => { zu(); res(true); }; d.querySelector('[data-n]').onclick = () => { zu(); res(false); }; d.querySelector('[data-j]').focus(); });
     });
   }
@@ -91,7 +110,7 @@
   }
   function eingabe(titel, label, wert) {
     return new Promise(res => {
-      dialog(`<h2>${h(titel)}</h2><label>${h(label)}</label><input type="text" data-e value="${h(wert || '')}"><div class="zeile"><button class="knopf" data-n>Abbrechen</button><button class="knopf rot" data-j>OK</button></div>`,
+      fensterDialog(`<h2>${h(titel)}</h2><label>${h(label)}</label><input type="text" data-e value="${h(wert || '')}"><div class="zeile"><button class="knopf" data-n>Abbrechen</button><button class="knopf rot" data-j>OK</button></div>`,
         (d, zu) => {
           const i = d.querySelector('[data-e]'); i.focus(); i.select();
           const ok = () => { const v = i.value.trim(); zu(); res(v || null); };
@@ -105,7 +124,7 @@
     dialog(`<h2 class="fb-kopf"><span class="dreher" aria-hidden="true"></span>${h(titel)}</h2><div class="fortschritt"><i></i></div><p class="hinweis" data-t>…</p>${abbrechen ? '<div class="zeile"><button class="knopf" data-abbruch>⏹ Abbrechen</button></div>' : ''}`, (d, zu) => {
       zuF = zu; el = d.querySelector('.fortschritt i'); tx = d.querySelector('[data-t]');
       const ab = d.querySelector('[data-abbruch]'); if (ab) ab.onclick = () => { ab.disabled = true; ab.textContent = 'Wird nach dieser Seite angehalten …'; abbrechen(); };
-    });
+    }, 'lauf');
     // Wartet die App auf etwas Langes (KI-Antwort), kriecht der Balken Richtung „bis",
     // läuft ein Streifen darüber und die Sekunden zählen mit — sonst sieht es aus wie stehengeblieben.
     let uhr = null;
@@ -3030,7 +3049,7 @@
     const namen = {};
     if (mehrere) for (const id of ids) { try { const d = S.doc && S.doc.id === id ? S.doc : await DB.get('docs', id); namen[id] = d && d.name; } catch (_) {} }
     const a = ER.ANBIETER[EINST.anbieter];
-    dialog(`<h2>🤖 Formularfelder erkennen</h2>
+    fensterDialog(`<h2>🤖 Formularfelder erkennen</h2>
       ${mehrere ? `<p><b>In welchen Dokumenten?</b> Tippe die an, die erkannt werden sollen${wegAus('kiErkennen') ? '.' : ' — nur diese gehen an die KI.'} <button class="knopf klein" data-alle>Alle</button></p><div class="erk-liste">${ids.map(id => `<label class="erk-dok"><input type="checkbox" data-dok="${h(id)}"> ${nm(namen[id] || id)}</label>`).join('')}</div><p class="hinweis" data-zahl>Noch kein Dokument gewählt.</p>` : ''}
       <p>Erkannte Felder sind <b>Vorschläge</b>: sie erscheinen orange gestrichelt, bis du sie prüfst. Noch nicht geprüfte Vorschläge aus einem früheren Durchgang werden dabei ersetzt.</p>
       <button class="wahl" data-off><b>🔍 Ohne Internet erkennen</b><span>Findet Linien, Eingabe-Rahmen, graue Eingabeflächen und Kästchen im Seitenbild. Bei digitalen PDFs kommt die Beschriftung aus dem Text daneben.</span></button>
@@ -3097,7 +3116,7 @@
     if (offenesDok) { S.modus = 'bearbeiten'; zeichneModus(); }
     fb.zu();
     if (offenesDok) await speichernJetzt(); else ladeBibliothek();
-    if (fehler.length) dialog(`<h2>Hinweise zur Erkennung</h2><ul>${fehler.map(x => '<li>' + h(x) + '</li>').join('')}</ul><p class="hinweis">Was offline gefunden wurde, ist trotzdem eingetragen.</p><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
+    if (fehler.length) fensterDialog(`<h2>Hinweise zur Erkennung</h2><ul>${fehler.map(x => '<li>' + h(x) + '</li>').join('')}</ul><p class="hinweis">Was offline gefunden wurde, ist trotzdem eingetragen.</p><div class="zeile"><button class="knopf rot" data-x>OK</button></div>`, (d, zu) => d.querySelector('[data-x]').onclick = zu);
     toast(gesamt ? `🤖 ${gesamt} Feld${gesamt === 1 ? '' : 'er'} vorgeschlagen — bitte prüfen` : 'Keine neuen Felder gefunden. Felder lassen sich von Hand setzen.');
     if (gesamt) hops();
   }
@@ -3578,8 +3597,8 @@
   }
   function uebersetzenStart() {
     const quellen = S.ordner.filter(o => S.docs.some(d => d.folderId === o.id && !d.uebersetzung));
-    dialog(`<h2>🌐 Übersetzen</h2>
-      <p>Ein eigener Bereich: die Originale kommen in einen eigenen, frei benannten Ordner (z. B. „Handbücher", „Verträge"), die Übersetzungen in eigene Ordner je Sprache. Nichts mischt sich mit deinen bearbeiteten Formularen, und das Original bleibt unberührt.</p>
+    fensterDialog(`<h2>🌐 Übersetzen</h2>
+      <div data-fe-info><p>Ein eigener Bereich: die Originale kommen in einen eigenen, frei benannten Ordner (z. B. „Handbücher", „Verträge"), die Übersetzungen in eigene Ordner je Sprache. Nichts mischt sich mit deinen bearbeiteten Formularen, und das Original bleibt unberührt.</p></div>
       <button class="wahl" data-uo><b>🗂️ Ordner vom Gerät übersetzen</b><span>Alle PDFs eines Ordners, beliebig viele Seiten. Jede Seite wird einzeln übersetzt und sofort gespeichert.</span></button>
       <button class="wahl" data-ud><b>📄 Einzelne PDFs oder Bilder übersetzen</b><span>Eine oder mehrere PDF-Dateien oder Fotos (JPG, PNG) wählen. Bei Fotos wird das Blatt gesucht und auf A4 gerade gezogen.</span></button>
       <button class="wahl" data-ubsp><b>📘 Beispiele zum Ausprobieren</b><span>Das Benutzerhandbuch dieser App (14 Seiten mit Bildern, Tabellen, Kästen, Querformat und einer gescannten Seite) und ein erfundenes Amtsformular. Übersetzen testen, ohne eigene Dokumente zu nehmen. Sie landen im Ordner „Beispiele".</span></button>
@@ -3676,7 +3695,7 @@
  const chromeKnopf = () => teilenWeg() ? '🌐 Mit Browser öffnen zum Übersetzen' : '🌐 In Chrome öffnen';
   // Der Weg, der am Tablet trägt (Klaus: „das Kopieren funktioniert"): kopieren + einfügen.
   function chromeHinweis(url, kopiert) {
-    dialog(`<h2>In Chrome öffnen</h2><p data-chromehinweis>${kopiert ? '✅ Die Adresse liegt in der Zwischenablage. ' : ''}So geht es: 1. Chrome öffnen · 2. oben in die Adresszeile tippen · 3. lange drücken und „Einfügen" · 4. öffnen. Die Dokumente sind dort da, der Übersetzer öffnet sich von selbst.</p>
+    fensterDialog(`<h2>In Chrome öffnen</h2><p data-chromehinweis>${kopiert ? '✅ Die Adresse liegt in der Zwischenablage. ' : ''}So geht es: 1. Chrome öffnen · 2. oben in die Adresszeile tippen · 3. lange drücken und „Einfügen" · 4. öffnen. Die Dokumente sind dort da, der Übersetzer öffnet sich von selbst.</p>
       <p class="hinweis">Direkt hinüberspringen geht aus der installierten App nicht: Android schickt jede Adresse dieser App an die App zurück.</p>
       <input readonly data-adr style="width:100%;font-size:12px;padding:6px;border:1px solid #bbb;border-radius:6px">
       <div class="zeile"><button class="knopf" data-kopie>📋 Nochmal kopieren</button><button class="knopf rot" data-hinok>OK</button></div>`, (d, zu) => {
@@ -3859,13 +3878,12 @@
     const vonVorgabe = ersetzt.length && UE.SPRACHEN[ersetzt[0].sprache] ? ersetzt[0].sprache : UE.sprachCode(opt.von) || EINST.ueVon;
     if (!docs.length) return toast('⚠️ „' + (ohneOriginal[0] ? ohneOriginal[0].name : '') + '" ist selbst eine Übersetzung, und ihr Original liegt nicht mehr hier. Eine Übersetzung noch einmal zu übersetzen mischt beide Sprachen — bitte das Original einlesen und das übersetzen.');
     const mehrere = docs.length > 1; const a = ER.ANBIETER[EINST.anbieter];
-    dialog(`<h2>🌐 Übersetzen</h2>${opt.chromeTab && !wegAus('chrome') ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nachVorgabe] || '')}. Das Ergebnis wird ein PDF wie in der App und liegt in der Bibliothek.</p>` : ''}
-      <p class="hinweis">Jede Seite wird auf derselben Seite übersetzt: Bilder, Grafiken und Aufbau des Originals bleiben, nur der Text wird an seiner Stelle ersetzt — in der Farbe des Originals. Gescannte Seiten liest die Texterkennung (OCR) auf dem Gerät. Seitenumbrüche bleiben, das Original bleibt unberührt. Die Ergebnisse kommen in eigene Ordner je Sprache („… · RU"), getrennt von den Originalen; alle Ordner lassen sich umbenennen.</p>
+    fensterDialog(`<h2>🌐 Übersetzen</h2>${opt.chromeTab && !wegAus('chrome') ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nachVorgabe] || '')}. Das Ergebnis wird ein PDF wie in der App und liegt in der Bibliothek.</p>` : ''}
+      <div data-fe-info><p class="hinweis">Jede Seite wird auf derselben Seite übersetzt: Bilder, Grafiken und Aufbau des Originals bleiben, nur der Text wird an seiner Stelle ersetzt — in der Farbe des Originals. Gescannte Seiten liest die Texterkennung (OCR) auf dem Gerät. Seitenumbrüche bleiben, das Original bleibt unberührt. Die Ergebnisse kommen in eigene Ordner je Sprache („… · RU"), getrennt von den Originalen; alle Ordner lassen sich umbenennen.</p><p class="hinweis">Formular zum Ausfüllen (z. B. vom Amt)? Die Rahmen zum Ausfüllen am besten <b>im Original</b> setzen („✏️ erst Felder setzen", oder „🔍 Felder erkennen") — dann kommen sie übersetzt an dieselbe Stelle mit. Nach dem Ausfüllen holt „⬇ PDF ausgeben → ↩ Einträge ins Original" die Einträge zurück.</p></div>
       ${ersetzt.length ? `<p class="hinweis" data-ersetzt style="background:#e8f0fe;padding:8px;border-radius:8px">${ersetzt.map(e => `„${nm(e.von)}" ist selbst eine Übersetzung — übersetzt wird ihr <b>Original</b> „${nm(e.nach)}" (${h(UE.SPRACHEN[e.sprache] || e.sprache)}). So entsteht sauberer Text statt zweier Sprachen übereinander.`).join('<br>')}</p>` : ''}
       ${ohneOriginal.length ? `<p class="hinweis" data-ohneoriginal>Weggelassen: ${ohneOriginal.map(d => '„' + nm(d.name) + '"').join(', ')} — selbst eine Übersetzung, das Original liegt nicht mehr hier.</p>` : ''}
       ${mehrere ? `<p><b>Welche Dokumente?</b> <button class="knopf klein" data-alle>Alle</button></p>` : ''}
       <div class="erk-liste">${docs.map((d, i) => `<label class="erk-dok"><input type="checkbox" data-dok="${h(d.id)}"${(opt.gewaehlt ? opt.gewaehlt.includes(d.id) : !mehrere || (alleGewaehlt && !d.uebersetzung)) ? ' checked' : ''}> ${nm(d.name)} <span class="hinweis">· ${d.pages.length} S.${d.uebersetzung ? ' · schon eine Übersetzung' : ''}${!d.uebersetzung ? ' · ' + (d.fields.filter(f => f.geprueft).length ? d.fields.filter(f => f.geprueft).length + ' Felder kommen übersetzt mit' : 'keine Felder') : ''}</span>${!d.uebersetzung && !d.fields.filter(f => f.geprueft).length ? ` <button class="knopf klein" data-feld="${h(d.id)}" title="Rahmen zum Ausfüllen (Text, Datum, Kästchen, Unterschrift) im Original setzen — sie kommen dann übersetzt mit">✏️ erst Felder setzen</button>` : ''}</label>`).join('')}</div>
-      <p class="hinweis">Formular zum Ausfüllen (z. B. vom Amt)? Die Rahmen zum Ausfüllen am besten <b>im Original</b> setzen („✏️ erst Felder setzen", oder „🔍 Felder erkennen") — dann kommen sie übersetzt an dieselbe Stelle mit. Nach dem Ausfüllen holt „⬇ PDF ausgeben → ↩ Einträge ins Original" die Einträge zurück.</p>
       <div class="ue-sprachen"><div><label>von</label>${sprachWahl('von', vonVorgabe)}</div><div class="ue-pfeil">→</div><div><label>nach</label>${sprachWahl('nach', nachVorgabe)}</div></div>
       ${opt.nach && !nachVon ? `<p class="hinweis" data-sprache-unbekannt>Nach „<span data-kein-ue>${h(String(opt.nach).slice(0, 40))}</span>“ kann die App nicht übersetzen. Bitte eine der drei Sprachen wählen.</p>` : ''}
       <label style="font-weight:400"><input type="checkbox" data-rueck${EINST.ueRueck !== false ? ' checked' : ''}> Gegenprobe: danach zurück in die Ausgangssprache übersetzen und daneben ablegen</label>
@@ -3991,7 +4009,7 @@
     const von = d.uebersetzung.nach, nach = d.uebersetzung.von;           // zurück: z. B. RU → DE
     const eintraege = d.fields.filter(f => f.type === 'check' ? f.value : String(f.value || '').trim()).length;
     const a = ER.ANBIETER[EINST.anbieter];
-    dialog(`<h2>↩ Einträge ins Original (${h(UE.SPRACHEN[nach])})</h2>
+    fensterDialog(`<h2>↩ Einträge ins Original (${h(UE.SPRACHEN[nach])})</h2>
       <p>Die <b>${eintraege}</b> Einträge aus „${nm(d.name)}" werden ins ${h(UE.NAME_DE[nach] || nach)}e übersetzt und in eine <b>Kopie</b> des Originals „${nm(src.name)}" eingesetzt — an dieselbe Stelle. Das Original und die Übersetzung bleiben unverändert.</p>
       <p class="hinweis">Datum, E-Mail, Internetadresse, Unterschrift und Kästchen werden übernommen, nicht übersetzt. Bitte die Einträge danach prüfen — Namen und Adressen bleiben in der Regel stehen, aber jede Übersetzung kann sich irren.</p>
       <button class="wahl" data-weg="browser"><b>📱 Übersetzer im Browser</b><span data-bstat>prüfe …</span></button>
@@ -4177,7 +4195,7 @@
     const zeichen = st.reduce((n, s) => n + s.zeichen, 0), tokE = st.reduce((n, s) => n + (s.tokenEin || 0), 0), tokA = st.reduce((n, s) => n + (s.tokenAus || 0), 0);
     const neuS = bericht.reduce((n, z) => n + (z.neu || 0), 0);
     window.__wfpdfBericht = { bericht, zeichen, tokE, tokA, ms: Date.now() - t0, speicherMB: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : null };
-    dialog(`<h2>🌐 Übersetzung ${abbruch ? 'angehalten' : bericht.some(z => z.teil) ? 'unvollständig — Teilergebnis liegt bereit' : bericht.some(z => z.ohneErgebnis) ? 'abgebrochen — noch nichts übersetzt' : 'fertig'}</h2>
+    fensterDialog(`<h2>🌐 Übersetzung ${abbruch ? 'angehalten' : bericht.some(z => z.teil) ? 'unvollständig — Teilergebnis liegt bereit' : bericht.some(z => z.ohneErgebnis) ? 'abgebrochen — noch nichts übersetzt' : 'fertig'}</h2>
       <ul>${bericht.map(z => `<li><b>${nm(z.name)}</b> · ${z.fertig != null ? z.fertig + ' von ' + z.seiten + ' Seiten' : ''}${z.neu ? ' · ' + (z.ms / z.neu / 1000).toFixed(1) + ' s je neu übersetzter Seite' : ''}${z.groesse ? ' · Ergebnis ' + (z.groesse >= 1048576 ? (z.groesse / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(z.groesse / 1024)) + ' KB') : ''}${z.ordner ? ' · liegt in „' + nm(z.ordner) + '"' : ''}${z.felder ? ' · ' + z.felder + ' Felder übersetzt mitgenommen' : ''}${z.neuId ? ` <button class="knopf klein" data-oeffne="${h(z.neuId)}">${z.teil ? '👁 Teilübersetzung öffnen' : '✏️ Öffnen: Felder setzen / ausfüllen'}</button>` : ''}${z.hinweise.length ? '<ul>' + z.hinweise.map(x => '<li class="hinweis">' + h(x) + '</li>').join('') + '</ul>' : ''}</li>`).join('')}</ul>
       ${S.ausApp && !abbruch && !matchMedia('(display-mode: standalone)').matches ? '<p class="hinweis" data-zurueckapp><b>Zurück in die App:</b> die Übersetzung liegt hier in der Bibliothek. In der App oben <b>⟳ (Aktualisieren)</b> tippen — dann liest sie denselben Speicher neu und zeigt sie. Diesen Chrome-Tab kannst du danach schließen. Fehlt sie dort, „⬇ PDF" hier im Tab ausgeben.</p>' : ''}
       <p class="hinweis">Gemessen: ${neuS} Seiten in ${((Date.now() - t0) / 1000).toFixed(0)} s · ${zeichen.toLocaleString('de-DE')} Zeichen übersetzt${tokE || tokA ? ` · ${tokE.toLocaleString('de-DE')} Token hin, ${tokA.toLocaleString('de-DE')} Token zurück (${h(hin.stat.modell || '')}) — den Preis je Token nennt der Anbieter` : ''}${performance.memory ? ' · Speicher ' + (performance.memory.usedJSHeapSize / 1048576).toFixed(0) + ' MB' : ''}.</p>
@@ -4494,7 +4512,7 @@
     return zu0;
   }
   function hilfe() {
-    dialog(`<h2>So geht's</h2><ol>
+    fensterDialog(`<h2>So geht's</h2><ol>
       <li><b>Einlesen:</b> PDF oder Bild wählen, 📷 Scannen oder einen ganzen Ordner einlesen. Dateien lassen sich auch auf die Seite ziehen. Bei Fotos wird das Blatt gesucht und auf A4 gerade gezogen — ausgedruckt („Tatsächliche Größe / 100 %") so groß wie das Papier.</li>
       <li><b>Felder erkennen:</b> 🤖 findet Linien, Rahmen, graue Eingabeflächen und Kästchen${wegAus('kiErkennen') ? ' — offline' : ' — offline oder mit KI'}. Das sind Vorschläge (orange gestrichelt).</li>
       <li><b>Prüfen und korrigieren:</b> unter „✏️ Felder bearbeiten" Felder verschieben, am roten Punkt vergrößern, Bezeichnung und Art ändern. „✓ Passt" bestätigt einen Vorschlag.</li>
