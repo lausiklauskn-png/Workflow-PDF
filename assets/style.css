@@ -727,6 +727,32 @@ div.dok-pruefung{cursor:default;font-weight:600;opacity:.8}
 .dlg.fenster .ue-mess{margin:.5rem 0;font-size:.8125rem}
 :is(.dlg.fenster,#sbkim-rdv-panel,#sbkim-siegel-modal) summary{min-height:1.5rem;padding-block:.1875rem;box-sizing:border-box}
 .dlg.fenster .fortschritt{height:.375rem;margin:.375rem 0}
+.fe-titel{flex:1 1 auto;min-width:0}
+.dlg.fenster .fe-titel .pruef-titel{margin:0;font-size:.75rem;letter-spacing:0;text-transform:none;opacity:1;color:var(--fe-leise)}
+/* „Gespeichert“: der Inhalt liegt direkt im Fenster (fensterBauen, 'flach'), Kopf und Knöpfe bleiben beim Rollen stehen */
+.dlg.fenster.flach{display:block;overflow:auto}
+.dlg.fenster.flach>*{margin-inline:.875rem}
+.dlg.fenster.flach>:is(.fe-kopf,.fe-fuss){position:sticky;z-index:1;margin:0;background:var(--flaeche,#fff)}
+.dlg.fenster.flach>.fe-kopf{top:0;margin-bottom:.625rem}
+.dlg.fenster.flach>.fe-fuss{bottom:0;margin-top:.75rem}
+.dlg.fenster :is(input[type=date],input:not([type])){width:100%;height:1.75rem;min-height:0;padding:0 .5rem;border:1px solid #b9bec8;border-radius:6px;background:#fff;font-size:.875rem;box-sizing:border-box}
+.dlg.fenster textarea{border:1px solid #b9bec8;border-radius:6px;padding:.375rem .5rem;font-size:.8125rem;box-sizing:border-box}
+.dlg.fenster :is(.pruef-tun,.pruef-herkunft,.pruef-angaben,.pruef-neu){margin:.625rem 0;padding:.375rem .625rem;border:1px solid var(--fe-linie);border-radius:8px;background:var(--grund,#f4f5f8);font-size:.8125rem}
+.dlg.fenster .us-flaeche{margin:.375rem auto;max-width:100%;box-sizing:border-box}
+.dlg.fenster .wahl b span{color:inherit;font-size:inherit}
+.dlg.fenster .knopf.primaer{min-height:2rem;border-color:var(--rot);background:var(--rot);color:#fff}
+.dlg.fenster a{color:var(--blau,#1d4ed8)}
+/* „Stapel prüfen“ zeichnet seinen Kopf in jedem Schritt selbst; nur die Maße sind gleich */
+.dlg:has(>.stapel-dlg){border-top-width:3px;padding:0 .875rem .75rem;font-size:.875rem}
+.stapel-dlg .stapel-kopf{position:sticky;top:0;z-index:3;margin:0 -.875rem .5rem;padding-block:.375rem;padding-inline:.875rem .5rem;border-bottom:1px solid var(--linie,#dfe2e8);background:var(--flaeche,#fff)}
+.stapel-dlg .stapel-kopf h2{margin:0;font-size:1.0625rem;line-height:1.75rem}
+.stapel-dlg .stapel-kopf .knopf{min-width:1.75rem;min-height:1.75rem;padding:0 .375rem;border:1px solid var(--linie,#dfe2e8)}
+.stapel-dlg .stapel-kopf [data-stapel-zu]{border-radius:50%}
+.stapel-dlg .stapel-kopf [data-stapel-hilfe]{border-color:transparent;background:none}
+.stapel-dlg .zeile{gap:.375rem;margin-top:.5rem;justify-content:flex-start}
+.stapel-dlg .zeile .knopf{min-height:1.75rem;padding:.25rem .625rem;border:1px solid var(--linie,#dfe2e8);border-radius:6px;font-size:.8125rem;line-height:1.2}
+.stapel-dlg .zeile .knopf:disabled{opacity:1;border-color:var(--linie,#dfe2e8);background:var(--grund,#f4f5f8);color:var(--ink2,#555b66)}
+.stapel-dlg .zeile .knopf.rot:not(:disabled){min-height:2rem;border-color:var(--rot)}
 .dlg.fenster .fb-kopf{gap:.5rem}
 .dlg.fenster .dreher{width:1.125rem;height:1.125rem;border-width:2px}
 @media (max-width:600px){.dlg-grund:has(>.fenster){padding:calc(.5rem + var(--sicher-oben)) calc(.5rem + var(--sicher-rechts)) calc(.5rem + var(--unten)) calc(.5rem + var(--sicher-links))}.dlg.fenster{border-radius:12px;max-height:100%}}
