@@ -37,6 +37,7 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
 - ⚠ **Ein Zeichenlauf je geöffnetem PDF** (`BLATT.lauf = { pdf }`); beim Schließen und beim Wechsel gilt der alte nicht mehr. Von der CI gefunden: Schloss man innerhalb von 150 ms nach dem Rollen,
   löschte das den Wecker, auf den der Lauf wartete. Er endete nie, und danach blieben alle Seiten weiß. Nie auf etwas warten, das beim Schließen wegfällt.
   Eine Seite, die sich nicht zeichnen lässt, wird einmal gemeldet und erst nach dem nächsten Neubau (Zoom, Drehen, Öffnen) wieder versucht (`BLATT.kaputt`).
+- **Was zu sehen ist, bleibt nie weiß:** Reicht der Speicher nicht (hohe und flache Seiten gemischt), werden die Blätter in festen Stufen gröber; nur der Rand entfällt.
 - Wer die Seiten bei gleichem Maß neu bauen lässt, bekommt sie neu gezeichnet (`veraltet`): Die Hülle braucht das, wenn sie Markierungen ausblendet (Fund von WPP-B6).
 - **Mit behoben, Datenverlust in einer Ablage ohne `aendern`** (der Tresor der Pro-App kennt es laut WPP-B6 inzwischen): Lief das Speichern des Editors noch, konnte eine Änderung aus dem Hintergrund (`dbAendern`) den Stand davor lesen und danach zurückschreiben. ⚠ **Ganze Datensätze über
   vorhandene schreibt App-Code mit `WFP.dbSchreiben(DB, 'docs', d)`**, nicht mit `DB.put`: Das steht in derselben Reihe. Gefunden von `tests/datensatz-hintergrund.mjs` in der CI; dort jetzt mit erzwungener Reihenfolge.
@@ -46,7 +47,7 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
 - **Modul 04** byte-gleich aus Sage main `f3947f04` (sha256 `8238b702…`): Aus einem Eintrag mit Ziffern (Anschrift) in der Namensliste werden Name, Straße und Ort einzeln verdeckt,
   auch mit „/“ oder Klammern getrennt; Zahlen unter 6 Ziffern und Wörter wie „IBAN“ bleiben stehen.
   Der KI-Richter bleibt hier gesperrt. ⚠ `SAGE_KI_MASKE_AUS` nie setzen: Es schickt Frage und Treffer im Klartext an den KI-Anbieter und ist nur für Apps ohne persönliche Inhalte.
-- Version **1.2.23**, Cache **v140**, `app.js?v=101`, `style.css?v=53`, `db.js?v=12`, `sbkim-init.js?v=6`, `04_match.js?v=3`. Probe `tests/blaetter.mjs` (in `npm test`, 43 grün; `NUR_TEIL=ABCDE`) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (20 Fälle). ⚠ Am Tablet und am großen Monitor nicht gemessen; große
+- Version **1.2.23**, Cache **v140**, `app.js?v=101`, `style.css?v=53`, `db.js?v=12`, `sbkim-init.js?v=6`, `04_match.js?v=3`. Probe `tests/blaetter.mjs` (in `npm test`, 45 grün; `NUR_TEIL=ABCDE`) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (22 Fälle). ⚠ Am Tablet und am großen Monitor nicht gemessen; große
   Scans auch nicht.
 
 ## 🔒 Netz: Inhalte nur im eigenen Netz (1.2.22, 2026-12-28)
