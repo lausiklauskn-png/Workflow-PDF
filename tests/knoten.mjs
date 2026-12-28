@@ -24,7 +24,7 @@ const PIN = {
   'sbkim/02_spore.js': '0cbf0664e2a79f1301c03e52f7ac0030d4b2961f03b97b38e8634827a52353c5',
   'vendor/sbkim/03_embedding.js': '1293977faa92a0b87f91ac8e448c7cbe0de3d4744a89c75e56a2482c7e922078',
   'vendor/sbkim/04_match.js': 'dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927',
-  'sbkim/05_anastomose.js': '255ac79aeb3b0203e92f0cebd0a905e47c488b43efe18f41332a7d35520bbf23',
+  'sbkim/05_anastomose.js': '5a014bce5ea758b3a0370b4aa077fd2171e8f426546cb52d602f4ea93ab5f511',
   'sbkim/05b_nostr_relay.js': '37eee5b196b3efad57131edd1cc3c0ee23acb97b5ca40740d6a0771db4b4a421',
   'sbkim/07_apoptose.js': '0acdd6ab2d95e131fa6953061cc0e95a2396e05fff091a7dc690b2668a4c035a',
   'sbkim/15_membran.js': '829a5bc01976b59c5ce428125314b87b314b6212cd5a473634c2d22c02579397',

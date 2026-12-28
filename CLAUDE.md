@@ -22,6 +22,18 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🔒 Netz: Inhalte nur im eigenen Netz (1.2.22, 2026-12-28)
+
+⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_NETZ_UND_INHALTE.md`** (main `4d506bfe`): Öffentlich steht nur die Beschreibung der App. Persönliche Inhalte, auch **Dateinamen**, und Vektoren daraus gehen nie ins öffentliche Netz.
+- **⚠ Tafel-Evolution:** Bis 1.2.21 antwortete die App bei eingeschaltetem „Im Netz antworten“ öffentlich mit dem Dateinamen. Jetzt antwortet sie nur, wenn Modul 23 `network === 'eigen'` meldet; ein offener Raum (`raum`) zählt nicht.
+- **Geprüft wird** in `assets/netz.js` beim Einschalten, nach dem Laden des Modells vor dem Anmelden, bei jeder Frage (`darfAntworten`, Filter, `korpus`) und direkt vor dem Senden. Wechselt das Netz oder beendet das Mycel-Fenster das
+  Antworten, steht auch hier „aus“ (`nachsehen`). Gemerktes „an“ schaltet sich beim Öffnen nur im eigenen Netz wieder ein; öffentlich wird dafür nicht verbunden.
+- **Modul 05** byte-gleich aus Sage (sha256 `5a014bce…`): schweigt ohne Erlaubnis. ⚠ **Es bekommt mit Absicht keine**, auch im eigenen Netz nicht: Es verschickt Antworten unverschlüsselt und mit öffentlicher Marke (gemessen, Probe C).
+- ⚠ **`SBKIM_SIEGEL_WIZ` nie `sampleContent` geben** (`siegel-inhalt.js`): Modul 16b rechnete den öffentlichen Vektor sonst aus Inhalten.
+- Offen in Modul 23 (Sage): Zwischen der letzten Abfrage von `canAnswer` und dem Absenden wird noch unterschrieben und verpackt. Wechselt das Netz genau dann, ginge die Antwort unverschlüsselt hinaus. Hier nicht zu schließen, die Datei ist gepinnt.
+- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `netz.js?v=4`, `sprache-texte.js?v=71`. Probe `tests/netz.mjs` (55 grün; Teil C mit den echten Modulen und einem
+  Relais im Speicher) · Gegenprobe `node tests/gegenprobe_netz.mjs` (22 Fälle). ⚠ Echtes Relais und Tablet nicht gemessen.
+
 ## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)
 
 ⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`** (main `35486fbb`, Prüfablauf (a)–(f) in § 7; dieselbe in Mein-Rezeptbuch `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`). Anlass: Verstummte der Rechenteil des Sprachmodells (Worker), warteten Einordnen und Suche für immer, und
@@ -574,7 +586,7 @@ Beschriftung wie „Datum:“ ohne Text danach. **Erst nur hier (PWA)**, die Pro
 `native/native-netz.js`, Regeln wie BookLedgerPro `src/sbkim/netz.js`/`ueberall.js`). **Ab Werk aus**; die Schalter wirken sofort
 (nicht erst mit „Speichern"), gemerkt wird nur an/aus in `wfpdf_netz_v1`, nach dem Neuladen schaltet es sich wieder ein, sobald Mycel
 und Sprachmodell da sind.
-- **Öffentlich:** Antwort und Vergleich nur mit dem Dateinamen (`Dokument · <Name>`, Vektor aus Modul 03, nur aus dem Namen).
+- **Ohne Ausschnitt:** Antwort und Vergleich nur mit dem Dateinamen (`Dokument · <Name>`, Vektor aus Modul 03, nur aus dem Namen). ⚠ Seit 1.2.22 nur im eigenen Netz, öffentlich gar nicht (oben).
 - **Eigenes Netz** (Netz-Box im Mycel-Fenster; geprüft wird `SbkimRendezvous._meta.network === 'eigen'` — die PWA hat keinen
   Chefcode-Kasten) **und „Mit Ausschnitt"**: Abschnitte aus den gespeicherten Vektoren der Bedeutungssuche (Fach `vektoren`, nur
   lückenlose Blöcke), Anfang + immer die letzten 3 (Briefende), ≤ 60 je Dokument, ≤ 4000 gesamt, eine Zeile je Dokument, Ausschnitt um
