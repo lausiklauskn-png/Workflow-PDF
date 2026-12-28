@@ -44,9 +44,16 @@ const FAELLE = [
   { name: 'die HTML-Ausgabe glaubt der Lage', datei: 'assets/html-export.js', a: 'const z = v => Number(v) || 0,', e: 'const z = v => v,', trifft: /HTML-Ausgabe/ },
   { name: 'die HTML-Ausgabe glaubt der Unterschrift', datei: 'assets/html-export.js', a: 'base64,[A-Za-z0-9+/=]+$/', e: 'base64,/', trifft: /HTML-Ausgabe/ },
   { name: 'fehlende Listen gelten als Schaden', datei: D, a: '[d.pages, d.fields].some(l => l != null && !(', e: '[d.pages, d.fields].some(l => !(', trifft: /J: Dokumente ohne/ },
-  { name: 'fehlende Seiten bleiben leer', datei: A, a: 'ohneLuecken(d, info);\n    const seiten', e: 'ohneLuecken(d);\n    const seiten', auch: [['if (d) ohneLuecken(d, info);', 'if (d) ohneLuecken(d);']], trifft: /J: … und lassen sich öffnen/ },
-  { name: 'Unpassendes verschwindet wieder', datei: D, a: 'd.beiseite = Object.assign(', e: 'Object.assign(', trifft: /J: unpassende/ },
+  { name: 'fehlende Seiten bleiben leer', datei: A, a: 'null : (await ganzesDok(d, b)).pages;', e: 'null : null;', trifft: /J: … und lassen sich öffnen/ },
+  { name: 'Unpassendes verschwindet wieder', datei: D, a: 'd.beiseite = b; delete d[k];', e: 'delete d[k];', trifft: /J: unpassende/ },
   { name: 'das Beiseitelegen wird nicht gesagt', datei: A, a: 'if (beiseite.length) _beiseite.add(d);', e: '', trifft: /J: … es wird gesagt/ },
+  { name: 'die zweite unpassende Angabe ersetzt die erste', datei: D, a: 'b[namen.find(n => b[n] === undefined) || namen[4]] = d[k];', e: 'b[k] = d[k];', trifft: /J: kommt dieselbe Angabe/ },
+  { name: 'Beiseitegelegtes wächst ohne Grenze', datei: D, a: '[2, 3, 4, 5].map(', e: '[2, 3, 4, 5, 6, 7, 8, 9].map(', trifft: /mehr als fünf/ },
+  { name: 'die Ausgabe holt fehlende Seiten nicht', datei: A, a: "|| opt.ohneOriginal))) await ganzesDok(doc, bytes); else", e: "|| opt.ohneOriginal))) ; else", trifft: /K: (Ausgabe|Ordner|Teilen|lassen sich)/ },
+  { name: 'Seiten werden nicht nachgetragen', datei: A, a: 'zeichneBibliothek(); seitenNachtragen();', e: 'zeichneBibliothek();', trifft: /K: fehlende Seiten werden/ },
+  { name: 'unlesbare Seiten gelten als leer', datei: A, a: "throw new Error('Die Seiten von", e: "return d; new Error('Die Seiten von", trifft: /K: lassen sich die Seiten/ },
+  { name: 'Einträge ohne Seite fehlen still', datei: 'assets/export.js', a: 'if (s) hinweise.push(s.trim());', e: '', trifft: /K: ein Eintrag auf einer Seite/ },
+  { name: '„Felder erkennen“ nimmt den rohen Datensatz', datei: A, a: "        await ganzesDok(d, b);   // aus der Datenbank", e: "        // aus der Datenbank", trifft: /K: „Felder erkennen“/ },
   { name: 'ein Teil verliert die Herkunft', datei: A, a: 'if (kamVonAussen(d)) nd.vonAussen = true;', e: '', trifft: /I: / },
 ];
 const paare = f => [[f.a, f.e], ...(f.auch || [])];
@@ -61,7 +68,7 @@ const kopieAnlegen = () => { const k = fs.mkdtempSync(path.join(os.tmpdir(), 'wf
   for (const e of fs.readdirSync(WURZEL)) { if (e === '.git') continue; if (['node_modules', 'vendor'].includes(e)) fs.symlinkSync(path.join(WURZEL, e), path.join(k, e)); else fs.cpSync(path.join(WURZEL, e), path.join(k, e), { recursive: true }); } return k; };
 const lauf = k => new Promise(fertig => { const p = spawn('node', [path.join(k, 'tests/arbeitsstand-pruefung.mjs')], { env: { ...process.env, WURZEL: k }, timeout: 300000 }); let aus = ''; p.stdout.on('data', x => { aus += x; }); p.on('close', status => fertig({ status, aus })); });
 { const k = kopieAnlegen(), b = await lauf(k); fs.rmSync(k, { recursive: true, force: true }); if (b.status !== 0) { console.log('Ausgangslage ist schon rot.\n' + b.aus.slice(-1500)); process.exit(2); } }
-const rest = FAELLE.filter(f => !process.env.NUR_FALL || f.name.includes(process.env.NUR_FALL));
+const rest = FAELLE.filter(f => !process.env.NUR_FALL || process.env.NUR_FALL.split('|').some(n => f.name.includes(n)));   // mehrere mit |
 await Promise.all(Array.from({ length: Math.max(1, +(process.env.PARALLEL || 3)) }, async () => {
   const k = kopieAnlegen();
   try { while (rest.length) {

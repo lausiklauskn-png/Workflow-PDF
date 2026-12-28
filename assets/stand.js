@@ -66,7 +66,10 @@
     d.pages = seiten.map(p => { const s = plain(p) ? Object.assign({}, p) : { text: alsText(p) }; if (s.text != null && typeof s.text !== 'string') s.text = alsText(s.text); return s; });
     const bildNeu = d.thumb != null && !istBild(d.thumb); if (bildNeu) delete d.thumb;
     /* Was hier nicht passt, bleibt unter „beiseite“ am Dokument (die Prüfung liest es mit); beiseite = die Namen, für die Meldung beim Einlesen */
-    const beiseite = [], weglegen = k => { d.beiseite = Object.assign({}, plain(d.beiseite) ? d.beiseite : d.beiseite != null ? { frueher: d.beiseite } : null, { [k]: d[k] }); delete d[k]; beiseite.push(k); };
+    const beiseite = [], weglegen = k => {
+      const b = Object.assign({}, plain(d.beiseite) ? d.beiseite : d.beiseite != null ? { frueher: d.beiseite } : null), s = JSON.stringify(d[k]), namen = [k, ...[2, 3, 4, 5].map(n => k + ' (' + n + ')')];
+      if (!namen.some(n => JSON.stringify(b[n]) === s)) b[namen.find(n => b[n] === undefined) || namen[4]] = d[k];   // Älteres bleibt; ab der sechsten ersetzt die neueste die fünfte
+      d.beiseite = b; delete d[k]; beiseite.push(k); };
     if (!briefkopfGut(d.briefkopf)) weglegen('briefkopf');                 // der Briefkopf wird aus dem Seitentext neu gelesen
     if (d.uebersetzung != null) { if (plain(d.uebersetzung)) d.uebersetzung = Object.assign({}, d.uebersetzung, { von: alsText(d.uebersetzung.von), nach: alsText(d.uebersetzung.nach) }); else weglegen('uebersetzung'); }
     if (d.bild != null) { const b = plain(d.bild) ? Object.assign({}, d.bild) : { eigen: alsText(d.bild) }; for (const k of ['eigen', 'modell']) if (b[k] != null) b[k] = alsText(b[k]); d.bild = b; }

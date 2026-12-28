@@ -25,9 +25,14 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 ## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
 
 - **stand.js:** Fehlende `fields`/`pages` sind kein Schaden (`ohneLuecken` in app.js: keine Felder, die Seiten nimmt das Öffnen aus der PDF). `briefkopf`, `termine`, `uebersetzung` in unbekannter Form fallen nicht mehr still weg: sie liegen
-  unter `d.beiseite`, werden beim Einlesen genannt und von der Prüfung mitgelesen. Der Briefkopf wird aus dem Seitentext neu gelesen.
+  unter `d.beiseite`, werden beim Einlesen genannt und von der Prüfung mitgelesen. Der Briefkopf wird aus dem Seitentext neu gelesen. Kommt dieselbe Angabe noch einmal unpassend, bleiben beide (`briefkopf (2)` …, höchstens fünf; ab der
+  sechsten ersetzt die neueste die fünfte).
+- **`ganzesDok(d, bytes)`:** ⚠ **Wer Seiten oder Felder eines Dokuments braucht, das nicht offen ist, ruft das zuerst.** Es holt fehlende Seitenangaben aus der PDF und merkt sie; ist sie nicht lesbar, wirft es. Ohne das überspringt
+  `exportieren` jeden Eintrag still (Befund der Prüfung: Ordner „Zu einem PDF“ ohne die Einträge). Benutzt von `ausgabeBytes` (Ausgabe, Teilen, Ordner, Drucken, Als Bilder, Hülle über `WFP.ausgabe…`), „Felder erkennen“, Übersetzen, Rückweg,
+  Prüfung, Öffnen; `seitenNachtragen` erledigt es nach dem Start im Hintergrund, nur für Dokumente mit dieser Lücke.
+- **`export.js`** zählt Einträge, deren Seite es nicht gibt, als Hinweis („n Einträge fehlen in der Ausgabe“), auch in der HTML-Ausgabe. Nie still.
 - **Haftung:** `impressum.html` `#haftung` beginnt mit einem Absatz zur privaten und geschäftlichen Nutzung (`#haftung-nutzung`, dazu EN/RU/AR, nicht von Muttersprachlern geprüft).
-- Version **1.2.20**, Cache **v137**, `app.js?v=98`, `stand.js?v=2`, `sprache-texte.js?v=69` (2 neue Sätze je EN/RU/AR). Probe `tests/arbeitsstand-pruefung.mjs` Teil J (jetzt 66 grün) und `tests/schieber.mjs`, je mit Gegenprobe.
+- Version **1.2.20**, Cache **v137**, `app.js?v=98`, `stand.js?v=2`, `export.js?v=10`, `sprache-texte.js?v=69` (2 neue Sätze je EN/RU/AR). Probe `tests/arbeitsstand-pruefung.mjs` Teile J und K (jetzt 76 grün, Gegenprobe 45 Fälle) und `tests/schieber.mjs`, je mit Gegenprobe.
   ⚠ Am Tablet nicht gemessen.
 
 ## 🛡 Arbeitsstände von außen werden ganz geprüft (1.2.19, 2026-12-26)

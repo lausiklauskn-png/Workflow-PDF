@@ -185,6 +185,23 @@
   /* ---------- Bibliothek ---------- */
   // Fehlen einem Dokument Felder oder Seitenangaben, ist es nicht beschädigt: Felder hat es dann keine, die Seiten nimmt das Öffnen aus der PDF (seiten)
   function ohneLuecken(d, seiten) { if (!d.fields) d.fields = []; if (!d.pages || (seiten && !d.pages.length)) d.pages = seiten || []; return d; }
+  /* Vor jeder Arbeit mit Seiten oder Feldern eines Dokuments, das nicht offen ist: fehlende Seitenangaben kommen aus der PDF und werden gemerkt. Ohne sie fielen
+     beim Ausgeben alle Einträge still weg. Lässt sich die PDF nicht lesen, ist das ein Fehler, nie ein leeres Ergebnis. */
+  async function ganzesDok(d, bytes) {
+    if (!d || ohneLuecken(d).pages.length) return d;
+    let info; try { const pdf = await pdfjsLib.getDocument({ data: (bytes || await alsU8(await DB.getFile(d.id))).slice(0) }).promise; try { info = await seitenInfo(pdf); } finally { try { pdf.destroy(); } catch (_) {} } }
+    catch (e) { console.warn('Seiten lesen', e); throw new Error('Die Seiten von „' + (d.name || '') + '“ ließen sich nicht lesen.'); }
+    const setze = x => { ohneLuecken(x); if (!x.pages.length) x.pages = info.map(p => Object.assign({}, p)); };
+    setze(d); if (S.docs.some(x => x.id === d.id)) { try { await WFP.dokSetzen(S, DB, d.id, setze); } catch (e) { console.warn('Seiten merken', e); } }
+    return d;
+  }
+  // Nach dem Zeichnen der Bibliothek, je Dokument einmal: nur wo Seitenangaben fehlen, wird die PDF geöffnet
+  const _nachgetragen = new Set();
+  async function seitenNachtragen() {
+    let neu = false;
+    for (const d of S.docs.filter(x => !x.pages.length && !_nachgetragen.has(x.id))) { _nachgetragen.add(d.id); try { await ganzesDok(d); neu = true; } catch (_) {} }
+    if (neu && $('sc-bib').classList.contains('on')) zeichneBibliothek();
+  }
   async function ladeBibliothek() {
     S.ordner = (await DB.all('folders')).sort((a, b) => a.name.localeCompare(b.name, 'de'));
     /* Ein Dokument, das sich nicht zeichnen lässt, nahm bis 1.2.18 die ganze Bibliothek mit (0 Karten). Es kommt nicht in S.docs, sondern wird darüber genannt. */
@@ -192,7 +209,7 @@
     S.docs = alle.filter(d => !S.kaputt.includes(d)).map(d => ohneLuecken(d)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
     // Was DB.putFile/del weggeworfen hat, fällt auch aus dem Vorrat
     try { const da = new Set(await DB.keys('texte')); for (const id of [...TEXTE.keys()]) if (!da.has(id) && TEXTE.get(id).length) TEXTE.delete(id); } catch (_) {}
-    zeichneBibliothek();
+    zeichneBibliothek(); seitenNachtragen();
     /* Pro-Umbau 5 (Klaus 2026-10-28, Leitfaden § 3 und § 5): beim Öffnen werden nur die Karten gezeichnet —
        Name, Zahlen und das Vorschaubild (d.thumb, 260 px) aus dem Fach „docs". Kein PDF wird geöffnet: den
        Seitentext liest erst die Suche nach (texteNachholen in zeichneBibliothek), das Einordnen erst „Einordnen".
@@ -1421,7 +1438,7 @@
       // Sofort „wird geprüft" zeigen, noch vor dem Lesen aus der Datenbank: sonst stand nach dem Tipp
       // einen Augenblick lang weiter „jetzt prüfen" da (gemessen von der Gegenprobe, 2026-10-14).
       PRUEF.laufend.add(id); markeErneuern(id);
-      const d = S.docs.find(x => x.id === id) || await DB.get('docs', id);
+      const d = S.docs.find(x => x.id === id) || await DB.get('docs', id); if (d) await ganzesDok(d).catch(() => {});
       const angehaengt = PRUEF.angehaengt.get(id) || 0, ersetzt = PRUEF.ersetzt.get(id) || 0;   // vor dem Lesen der Datei
       const o = d ? await DB.get('files', id + ORIGINAL) : null, datei = d ? await alsU8(await DB.getFile(id)) : null;
       const ob = o && window.WFP && WFP.Eingang && (d.pages || []).length <= 1 ? await alsU8(o.bytes) : null;
@@ -1822,7 +1839,7 @@
        wechselte S.doc schon vor dem Lesen des PDFs, und die Zeichen aus dieser Zeit gingen verloren. Vor dem Umschalten wird gespeichert und
        der Datensatz noch einmal gelesen — ab dann in einem Zug, ohne await. Getippt wird auch währenddessen: was nach dem Abdruck dazukam,
        trägt nachtragen ein. NICHT warten, bis niemand mehr tippt: bei langsamer Ablage ginge das Dokument sonst nie auf. */
-    const info = d.pages && d.pages.length ? null : await seitenInfo(pdf); ohneLuecken(d, info);
+    const info = d.pages && d.pages.length ? null : (await ganzesDok(d, b)).pages; ohneLuecken(d, info);
     const seiten = d.pages.length, vor = S.doc && S.doc.id === id ? S.doc : null, stand = vor && abdruck(vor);
     await gespeichertSein(); d = await DB.get('docs', id); if (d) ohneLuecken(d, info);
     if (nr !== _oeffnenNr || !d) { try { pdf.destroy(); } catch (_) {} return; }
@@ -2745,7 +2762,7 @@
     const alt = new Map(vorher.fields.map(f => [f.id, f])), stand = new Map(d.fields.map(f => [f.id, f])), zeit = d.updatedAt;
     const leer = f => f.value == null || f.value === '' || f.value === false;
     return x => {
-      x.fields = x.fields.filter(f => f.geprueft || !alt.has(f.id) || stand.has(f.id));
+      x.fields = (x.fields || []).filter(f => f.geprueft || !alt.has(f.id) || stand.has(f.id));
       for (const f of x.fields) { const n = stand.get(f.id), a = alt.get(f.id); if (n && a && leer(f) && leer(a) && !leer(n)) { f.value = n.value; if (n.decken) { f.decken = n.decken; f.gedruckt = n.gedruckt; } if (n.mehrzeilig) f.mehrzeilig = true; } }
       const da = new Set(x.fields.map(f => f.id));
       for (const f of d.fields) if (!alt.has(f.id) && !da.has(f.id)) x.fields.push(Object.assign({}, f));
@@ -2763,6 +2780,7 @@
       const offen = S.doc && S.doc.id === ids[k];
       try {
         const d = offen ? S.doc : await DB.get('docs', ids[k]); const b = offen ? S.bytes : await DB.getFile(ids[k]);
+        await ganzesDok(d, b);   // aus der Datenbank gelesen: dort können Felder und Seiten fehlen
         const vorher = structuredClone({ fields: d.fields, pages: d.pages });
         const r = await erkenneDok(d, b, mitKi && rein.st.ok, (a, t, b) => fb.setze((k + a) / ids.length, (ids.length > 1 ? `Dokument ${k + 1}/${ids.length} · ` : '') + t, b == null ? undefined : (k + b) / ids.length), rein);
         gesamt += r.neu; if (r.fehler) fehler.push(d.name + ': ' + r.fehler);
@@ -3056,6 +3074,7 @@
      sind ganz neu als Bild gebaut. Ein nachmessbarer Grund (PdfRein.bleibt) gilt nur für das Original;
      findet sich dort nichts mehr, geht auch der Vermerk. Scheitert das Aufräumen erst hier, wird es am Dokument vermerkt. */
   async function ausgabeBytes(doc, bytes, m, opt) {
+    if (m !== 'original' || (opt && (opt.alsBilder || opt.ohneOriginal))) await ganzesDok(doc, bytes); else await ganzesDok(doc, bytes).catch(() => {});
     const r = await ausgabeBauen(doc, bytes, m, opt), W = WFP.PdfRein.WARNUNG, neuGebaut = !!(opt && (opt.alsBilder || (doc.uebersetzung && opt.ohneOriginal)));
     r.hinweise = r.hinweise || [];
     if (WFP.PdfRein.bleibt(doc)) { if (!neuGebaut && !r.hinweise.includes(W)) r.hinweise.push(W); }
@@ -3192,7 +3211,7 @@
             if (navigator.canShare) { try { const file = ausgabeDatei(html, name, 'text/html', [doc.id]); if (navigator.canShare({ files: [file] })) (d.querySelectorAll('[data-teilen]').forEach(x => x.remove()), b.insertAdjacentHTML('afterend', '<button class="knopf" data-teilen>📤 Teilen …</button>'), b.nextElementSibling.onclick = () => navigator.share({ files: [file], title: doc.name }).catch(() => {})); } catch (_) {} }
             // Ohne Felder ist darin nichts auszufüllen — das nicht still als Erfolg melden (Klaus 2026-09-25)
             if (!doc.fields.length) toast('⚠️ HTML gespeichert — aber dieses Dokument hat keine Felder, darin lässt sich nichts ausfüllen. Erst „🔍 Felder erkennen" oder Felder setzen, dann neu ausgeben.');
-            else toast('✅ HTML gespeichert — im Browser öffnen, ausfüllen, dann „Als PDF speichern".');
+            else toast('✅ HTML gespeichert — im Browser öffnen, ausfüllen, dann „Als PDF speichern".' + EX.fehltSatz(EX.ohneSeite(doc, doc.pages.length)));
             return;
           }
           let { bytes, hinweise } = await ausgabeBytes(doc, sourceBytes, m === 'druck' ? 'fest' : m, { ohneOriginal: ohne });
@@ -3523,6 +3542,7 @@
     const docs = [], ersetzt = [], ohneOriginal = [];
     for (const id of ids) {
       let d = S.docs.find(x => x.id === id) || await DB.get('docs', id); if (!d) continue;
+      await ganzesDok(d).catch(() => {});
       if (d.uebersetzung) {
         const o = await originalVon(d);
         if (!o) { ohneOriginal.push(d); continue; }
@@ -3662,6 +3682,7 @@
     await speichernJetzt();
     const d = await DB.get('docs', id); if (!rueckwegMoeglich(d)) return toast('Dieses Dokument ist keine Übersetzung eines Originals hier.');
     const src = await DB.get('docs', d.uebersetzung.quelle);
+    for (const x of [d, src]) if (x) await ganzesDok(x).catch(() => {});
     if (!src || !await DB.getFile(src.id)) return toast('⚠️ Das Original „' + (d.name || '') + '" liegt nicht mehr in diesem Browser.');
     const von = d.uebersetzung.nach, nach = d.uebersetzung.von;           // zurück: z. B. RU → DE
     const eintraege = d.fields.filter(f => f.type === 'check' ? f.value : String(f.value || '').trim()).length;
@@ -3766,6 +3787,7 @@
     try { schrift = await UE.schriftLaden('vendor/'); } catch (e) { fb.zu(); toast('⚠️ ' + (e.message || e)); return; }
     for (let k = 0; k < ids.length && !abbruch; k++) {
       const d = S.docs.find(x => x.id === ids[k]) || await DB.get('docs', ids[k]); if (!d) continue;
+      await ganzesDok(d).catch(() => {});
       const vor = ids.length > 1 ? `Dokument ${k + 1}/${ids.length} · ` : '';
       const zeile = { name: d.name, seiten: d.pages.length, hinweise: [] };
       try {
