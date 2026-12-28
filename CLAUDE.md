@@ -22,6 +22,31 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)
+
+⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`** (main `35486fbb`, Prüfablauf (a)–(f) in § 7; dieselbe in Mein-Rezeptbuch `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`). Anlass: Verstummte der Rechenteil des Sprachmodells (Worker), warteten Einordnen und Suche für immer, und
+die App zeigte weiter „bereit“.
+- **Modul 03** byte-gleich aus Sage (main `f172cde5`), mit eigenen Fristen in Wachzeit, `reload()`, `getModelInfo()` und Fehler-Codes. ⚠ **Die App startet nie selbst einen Rechenteil**: sie stellt die Fristen ein (`fristen`, `BD.FRIST`: 20 s je Abschnitt; ist das Gerät
+  gemessen, das Zehnfache davon; mindestens 20 s je Aufruf, dann 5 s Nachfrage). Das Modul beendet den stummen und lädt beim nächsten Aufruf frisch, nur vom Gerät.
+- **`rechnen`** wiederholt dieselbe Arbeit EINMAL (eine abgebrochene Suche wiederholt das Modul nicht), dazu ein Rückhalt der App für Module ohne eigene Fristen. Danach `modellTot`: Zustand `fehler`, Meldung mit „↻ Erneut versuchen“ in der
+  Leiste und unter den Worttreffern, nie „bereit“. Beim Einordnen mit Zahl („n von m Dokumenten konnten nicht eingeordnet werden“).
+- **Suche: 30 s Wachzeit**, dann steht eine Meldung da (`[data-bed-dauert]`); kommt das Ergebnis doch noch, ersetzt es sie. Das Einordnen insgesamt, das Lesen und der Download haben keine Grenze, nur ein Stillstand.
+- **Quelle des Modells** (`modellQuelle`, `quelleSetzen`): Es gibt zwei Kopien, vom eigenen Server und von Hugging Face. Modul 03 fragt immer zuerst die Wurzel in `SBKIM_MODEL_ROOT`. ⚠ **Vor jedem Laden wird sie auf die Quelle gesetzt, deren vier
+  Dateien vollständig auf dem Gerät liegen** (`''` = Hugging Face); sonst lüde es rund 135 MB neu, obwohl die andere Kopie da ist. Ohne Zustimmung geht es nur über `init`; `reload()` darf herunterladen und läuft nur mit Zustimmung oder wenn der alte Rechenteil
+  noch hängt. „Im Netz antworten“ geht über `WFP.modellBereit`. ⚠ Offen in Modul 03: Lässt sich eine vollständige Kopie vom eigenen Server nicht starten, weicht es von selbst auf Hugging Face aus und lädt; und vor dem Vorrat fragt es den Server nach `config.json`.
+- **Gesperrte Ablage ist kein Fehler** (`ablage`, `ablageGesperrt`): Der Tresor der Pro-App lässt Aufrufe während der Sperre offen oder wirft `VAULT_RECOVERY_REQUIRED`. Dann steht ein ruhiger Hinweis da, nach dem Entsperren geht es von selbst weiter, nichts wird neu gerechnet,
+  „Abbrechen“ wirkt. Eine Hülle kann es mit `WFP.speicherGesperrt()` (`true` = gesperrt) selbst sagen. Hängt eine fremde Ablage ohne diese Angabe wirklich, steht derselbe Hinweis da.
+- **Nie ungefragt aus dem Netz:** fehlt das Modell auf dem Gerät oder antwortet das aus dem Ordner (`getModelSource() === 'local'`) auch frisch geladen nicht, fragt „Erneut versuchen“ vor dem Download. Beim Öffnen kommt nie eine Frage.
+- **Öffnen lädt kein Modell**, wenn alles gespeichert ist: `modellBereit` lädt es beim ersten Rechnen. Ausnahme: „Im Netz antworten“ ist an (`netzAn`). ⚠ Bis dahin melden die Mycel-Fenster „Sprachmodell nicht geladen“.
+- **Kennung des Modells** hinten im Fingerabdruck, Aufbau wie im Küchen-Kern (`BD.kennung`). ⚠ Das heutige Modell (`MODELL_ALT`) trägt **keine**: der Bestand gilt weiter. Anderes Modell → alles einmal neu, mit Meldung. `netz.js` nimmt nur Vektoren des
+  geladenen Modells. ⚠ Modul 03 nennt heute weder Revision noch Prüfsumme; eine ausgetauschte Datei unter demselben Namen fällt erst auf, wenn es das tut.
+- **Nur Heiles zählt** (`BD.vektorGut`: Länge, NaN, Typ); Vektoren ohne Dokument werden beim Öffnen geräumt. Gelesen wird in Stücken (`DB.teile`, neu in db.js); eine Ablage ohne das (Tresor der Pro-App) liest über `all`.
+- **Scheitert nur ein Dokument**, wird es ausgelassen und gezählt (`BED.gescheitert`), mit „Erneut versuchen“. **Speicher voll oder hängt** (`vekSichern`): Hinweis, weiter im Arbeitsspeicher. Auch Seitentext, der sich nicht speichern lässt, zählt.
+- **Abweichung von der Regel, benannt:** Der Fingerabdruck bleibt der bisherige (FNV-1a je Dokument, nicht SHA-256 je Eintrag), sonst würde der ganze Bestand neu gerechnet. Kein Riegel für eine fremd angelegte Datenbank ohne Tabelle: unsere
+  Vektoren liegen in der Datenbank der App selbst.
+- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`, `stapel.js?v=5`. Probe `tests/suche-frist.mjs` (in `npm test`, 119 grün; echtes Modul 03, gestellt ist die Bibliothek
+  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (61 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+
 ## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
 
 - **stand.js:** Fehlende `fields`/`pages` sind kein Schaden (`ohneLuecken` in app.js: keine Felder, die Seiten nimmt das Öffnen aus der PDF). `briefkopf`, `termine`, `uebersetzung` in unbekannter Form fallen nicht mehr still weg: sie liegen
@@ -458,7 +483,7 @@ Ordner **„Eingang“**) oder Tipp auf den Ordner „Eingang“. Keine Dauerauf
   Seite sofort gemerkt → Fortsetzen an der letzten Stelle). Original bleibt; Teile tragen `d.stapelVon`, das Original `d.stapel.teile`
   („↩ Zurückholen“ an der Karte). Ein Stapel = ein Brief → das Dokument selbst wird eingeordnet (`d.stapelGeprueft`). Termine:
   Workflow PDF hat **keinen Kalender** → `d.termine`, sichtbar im Einordnen, im Ergebnis und an der Karte. Lesbare Kopie ab Werk aus,
-  `showDirectoryPicker`, ohne (Android) eine ZIP; Hinweis „nicht verschlüsselt“. Briefkopf am Teil mit `hand: true`.
+  `showDirectoryPicker`, ohne (Android) eine ZIP; Hinweis „gewöhnliche PDF-Dateien, jeder mit Zugriff auf den Ordner kann sie lesen“ (seit 1.2.21, vorher „nicht verschlüsselt“). Briefkopf am Teil mit `hand: true`.
 - Version **1.2.0**, Cache **v117**, `app.js?v=80`, `sprache-texte.js?v=54`. Proben: `tests/herkunft.mjs` (vorn in `npm test`),
   `tests/lesekern.mjs`, `tests/stapel.mjs` (B Ablauf, C Masse 120 Seiten + 31 PDFs; `NUR_TEIL=B|C`) · `node tests/gegenprobe_stapel.mjs`
   (17 Fälle, `NUR_ANKER=1`, `NUR_FALL`).

@@ -29,7 +29,7 @@ await import(pathToFileURL(path.join(WURZEL, 'assets/bedeutung.js')).href);
 const BD = globalThis.__WFP_BEDEUTUNG;
 
 // Sage-Module sind byte-1:1 — dort pflegen, hier neu kopieren (Stand Sage 4fe124d)
-const PIN = { '03_embedding.js': '4ff7cb29b46b14494b27cfb52b3c562ad2deaefced086d2a260466b129a464b3', '04_match.js': 'dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927' };
+const PIN = { '03_embedding.js': '1293977faa92a0b87f91ac8e448c7cbe0de3d4744a89c75e56a2482c7e922078', '04_match.js': 'dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927' };
 for (const [f, sha] of Object.entries(PIN)) {
   const p = path.join(WURZEL, 'vendor/sbkim', f);
   const ist = fs.existsSync(p) ? crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex') : 'fehlt';
@@ -149,7 +149,7 @@ else {
     window.SbkimEmbedding = {
       init: function(){
         if (bereit) return bereit;
-        window.__stub.init++; caches.open('transformers-cache').then(function(c){ return c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/onnx/model_quantized.onnx', new Response('x')); }).catch(function(){}); 
+        window.__stub.init++; caches.open('transformers-cache').then(function(c){ return Promise.all(['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'].map(function(f){ return c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/' + f, new Response('x')); })); }).catch(function(){}); 
         if (window.__stubFehler) return Promise.reject(new Error('Modell nicht erreichbar (Probe)'));
         var dateien = [['onnx/model_quantized.onnx', 30000000], ['tokenizer.json', 17000000]];
         bereit = new Promise(function(res){
@@ -201,6 +201,7 @@ else {
     await page.evaluate(() => { for (const g of document.querySelectorAll('.dlg-grund')) g.remove(); });
     await page.waitForFunction(() => window.__wfpdf.S.docs.every(d => window.__wfpdf.suche.TEXTE.has(d.id)), null, { timeout: 30000 });
 
+    ok('Anfang: Modul 03 wird NICHT von selbst geladen', await page.evaluate(() => !window.SbkimEmbedding && !document.querySelector('script[src*="sbkim/03"]')));
     ok('Anfang: aus, mit einem Knopf zum Einschalten', await zustand(page) === 'aus' && await page.isVisible('[data-bed-an]'));
     // Klaus 2026-11-28: der Erklärtext steht hinter ⓘ — anfangs zu, ein Tipp zeigt ihn, die Wahl bleibt nach dem Neuzeichnen
     ok('ⓘ: „findet auch Dokumente …“ ist anfangs verborgen', await page.isVisible('[data-bed-hilfe]') && !(await page.isVisible('#bedHilfe')));
@@ -208,7 +209,6 @@ else {
     ok('ⓘ: ein Tipp zeigt den Erklärtext, gemerkt', await page.isVisible('#bedHilfe') && /andere Wörter/.test(await page.textContent('#bedHilfe')) && await page.evaluate(() => JSON.parse(localStorage.getItem('wfpdf_hilfe_v2') || '{}').bed === true));
     await page.click('[data-bed-hilfe]');
     ok('ⓘ: ein zweiter Tipp blendet ihn wieder aus', !(await page.isVisible('#bedHilfe')));
-    ok('Anfang: Modul 03 wird NICHT von selbst geladen', await page.evaluate(() => !window.SbkimEmbedding && !document.querySelector('script[src*="sbkim/03"]')));
     await page.fill('#bibSuche', 'Kündigung'); await page.waitForTimeout(80);
     let k = await karten(page);
     ok('Aus: „Kündigung" findet nach Wörtern nichts, und nach Bedeutung wird nicht gesucht', k.length === 0 && !(await page.$('[data-bed-kopf], [data-bed-sucht]')), k);

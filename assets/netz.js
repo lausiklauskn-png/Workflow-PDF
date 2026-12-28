@@ -116,9 +116,11 @@
       if (i < 0) koepfe.set(r.id, r);
       else { const id = r.id.slice(0, i); if (!bloecke.has(id)) bloecke.set(id, new Map()); bloecke.get(id).set(+r.id.slice(i + 1), r.st || []); }
     }
+    const BD = W.WFP && W.WFP.Bedeutung;
     const stuecke = new Map();
     for (const [id, k] of koepfe) {
       if (!k.sig || !k.n) continue;
+      if (BD && BD.modellVon && BD.modellVon(k.sig) !== BD.kennung(W.SbkimEmbedding)) continue;   // mit einem anderen Modell eingeordnet: nicht vergleichbar
       const st = [], bs = bloecke.get(id) || new Map();
       for (let b = 0; bs.has(b); b++) st.push(...bs.get(b));   // nur lückenlos, wie der Kern
       if (st.length) stuecke.set(id, st.slice(0, k.n));
@@ -210,7 +212,7 @@
     const dieser = lauf = { an: false, beginnt: true, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
     try {
       riegeln();
-      if (typeof e.init === 'function') await e.init();
+      if (W.WFP && typeof W.WFP.modellBereit === 'function') await W.WFP.modellBereit(); else if (typeof e.init === 'function') await e.init();   // lädt nur vom Gerät
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
       r.configure({ prepareCorpus: korpus, match: mitAusschnitt ? antwortFilter(m, { istEigen: eigen, texte: () => texteLive }) : null });
       const ann = typeof r.connectAndAnnounce === 'function' ? await r.connectAndAnnounce({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) })) : { ok: true };
