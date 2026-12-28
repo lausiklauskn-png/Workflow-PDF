@@ -539,6 +539,7 @@
   let _erneut = null;   // ein zweiter Tipp, während noch nachgesehen oder gefragt wird, öffnet keine zweite Frage
   const bedErneut = () => _erneut || (_erneut = bedErneutLauf().finally(() => { _erneut = null; }));
   async function bedErneutLauf() {
+    if (BED.fehlerArt === 'angehalten') { _erneut = null; return bedeutungStarten({ einordnen: false }); }   // wie beim Öffnen
     let erlaubt = false; const da = await modellDa(), E = window.SbkimEmbedding, ausOrdner = BED.fehlerArt === 'stumm' && !BED.ohneOrdner && !!(E && E.getModelSource && E.getModelSource() === 'local');
     if (BED.modellTot && (!da || ausOrdner)) {
       const ja = await frage('Das Sprachmodell antwortet nicht', '<p>' + h('Das Modell auf dem Gerät antwortet nicht. Neu aus dem Netz laden (rund 135 MB)?') + '</p>', 'Neu laden', 'Nicht laden');
@@ -547,7 +548,7 @@
     _erneut = null;   // ab hier wacht bedeutungStarten selbst; das Einordnen danach darf den Knopf nicht sperren
     return bedeutungStarten({ einordnen: !EINST.bedAngehalten, erlaubt });
   }
-  const bedFehlerHtml = () => (BED.fehlerArt === 'stumm' ? h('Das Sprachmodell antwortet nicht, auch nach einem neuen Start. Gesucht wird nur nach den Wörtern.')
+  const bedFehlerHtml = () => (BED.fehlerArt === 'angehalten' ? h('Angehalten: Das Eingeordnete ist noch nicht gelesen. Gesucht wird nur nach den Wörtern.') : BED.fehlerArt === 'stumm' ? h('Das Sprachmodell antwortet nicht, auch nach einem neuen Start. Gesucht wird nur nach den Wörtern.')
     : BED.fehlerArt === 'fehlt' ? h('Das Sprachmodell antwortet nicht und liegt nicht mehr auf dem Gerät. „Erneut versuchen“ lädt es neu, rund 135 MB. Gesucht wird nur nach den Wörtern.')
       : BED.fehlerZahl ? h(BED.fehlerZahl[0] + ' von ' + BED.fehlerZahl[1] + ' Dokumenten konnten nicht eingeordnet werden:') + ` <span data-kein-ue>${h(BED.fehler)}</span>`
       : `Suche nach Bedeutung ging nicht: <span data-kein-ue>${h(BED.fehler)}</span>`);
@@ -599,8 +600,8 @@
         + (offen && BED.gescheitert.size ? `<span class="bed-t" data-bed-gescheitert>${h(BED.gescheitert.size + ' von ' + S.docs.length + ' Dokumenten konnten nicht eingeordnet werden.')}</span><button class="knopf klein" type="button" data-bed-gescheitert-los>↻ Erneut versuchen</button>` : '')
         + '<button class="knopf klein" type="button" data-bed-mehr title="Suche nach Bedeutung: Einstellungen" aria-label="Suche nach Bedeutung: Einstellungen">⚙️</button>';
     }
-    else html = `<span class="bed-t bed-fehler" data-bed-text>⚠️ ${bedFehlerHtml()}</span><button class="knopf klein" type="button" data-bed-nochmal>↻ Erneut versuchen</button><button class="knopf klein" type="button" data-bed-mehr>⚙️</button>`;
-    if (BED.wartetAblage && z !== 'aus' && z !== 'fehler') html += `<span class="bed-t" data-bed-wartet>${h('Der Speicher der App ist gerade nicht erreichbar, zum Beispiel weil sie gesperrt ist. Danach geht es von selbst weiter.')}</span>`;
+    else html = `<span class="bed-t bed-fehler" data-bed-text>${BED.fehlerArt === 'angehalten' ? '' : '⚠️ '}${bedFehlerHtml()}</span><button class="knopf klein" type="button" data-bed-nochmal>↻ Erneut versuchen</button><button class="knopf klein" type="button" data-bed-mehr>⚙️</button>`;
+    if (BED.wartetAblage && z !== 'aus' && z !== 'fehler') html += `<span class="bed-t" data-bed-wartet>${h('Der Speicher der App ist gerade nicht erreichbar, zum Beispiel weil sie gesperrt ist. Danach geht es von selbst weiter.')}</span>` + (z === 'laedt' ? '<button class="knopf klein" type="button" data-bed-ladehalt>■ Abbrechen</button>' : '');
     if (BED.speicherVoll && (z === 'bereit' || z === 'ordnet')) html += `<span class="bed-t bed-fehler" data-bed-speicher>${h('Der Speicher des Geräts nimmt das Eingeordnete nicht auf. Es gilt nur, bis du die App schließt.')}</span>`;
     l.innerHTML = html;
     const b = sel => l.querySelector(sel);
@@ -609,6 +610,7 @@
     if (b('[data-bed-mehr]')) b('[data-bed-mehr]').onclick = bedeutungDialog;
     if (b('[data-bed-gescheitert-los]')) b('[data-bed-gescheitert-los]').onclick = () => einordnenLauf(new Set(BED.gescheitert.keys()));
     if (b('[data-bed-nochmal]')) b('[data-bed-nochmal]').onclick = bedErneut;
+    if (b('[data-bed-ladehalt]')) b('[data-bed-ladehalt]').onclick = () => { BED.ladeHalt = true; };
     if (b('[data-bed-stopp]')) b('[data-bed-stopp]').onclick = einordnenStopp;
     pruefLeiste();
   }
@@ -669,7 +671,7 @@
     if (BED._lauf) return BED._lauf;
     const einordnen = !opt || opt.einordnen !== false, erlaubt = !opt || !!opt.erlaubt;   // ohne Angabe: der Tipp auf „Modell laden“
     if (einordnen && EINST.bedAngehalten) { EINST.bedAngehalten = false; einstSpeichern(); }
-    BED.zustand = 'laedt'; BED.fehler = ''; BED.dateien = new Map(); BED.stand = { prozent: null, geladen: 0, gesamt: 0, datei: '' }; bedeutungZeichnen();
+    BED.ladeHalt = false; BED.zustand = 'laedt'; BED.fehler = ''; BED.dateien = new Map(); BED.stand = { prozent: null, geladen: 0, gesamt: 0, datei: '' }; bedeutungZeichnen();
     if (!_bedFort) {
       _bedFort = ev => {
         if (BED.zustand !== 'laedt') return;
@@ -693,7 +695,10 @@
       if ($('sc-bib').classList.contains('on')) zeichneBibliothek();
       if (einordnen) await einordnenLauf(null); else nachordnen();
     })().catch(e => {
-      if (BED._lauf === lauf) modellTot(e);
+      if (BED._lauf !== lauf) return;
+      if (!(e && e.angehalten)) { modellTot(e); return; }
+      // Beim Warten auf die Ablage abgebrochen: kein Fehler, nur nicht gelesen. „Erneut versuchen“ oder das nächste Öffnen holt es nach
+      BED.ladeHalt = false; BED.zustand = 'fehler'; BED.fehlerArt = 'angehalten'; BED.fehlerZahl = null; BED._lauf = null; bedeutungZeichnen(); if (String(S.suche || '').trim() && $('sc-bib').classList.contains('on')) zeichneBibliothek();
     });
     return lauf;
   }
@@ -779,21 +784,22 @@
   const blockId = (id, b) => id + '#' + String(b).padStart(5, '0');
   /* Lesen und Schreiben, wenn die Ablage gesperrt sein kann (Tresor der Pro-App). Gesperrt ist kein Fehler: Es wird gewartet und danach dieselbe Arbeit gemacht.
      Woran man es erkennt: Die Hülle sagt es (WFP.speicherGesperrt() === true), die Ablage meldet es, oder eine fremde Ablage antwortet nicht; der Tresor lässt Aufrufe
-     während der Sperre absichtlich offen. Alles andere kommt als Fehler heraus. frist 0 = keine. ab() === true: nicht weiter warten (Fehler mit „angehalten“). */
+     während der Sperre absichtlich offen. Alles andere kommt als Fehler heraus. frist 0 = keine: Es wird nur gewartet, nach rund 30 s (langsam: dem Vierfachen) steht
+     der Hinweis da. ab() === true: nicht weiter warten (Fehler mit „angehalten“). */
   const ABLAGE_ZU = /VAULT_RECOVERY_REQUIRED|VAULT_GATE_NOT_READY|VAULT_LOCKED|gesperrt/i, ABLAGE_TAKT = 1000;
   const fremdeAblage = () => typeof DB.aendern !== 'function';
   function ablageGesperrt(e) {
     try { if (typeof WFP.speicherGesperrt === 'function' && WFP.speicherGesperrt() === true) return true; } catch (_) {}
     return !!e && ((!!e.stumm && fremdeAblage()) || ABLAGE_ZU.test(String(e.code || '') + ' ' + String(e.message || e)));
   }
-  async function ablage(fn, frist, ab) {
+  async function ablage(fn, frist, ab, langsam) {
     const halt = () => { if (ab && ab()) throw Object.assign(new Error('angehalten'), { angehalten: true }); };
-    let mein = 0; const wartet = an => { if (mein === an) return; mein = an; const vorher = !!BED.wartetAblage; BED.wartetAblage = (BED.wartetAblage || 0) + (an ? 1 : -1); if (vorher !== !!BED.wartetAblage) bedeutungZeichnen(); };
+    let mein = 0, vorbei = false; const wartet = an => { if (mein === an) return; mein = an; const vorher = !!BED.wartetAblage; BED.wartetAblage = (BED.wartetAblage || 0) + (an ? 1 : -1); if (vorher !== !!BED.wartetAblage) bedeutungZeichnen(); };
     const oderHalt = async p => { let uhr; try { return await Promise.race([p, new Promise((_, nein) => { uhr = setInterval(() => { try { halt(); } catch (e) { nein(e); } }, 250); })]); } finally { clearInterval(uhr); } };
     try {
       for (let nochmal = fremdeAblage(); ;) {
         const p = Promise.resolve().then(fn); p.catch(() => {});
-        try { return frist ? (await BD.wachFrist(p, frist)).v : await oderHalt(p); }
+        try { if (frist) return (await BD.wachFrist(p, frist)).v; BD.wachFrist(p, WFP.speicherFrist * (langsam ? 4 : 1)).catch(e => { if (e && e.stumm && !vorbei) wartet(1); }); return await oderHalt(p); }
         catch (e) {
           if (e && e.angehalten) throw e;
           if (!ablageGesperrt(e)) { if (!nochmal) throw e; nochmal = false; continue; }   // Sperrt der Tresor mitten in der Arbeit, kommt zuerst irgendein Fehler, erst der nächste Aufruf nennt den Grund
@@ -802,9 +808,9 @@
           halt(); await new Promise(ok => setTimeout(ok, ABLAGE_TAKT)); halt();
         }
       }
-    } finally { wartet(0); }
+    } finally { vorbei = true; wartet(0); }
   }
-  const bedHalt = () => BED.zustand === 'aus' || BED.stopp;
+  const bedHalt = () => BED.zustand === 'aus' || BED.stopp || BED.ladeHalt;
   async function vektorenAusSpeicher() {
     if (BED.speicherGelesen) return;
     /* In Stücken: das Lesen insgesamt hat keine Grenze, nur ein Stillstand. Kommt nichts mehr, wird weitergesucht mit dem, was da ist, und nichts mehr geschrieben
@@ -1094,7 +1100,7 @@
       // (Pro-Umbau 5: seit die Suche den Text erst nachholt, blieb die erste Suche nach dem Neuladen sonst leer stehen —
       // gefunden von tests/bildbeschreibung.mjs in der CI, lokal war der Speicher schneller als die Probe.)
       let neu = false; const pause = luft();
-      try { for (const r of await ablage(() => DB.all('texte'), 0, bedHaltText)) if (!TEXTE.has(r.id)) { TEXTE.set(r.id, SU.vorbereiten(r.seiten)); neu = true; await pause(); } } catch (e) { if (e && e.angehalten) throw e; }
+      try { for (const r of await ablage(() => DB.all('texte'), 0, bedHaltText, true)) if (!TEXTE.has(r.id)) { TEXTE.set(r.id, SU.vorbereiten(r.seiten)); neu = true; await pause(); } } catch (e) { if (e && e.angehalten) throw e; }
       for (const d of S.docs.slice()) {
         if (TEXTE.has(d.id)) continue;
         if (await textLesen(d)) neu = true; else continue;

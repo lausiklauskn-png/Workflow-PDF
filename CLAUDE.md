@@ -48,6 +48,7 @@ die App zeigte weiter „bereit“.
   noch hängt. „Im Netz antworten“ geht über `WFP.modellBereit`. ⚠ Offen in Modul 03: Lässt sich eine vollständige Kopie vom eigenen Server nicht starten, weicht es von selbst auf Hugging Face aus und lädt; und vor dem Vorrat fragt es den Server nach `config.json`.
 - **Gesperrte Ablage ist kein Fehler** (`ablage`, `ablageGesperrt`): Der Tresor der Pro-App lässt Aufrufe während der Sperre offen oder wirft `VAULT_RECOVERY_REQUIRED`. Dann steht ein ruhiger Hinweis da, nach dem Entsperren geht es von selbst weiter, nichts wird neu gerechnet,
   „Abbrechen“ wirkt. Eine Hülle kann es mit `WFP.speicherGesperrt()` (`true` = gesperrt) selbst sagen. Hängt eine fremde Ablage ohne diese Angabe wirklich, steht derselbe Hinweis da.
+  Seit 1.2.22: Auch wenn das Lesen der PDF oder des Seitentexts hängt, steht er nach rund 30 s da; beim Öffnen trägt er „Abbrechen“ (`BED.ladeHalt`, danach „Angehalten: …“ mit „Erneut versuchen“, kein Fehler).
 - **Nie ungefragt aus dem Netz:** fehlt das Modell auf dem Gerät oder antwortet das aus dem Ordner (`getModelSource() === 'local'`) auch frisch geladen nicht, fragt „Erneut versuchen“ vor dem Download. Beim Öffnen kommt nie eine Frage.
 - **Öffnen lädt kein Modell**, wenn alles gespeichert ist: `modellBereit` lädt es beim ersten Rechnen. Ausnahme: „Im Netz antworten“ ist an (`netzAn`). ⚠ Bis dahin melden die Mycel-Fenster „Sprachmodell nicht geladen“.
 - **Kennung des Modells** hinten im Fingerabdruck, Aufbau wie im Küchen-Kern (`BD.kennung`). ⚠ Das heutige Modell (`MODELL_ALT`) trägt **keine**: der Bestand gilt weiter. Anderes Modell → alles einmal neu, mit Meldung. `netz.js` nimmt nur Vektoren des
@@ -56,8 +57,8 @@ die App zeigte weiter „bereit“.
 - **Scheitert nur ein Dokument**, wird es ausgelassen und gezählt (`BED.gescheitert`), mit „Erneut versuchen“. **Speicher voll oder hängt** (`vekSichern`): Hinweis, weiter im Arbeitsspeicher. Auch Seitentext, der sich nicht speichern lässt, zählt.
 - **Abweichung von der Regel, benannt:** Der Fingerabdruck bleibt der bisherige (FNV-1a je Dokument, nicht SHA-256 je Eintrag), sonst würde der ganze Bestand neu gerechnet. Kein Riegel für eine fremd angelegte Datenbank ohne Tabelle: unsere
   Vektoren liegen in der Datenbank der App selbst.
-- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`, `stapel.js?v=5`. Probe `tests/suche-frist.mjs` (in `npm test`, 119 grün; echtes Modul 03, gestellt ist die Bibliothek
-  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (61 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`, `stapel.js?v=5`. Probe `tests/suche-frist.mjs` (in `npm test`, 125 grün; echtes Modul 03, gestellt ist die Bibliothek
+  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (64 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
 
 ## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
 
