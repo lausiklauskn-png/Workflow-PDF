@@ -233,6 +233,7 @@
   const loeschFrage = () => new Promise(res => {
     A.dialog(`<h2>Bildmodell löschen?</h2><div data-bild-loeschfrage><p>Das Bildmodell liegt in einem Speicher, den sich alle Apps dieser Adresse teilen. Nutzt eine andere App dasselbe Modell, muss sie es danach neu laden (rund ${MESSUNG.downloadMB} MB).</p><p class="hinweis">Nur ausschalten genügt, wenn du es hier nicht mehr brauchst. Die Beschreibungen an den Fotos bleiben in jedem Fall.</p></div>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button><button class="knopf" data-nur-aus>Nur ausschalten</button><button class="knopf gefahr" data-loeschen>Löschen</button></div>`, (d, zu) => {
+      d.querySelector('[data-x]').focus();
       for (const [w, wahl] of [['x', ''], ['nur-aus', 'aus'], ['loeschen', 'loeschen']]) d.querySelector('[data-' + w + ']').onclick = () => { zu(); res(wahl); };
     });
   });

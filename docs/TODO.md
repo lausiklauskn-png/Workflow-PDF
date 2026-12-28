@@ -26,6 +26,14 @@ Datei, wird er hier behoben und dann in die WorkFlohs kopiert.
 
 ## Offen
 
+- [ ] 2026-12-28 · Workflow-PDF · **Kleines aus der Prüfung von 1.2.26, erst nach Workflow PDF Pro 1.0.40** (Hauptsitzung):
+  - Fenster: Der Fokus bleibt mit Tab nicht im Fenster und kehrt nach dem Schließen nicht zum Knopf zurück.
+  - „PDF ausgeben“: Ein Doppeltipp lädt zwei gleiche Dateien.
+  - „Stapel prüfen“ ist bei 360 px und 200 % Schrift etwas zu breit.
+  - Listen in „Übersetzen“ und „Felder erkennen“: Ein langer Name ohne Leerstelle wird abgeschnitten.
+  - „· 1 S. · keine Felder“ und „ohne Briefdatum“ bleiben auf Englisch, Russisch und Arabisch deutsch.
+  - Mycel: Das Beispiel „z. B. Klaus-Handy“ in Modul 23 wird in Sage geändert („z. B. Mein Handy“), hier nur neu übernehmen.
+
 - [x] 2026-09-27 · Workflow-PDF (in den WorkFlohs mitprüfen) · **Schieberegler bei den Ordner-Knöpfen kaum greifbar.**
   ✅ Erledigt mit dem Schieberegler unter der Feldarten-Leiste (dieselbe Bauweise, `assets/schieber.js`). Die WorkFlohs haben keine Ordner-Knopfleiste.
   Klaus: „Wenn die App auf kleinen Handys ist oder schmal gezogen wird und die Ordner über den Rand

@@ -89,10 +89,13 @@
     if (onMount) onMount(g.querySelector('.dlg'), zu);
     return zu;
   }
+  /* Wo etwas gelöscht oder verworfen wird, steht der Fokus auf „Abbrechen“: Enter löscht nicht. Erkannt am Wortlaut, denn scanner.js (gleich in den WorkFlohs) und
+     stapel.js rufen frage() ohne weitere Angabe. Trifft das Wort zufällig zu (ein Dateiname), ist „Abbrechen“ auch dann richtig. */
+  const nimmtWeg = t => /lösch|verwerf|verlor/i.test(t);
   function frage(titel, text, ja, nein) {
     return new Promise(res => {
       dialog(`<h2>${h(titel)}</h2><div>${text}</div><div class="zeile"><button class="knopf" data-n>${h(nein || 'Abbrechen')}</button><button class="knopf rot" data-j>${h(ja || 'OK')}</button></div>`,
-        (d, zu) => { d.querySelector('[data-j]').onclick = () => { zu(); res(true); }; d.querySelector('[data-n]').onclick = () => { zu(); res(false); }; d.querySelector('[data-j]').focus(); });
+        (d, zu) => { d.querySelector('[data-j]').onclick = () => { zu(); res(true); }; d.querySelector('[data-n]').onclick = () => { zu(); res(false); }; d.querySelector(nimmtWeg(titel + ' ' + text + ' ' + (ja || '')) ? '[data-n]' : '[data-j]').focus(); });
     });
   }
   /* Reinigung vor der KI (Klaus 2026-10-14, Vorbild Sende-Prüfer): was ein Mensch auf der Seite nicht
@@ -4687,7 +4690,7 @@
     if (window.WFP.Alltag) (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { for (let i = 0; i < 3; i++) { SU.anfrage('Unterlagen suchen'); WFP.Alltag.papierArten('unterlagen'); } });
     window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, pruefungAlt, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, nachordnen, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, ladeBibliothek, teileAnlegen, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
       // für tests/sprache.mjs: jeden Dialog einmal öffnen und seine Texte nachschlagen
-      dlg: { neuerOrdner, verschieben, teilenDocs, wahlEnde, WAHL, wahlUmschalten, loeschen, speichernDialog, scanStarten, seiteDialog, erkannterText, erkennenDialog, exportDialog, uebersetzenStart, uebersetzenDialog, rueckwegDialog, einstellungen, installHinweis, hilfe, erklaervideo, videoFuer, spracheWaehlen, unterschreiben, chromeHinweis, zurueckBand, toast, zeichneFuss, platzierenStart, ordnerAusgabe, bedeutungDialog, sicherungDialog, sicherungErinnerung, pruefDialog, vorlageMerken } };   // für die Probe
+      dlg: { neuerOrdner, verschieben, teilenDocs, wahlEnde, WAHL, wahlUmschalten, loeschen, speichernDialog, scanStarten, seiteDialog, erkannterText, erkennenDialog, exportDialog, uebersetzenStart, uebersetzenDialog, rueckwegDialog, einstellungen, installHinweis, hilfe, erklaervideo, videoFuer, spracheWaehlen, unterschreiben, chromeHinweis, zurueckBand, toast, zeichneFuss, platzierenStart, ordnerAusgabe, bedeutungDialog, sicherungDialog, sicherungErinnerung, pruefDialog, vorlageMerken, frage } };   // für die Probe
   }
   /* ---------- Aus einer anderen App geteilt (Klaus 2026-10-06) ----------
      Android zeigt Workfloh PDF in der Teilen-Liste, sobald die App installiert ist (share_target
