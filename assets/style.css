@@ -755,6 +755,10 @@ div.dok-pruefung{cursor:default;font-weight:600;opacity:.8}
 .stapel-dlg .zeile .knopf.rot:not(:disabled){min-height:2rem;border-color:var(--rot)}
 .dlg.fenster .fb-kopf{gap:.5rem}
 .dlg.fenster .dreher{width:1.125rem;height:1.125rem;border-width:2px}
+/* Kurzmeldung bei offenem Fenster: oben statt über den Knöpfen, Tipps gehen hindurch; nur ihr eigener Knopf („Rückgängig“) nimmt sie an */
+.toast:has(~#modals>.dlg-grund){top:calc(.5rem + var(--sicher-oben));bottom:auto}
+.toast.an:has(~#modals>.dlg-grund){pointer-events:none}
+.toast.an:has(~#modals>.dlg-grund) button{pointer-events:auto}
 @media (max-width:600px){.dlg-grund:has(>.fenster){padding:calc(.5rem + var(--sicher-oben)) calc(.5rem + var(--sicher-rechts)) calc(.5rem + var(--unten)) calc(.5rem + var(--sicher-links))}.dlg.fenster{border-radius:12px;max-height:100%}}
 
 /* Mycel und Siegel (sbkim/, byte-gleich aus Sage): dieselben Fenster, nur per CSS. Die Module setzen dunkle Farben fest am Element (style="…"), deshalb !important.

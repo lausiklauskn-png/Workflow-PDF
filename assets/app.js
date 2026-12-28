@@ -78,7 +78,9 @@
   function dialog(html, onMount, art) {
     const g = document.createElement('div'); g.className = 'dlg-grund';
     g.innerHTML = '<div class="dlg" role="dialog" aria-modal="true">' + html + '</div>';
-    g.addEventListener('click', e => { if (e.target === g) zu(); });
+    // Ein Tipp geht bei offenem Fenster durch die Kurzmeldung hindurch (style.css). Trifft er dahinter nur den Hintergrund, schließt er nichts
+    const aufMeldung = e => { const t = $('toast'), r = t.getBoundingClientRect(); return t.classList.contains('an') && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    g.addEventListener('click', e => { if (e.target === g && !aufMeldung(e)) zu(); });
     const zu = () => { g.remove(); document.removeEventListener('keydown', esc); };
     const esc = e => { if (e.key === 'Escape') zu(); };
     document.addEventListener('keydown', esc);
