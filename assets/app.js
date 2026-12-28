@@ -359,7 +359,7 @@
       ladeBibliothek(); };
     if (q('[data-del]')) q('[data-del]').onclick = async () => {
       if (!await frage('Ordner löschen?', `<p>Der Ordner „${nm(o.name)}" wird gelöscht. Die ${anz(o.id)} Dokumente darin bleiben erhalten und stehen danach unter „Ohne Ordner".</p>`, 'Ordner löschen')) return;
-      for (const d of S.docs.filter(d => d.folderId === o.id)) { d.folderId = null; await DB.put('docs', d); }
+      for (const d of S.docs.filter(d => d.folderId === o.id)) { d.folderId = null; await WFP.dbSchreiben(DB, 'docs', d); }
       await DB.del('folders', o.id); S.aktOrdner = 'alle'; ladeBibliothek();
     };
 
@@ -1192,7 +1192,7 @@
   }
   async function inOrdner(ids, folderId) {
     let n = 0;
-    for (const id of ids) { const d = S.docs.find(x => x.id === id); if (!d || (d.folderId || null) === folderId) continue; d.folderId = folderId; await DB.put('docs', d); n++; }
+    for (const id of ids) { const d = S.docs.find(x => x.id === id); if (!d || (d.folderId || null) === folderId) continue; d.folderId = folderId; await WFP.dbSchreiben(DB, 'docs', d); n++; }
     const o = S.ordner.find(x => x.id === folderId);
     toast(`🗂️ ${n} verschoben`);
     WAHL.clear(); WAHL_AN = false;
@@ -1877,8 +1877,7 @@
         delete d.pruefung; delete d.pruefGefragt;           // ein Befund aus einer fremden Datei wird nicht geglaubt — geprüft wird auf Knopfdruck
         if (typeof opt.vorSpeichern === 'function') await opt.vorSpeichern(d, { bytes, original: null });
         ersetztZaehlen(d.id); await DB.putFile(d.id, bytes); ersetztZaehlen(d.id);
-        { const ru = WFP.dbRuhe && WFP.dbRuhe(); if (ru) await ru; }
-        await DB.put('docs', d);
+        await WFP.dbSchreiben(DB, 'docs', d);
         // Ersetzt der Stand ein Dokument, dessen Foto noch auf die Prüfung wartet: das Foto gehört nicht zu dieser PDF, sonst würde es statt ihrer geprüft
         const altesFoto = await DB.get('files', d.id + ORIGINAL); if (altesFoto && window.WFP.Eingang && WFP.Eingang.fotoArt(await alsU8(altesFoto.bytes))) await DB.del('files', d.id + ORIGINAL);
         neu.push({ d, hinweis });
@@ -2254,7 +2253,7 @@
   function dokSchreiben(d, sofort) {
     const nach = sofort === true && typeof DB.aendern === 'function' ? null : _ende; if (nach && _wartet && _wartet.d === d) return _wartet.lauf;
     const w = { d }, schreiben = async () => { if (_wartet === w) _wartet = null; const st = d.updatedAt;
-      const tun = (async () => { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r; w.nr = (SCHREIBNR.get(d.id) || 0) + 1; SCHREIBNR.set(d.id, w.nr); await DB.put('docs', d); notstandErledigt(d.id, st); })();
+      const tun = (async () => { w.nr = (SCHREIBNR.get(d.id) || 0) + 1; SCHREIBNR.set(d.id, w.nr); await WFP.dbSchreiben(DB, 'docs', d); notstandErledigt(d.id, st); })();
       try {
         if (await WFP.mitFrist(tun)) return;
         toast('⚠️ Das Speichern dauert ungewöhnlich lange. Bitte die App offen lassen.'); notstandSichern(d);
@@ -2314,6 +2313,7 @@
     alle.forEach(el => {
       el.querySelectorAll('.feld').forEach(fe => { const f = S.doc.fields.find(x => x.id === fe.dataset.id), z = fe.querySelector('input,textarea,.wert'), a = fe.querySelector('.flink'); if (f && z) schriftAnpassen(f, z, fe); if (a && z) a.style.fontSize = z.style.fontSize; });
     });
+    for (const el of alle) { const z = BLATT.von.get(el); if (z) z.veraltet = true; }
     BLATT.breite = bw; blaetterOrdnen();   // die alten Blätter bleiben gestreckt stehen, bis die neuen fertig sind
     t.el.scrollIntoView({ block: 'nearest' });
     return true;
@@ -2374,7 +2374,7 @@
     const f = Math.min(window.devicePixelRatio || 1, 2.5, Math.sqrt(window.WFP.blattSpeicher / sichtbar / 4 / (w * h)), BLATT_KANTE / w, BLATT_KANTE / h);
     return { b: Math.max(1, Math.round(w * f)), h: Math.max(1, Math.round(h * f)) };
   }
-  const blattGilt = (el, m) => { const z = BLATT.von.get(el); return !!z && z.pdf === S.pdf && z.b === m.b && z.h === m.h && z.breite === BLATT.breite; };
+  const blattGilt = (el, m) => { const z = BLATT.von.get(el); return !!z && !z.veraltet && z.pdf === S.pdf && z.b === m.b && z.h === m.h && z.breite === BLATT.breite; };
   function blattFrei(el, ohneVorschau) {
     const z = BLATT.von.get(el), c = z && z.c; if (!c || z.mini && !ohneVorschau) return;
     if (ohneVorschau || !c.width) { c.width = c.height = 0; BLATT.von.delete(el); }
@@ -2386,10 +2386,11 @@
     // pdf.js hebt auch die gelesenen Bilder der Seite auf
     if (z.seite && z.pdf === S.pdf) try { z.seite.cleanup(); } catch (_) {}
   }
-  /* Vor dem Neubau: die gezeichneten Blätter desselben PDFs ziehen in die neuen Seiten um und stehen dort gestreckt, bis neu gezeichnet ist */
+  /* Vor dem Neubau: die gezeichneten Blätter desselben PDFs ziehen in die neuen Seiten um und stehen dort gestreckt, bis neu gezeichnet ist.
+     Neu gezeichnet wird immer, auch bei gleichem Maß: Die Pro-Hülle lässt die Seiten neu bauen, wenn sie anders zeichnen will (Markierungen ausblenden). */
   function blaetterMitnehmen(neu) {
     const m = new Map(); blattAbbrechen();
-    for (const el of $('seiten').children) { const z = BLATT.von.get(el); if (!z) continue; if (!neu && z.pdf === S.pdf) m.set(+el.dataset.i, z); else blattFrei(el, true); }
+    for (const el of $('seiten').children) { const z = BLATT.von.get(el); if (!z) continue; if (!neu && z.pdf === S.pdf) { z.veraltet = true; m.set(+el.dataset.i, z); } else blattFrei(el, true); }
     return m;
   }
   function blattAbbrechen() { const d = BLATT.dran; if (d) { d.weg = true; if (d.auftrag) try { d.auftrag.cancel(); } catch (_) {} } }

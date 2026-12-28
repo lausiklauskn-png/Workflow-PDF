@@ -43,7 +43,7 @@ const FAELLE = [
   { name: 'STÖRUNG: ein Fehler beim Speichern bleibt still', a: "catch (e) { toast('⚠️ Speichern fehlgeschlagen: ' + (e && e.message || e));", e: 'catch (e) {', trifft: /L: ein Speichern .fehler/, teil: 'L' },
   { name: 'STÖRUNG: ein spät ankommendes Schreiben bleibt obenauf', a: 'if (w.nr !== SCHREIBNR.get(d.id)) return dokSchreiben(', e: 'if (false) return dokSchreiben(', trifft: /kommt doch noch an/, teil: 'L' },
   { name: 'STÖRUNG: beim Verlassen kein Schnappschuss', a: "if (document.visibilityState === 'hidden') { notstandSchreiben();", e: "if (document.visibilityState === 'hidden') {", auch: [["window.addEventListener('pagehide', () => { notstandSchreiben();", "window.addEventListener('pagehide', () => {"]], trifft: /Seite verlassen/, teil: 'L' },
-  { name: 'STÖRUNG: eine hängende Änderung im Hintergrund hält den Editor für immer auf', datei: 'assets/db.js', a: '_rueckfall = mitFrist(lauf).catch', e: '_rueckfall = lauf.catch', trifft: /Änderung im Hintergrund hängt/, teil: 'L' },
+  { name: 'STÖRUNG: eine hängende Änderung im Hintergrund hält den Editor für immer auf', datei: 'assets/db.js', a: 'await db.put(store, d); return d;\n    });\n    _rueckfall = mitFrist(lauf).catch', e: 'await db.put(store, d); return d;\n    });\n    _rueckfall = lauf.catch', trifft: /Änderung im Hintergrund hängt/, teil: 'L' },
 ];
 const HEIL = {}, lies = f => HEIL[f.datei || DATEI] ||= fs.readFileSync(path.join(WURZEL, f.datei || DATEI), 'utf8'), paare = f => [[f.a, f.e], ...(f.auch || [])], lebt = f => paare(f).every(([a]) => lies(f).split(a).length === 2);
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
