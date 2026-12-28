@@ -8,8 +8,9 @@
        Dokument), eine Zeile je Dokument, dazu ein Ausschnitt um die Suchwörter (≤ 200 Zeichen). Die Vektoren stammen aus der Suche nach
        Bedeutung (Fach „vektoren“, dasselbe Modell wie Modul 03) und verlassen das Gerät nicht; nichts wird neu gerechnet.
    Bis 1.2.21 ging öffentlich der Dateiname hinaus.
-   Der Korpus ist eine Funktion (Modul 04 setLocalCorpus(function)), gesetzt NACH enableAnswering: jede Frage liest den aktuellen Stand.
-   Der Antwort-Filter und der Korpus prüfen bei JEDER Frage neu, ob ein eigenes Netz steht; sonst sind sie leer.
+   ⚠ Der Bestand wird NIE allgemein in Modul 04 angemeldet (setLocalCorpus): Dort fände ihn jedes andere Modul, auch Modul 05, das unverschlüsselt antwortet.
+   Er geht nur je Frage mit (options.corpus), gebaut aus dem aktuellen Stand; neue Dokumente sind ohne Aus/An dabei. Bei jeder Frage wird vorher und nachher
+   geprüft, ob ein eigenes Netz steht.
    Gelesen wird über die Datenbank der App (WFP.DB, db.js); fehlt sie, nur lesend und OHNE Versionsangabe (Lehre V3 #34). */
 (() => {
   'use strict';
@@ -90,12 +91,12 @@
     return aus;
   }
   /** Antwort-Filter für Modul 23 (configure({match})): außerhalb eines eigenen Netzes nichts, sonst je Dokument ein Treffer, mit Ausschnitt nur, wenn `texte` welche hat. */
-  function antwortFilter(echt, { istEigen, texte }) {
+  function antwortFilter(echt, { istEigen, texte, bestand }) {
     const f = Object.create(echt || null);
     f.queryLocal = async (frage, k, opts) => {
       if (typeof istEigen !== 'function' || !istEigen()) return [];
       const kk = Number.isInteger(k) && k > 0 ? k : 5;
-      const hits = await echt.queryLocal(frage, kk * 4, opts);
+      const hits = await echt.queryLocal(frage, kk * 4, { ...opts, corpus: await bestand() });
       if (!istEigen()) return [];   // während der Suche gewechselt
       const gesehen = new Set();
       return (Array.isArray(hits) ? hits : []).filter(h => {
@@ -165,9 +166,8 @@
   const namenCache = new Map();
   const embed = () => W.SbkimEmbedding;
 
-  /** Baut den Korpus für die aktuelle Lage; Modul 04 ruft ihn bei jeder Frage neu (setLocalCorpus(function)). */
+  /** Der Bestand für die aktuelle Lage, bei jeder Frage neu; ihn bekommt nur der Antwort-Filter. */
   async function korpus() {
-    if (!eigen()) return [];   // öffentlich gibt es nichts zu finden, egal welches Modul fragt
     const { docs, stuecke } = await lesen();
     if (lauf.mitAusschnitt) {
       const k = korpusMitAusschnitt(docs, stuecke);
@@ -219,7 +219,7 @@
     const r = rdv(), m = W.SbkimMatch, e = embed();
     if (!r || typeof r.enableAnswering !== 'function') return { ok: false, grund: 'Das Mycel ist noch nicht geladen.' };
     if (!eigen()) { aus(); return { ok: false, grund: NUR_EIGEN }; }
-    if (!m || typeof m.setLocalCorpus !== 'function' || typeof m.queryLocal !== 'function') return { ok: false, grund: 'Modul 04 (Treffer) ist nicht geladen.' };
+    if (!m || typeof m.queryLocal !== 'function') return { ok: false, grund: 'Modul 04 (Treffer) ist nicht geladen.' };
     if (!e || typeof e.embedPassage !== 'function' || typeof e.embedQuery !== 'function')
       return { ok: false, grund: 'Erst in der Bibliothek die Suche nach Bedeutung einschalten (Sprachmodell laden). Ohne Modell kann diese App keine Fragen vergleichen.' };
     if (lauf.an) aus();
@@ -229,24 +229,20 @@
       if (W.WFP && typeof W.WFP.modellBereit === 'function') await W.WFP.modellBereit(); else if (typeof e.init === 'function') await e.init();   // lädt nur vom Gerät
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
       if (!eigen()) { aus(); return { ok: false, grund: NUR_EIGEN }; }   // das Modell zu laden dauert: vor dem Anmelden noch einmal
-      r.configure({ prepareCorpus: korpus, match: antwortFilter(m, { istEigen: eigen, texte: () => texteLive }) });
+      r.configure({ match: antwortFilter(m, { istEigen: eigen, texte: () => texteLive, bestand: korpus }) });
       const ann = typeof r.connectAndAnnounce === 'function' ? await r.connectAndAnnounce({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) })) : { ok: true };
       if (ann && ann.ok === false) { aus(); return { ok: false, grund: ann.reason || 'Anmelden im Netz fehlgeschlagen.' }; }
       const res = await r.enableAnswering({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) }));
       dieser.an = !!(res && res.ok) && lauf === dieser && dieser.beginnt && eigen(); dieser.beginnt = false;   // währenddessen ausgeschaltet oder das Netz gewechselt: aus bleibt aus
       if (!dieser.an) { aus(); return { ok: false, grund: (res && res.reason) || 'Antworten ließ sich nicht einschalten.' }; }
-      // Erst NACH enableAnswering: Modul 23 legt dort einmal eine feste Liste aus prepareCorpus ab (ensureAnswerCorpus). Die Funktion
-      // ersetzt sie, damit jede Frage den aktuellen Stand liest (neue Dokumente ohne Aus/An).
-      m.setLocalCorpus(korpus);
       return { ok: true, anzahl: lauf.anzahl, mitAusschnitt: lauf.mitAusschnitt };
     } catch (x) { aus(); return { ok: false, grund: String((x && x.message) || x) }; }
   }
   function aus() {
-    const r = rdv(), m = W.SbkimMatch;
+    const r = rdv();
     lauf.an = false; lauf.beginnt = false; lauf.mitAusschnitt = false; texteLive = new Map();
     try { if (r && typeof r.disableAnswering === 'function') r.disableAnswering(); } catch { /* fail-soft */ }
-    try { if (r && typeof r.configure === 'function') r.configure({ prepareCorpus: null, match: null }); } catch { /* fail-soft */ }
-    try { if (m && typeof m.setLocalCorpus === 'function') m.setLocalCorpus(null); } catch { /* fail-soft */ }
+    try { if (r && typeof r.configure === 'function') r.configure({ match: null }); } catch { /* fail-soft */ }
     return { ok: true };
   }
   const stand = () => ({ an: nachsehen(), mitAusschnitt: lauf.mitAusschnitt, anzahl: lauf.anzahl, eigen: eigen() });

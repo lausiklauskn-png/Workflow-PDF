@@ -121,9 +121,12 @@ try {
   A4soll('Netz wechselt während der Suche: nichts geht hinaus, danach steht „aus“ da', { vorher: true, waehrend: null, stand: false });
   A4soll('Netz auf öffentlich gewechselt: keine Antwort, es wird abgeschaltet', { antwort: null, stand2: false, lauscht: false });
   A4soll('der Filter antwortet öffentlich nichts, auch wenn während der Suche gewechselt wurde', { filter: 0, filterWaehrend: 0 });
-  A4soll('auch ein anderes Modul findet öffentlich nichts', { korpus: 0 });
+  A4soll('auch ein anderes Modul findet nichts', { korpus: 0 });
   A4soll('Netz wechselt beim Einschalten: es bleibt aus, angemeldet wird nicht mehr', { beimEinschalten: false, stand3: false, beimLaden: false, angemeldet: 0 });
   A4soll('im Mycel-Fenster ausgeschaltet: auch hier aus', { mycelAus: false });
+
+  ok('A1 der Bestand ist nirgends allgemein angemeldet: auch bei eingeschaltetem Antworten findet Modul 04 von sich aus nichts, der Antwortweg schon', await page.evaluate(async () => { const N = window.WFPNetz, q = 'Mietvertrag Garage', o = [];
+    for (const m of [false, true]) { const an = (await N.an({ mitAusschnitt: m })).ok; o.push(an, (await window.SbkimMatch.queryLocal(q, 5)).length === 0, (await window.SbkimRendezvous.antwort(q) || []).length > 0); } N.aus(); return o.every(Boolean); }));
 
   // A2 eigenes Netz mit Ausschnitt
   await page.evaluate(() => { window.__meta.network = 'eigen'; });
@@ -261,7 +264,7 @@ try {
   Csoll('öffentlich: nicht einzuschalten, nichts geht ans Relais', { oeffentlichAn: false, oeffentlichRaus: 0 });
   Csoll('eigenes Netz: eine echte Frage bekommt den Dateinamen', { netz: 'eigen', an: true, antwort: /Mietvertrag Garage Seeblick/ });
   Csoll('eigenes Netz: am Relais steht der Dateiname nirgends lesbar', { an: true, klartextImEigenen: 0 });
-  Csoll('Modul 05 schweigt auf eine Frage über das Relais (mit Erlaubnis gäbe es den Namen lesbar heraus)', { lauscht05: 1, modul05: '0,0', kontrolle05: /^1,1$/ });
+  Csoll('Modul 05 schweigt auf eine Frage über das Relais, und selbst mit Erlaubnis findet es nichts', { lauscht05: 1, modul05: '0,0', kontrolle05: '1,0' });
   Csoll('zurück im öffentlichen Netz: aus, der Mycel-Knopf schaltet nichts ein, keine Antwort', { standDanach: false, knopf: false, fremdOeffentlich: false });
   Csoll('zurück im öffentlichen Netz: die Karte der App geht hinaus, kein Dateiname, ihr Vektor kommt nicht aus Inhalten', { karte: true, verratenOeffentlich: 0, vektorAus: 'undefined' });
   Csoll('Netzwechsel nach der letzten Erlaubnis, vor dem Verpacken: nichts geht lesbar hinaus', { wiederAn: true, gefragt: 2, netzJetzt: 'oeffentlich', verratenImWechsel: 0 });

@@ -29,9 +29,10 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 - **Geprüft wird** in `assets/netz.js` beim Einschalten, nach dem Laden des Modells vor dem Anmelden, bei jeder Frage (`darfAntworten`, Filter, `korpus`) und direkt vor dem Senden. Wechselt das Netz oder beendet das Mycel-Fenster das
   Antworten, steht auch hier „aus“ (`nachsehen`). Gemerktes „an“ schaltet sich beim Öffnen nur im eigenen Netz wieder ein; öffentlich wird dafür nicht verbunden.
 - **Modul 05 und 23** byte-gleich aus Sage main `7f84ad64` (sha256 `865cfd97…`, `abf84060…`). Modul 23 beantwortet eine Frage nur in dem Netz, in dem sie ankam, geprüft vor dem Verpacken und direkt vor dem Senden. Modul 05 schweigt ohne Erlaubnis. ⚠ **Es bekommt mit Absicht keine**, auch im eigenen Netz nicht: Es verschickt Antworten unverschlüsselt und mit öffentlicher Marke (gemessen, Probe C).
+- ⚠ **Den Bestand nie mit `setLocalCorpus` oder `prepareCorpus` anmelden.** Er läge sonst allgemein in Modul 04, und jedes Modul fände ihn. Er geht nur je Frage über `options.corpus` mit (`antwortFilter`). Selbst mit Erlaubnis fände Modul 05 nichts (Probe C).
 - ⚠ **`SBKIM_SIEGEL_WIZ` nie `sampleContent` geben** (`siegel-inhalt.js`): Modul 16b rechnete den öffentlichen Vektor sonst aus Inhalten.
-- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `netz.js?v=4`, `sprache-texte.js?v=71`. Probe `tests/netz.mjs` (56 grün; Teil C mit den echten Modulen und einem
-  Relais im Speicher) · Gegenprobe `node tests/gegenprobe_netz.mjs` (23 Fälle). ⚠ Echtes Relais und Tablet nicht gemessen.
+- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `netz.js?v=4`, `sprache-texte.js?v=71`. Probe `tests/netz.mjs` (57 grün; Teil C mit den echten Modulen und einem
+  Relais im Speicher) · Gegenprobe `node tests/gegenprobe_netz.mjs` (24 Fälle). ⚠ Echtes Relais und Tablet nicht gemessen.
 
 ## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)
 
@@ -596,8 +597,8 @@ und Sprachmodell da sind.
   lückenlose Blöcke), Anfang + immer die letzten 3 (Briefende), ≤ 60 je Dokument, ≤ 4000 gesamt, eine Zeile je Dokument, Ausschnitt um
   die Suchwörter, Zeile ≤ 200 Zeichen. Der Filter (`antwortFilter`, über `configure({ match })`) prüft bei **jeder** Frage, ob ein
   eigenes Netz steht, sonst antwortet er nichts.
-- Korpus-Vektoren immer `Float32Array` (Modul 04 `validateCorpus`). Korpus ist eine **Funktion**, gesetzt **nach** `enableAnswering`
-  (Modul 23 legt dort einmal eine feste Liste ab) — neue Dokumente sind ohne Aus/An dabei.
+- Korpus-Vektoren immer `Float32Array` (Modul 04 `validateCorpus`). Er wird bei jeder Frage neu gebaut — neue Dokumente sind ohne Aus/An
+  dabei. ⚠ Seit 1.2.22 nicht mehr allgemein angemeldet (oben).
 - Gelesen wird über `WFP.DB` (db.js, nur `all`); ohne db.js nur lesend und **ohne Versionsangabe** (Lehre V3 #34).
 - Braucht das geladene Sprachmodell (Suche nach Bedeutung); ohne Modell sagt der Abschnitt das, und Einschalten meldet den Grund.
 - Datenschutz: `impressum.html` Abschnitt 4f (Stand-Datum unverändert, `tests/schieber.mjs` pinnt es).
