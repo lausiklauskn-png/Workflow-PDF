@@ -46,7 +46,7 @@ const helfer = () => {
     doc: id => WFP.DB.get('docs', id),
     // wie der Editor: Name und ein Eintrag von Hand am offenen Dokument, ganzer Datensatz gespeichert
     async tippen(name) { const r = WFP.dbRuhe && WFP.dbRuhe(); if (r) await r;   // wie speichernLauf in app.js
-      const d = __wfpdf.S.doc; d.name = name; d.fields.push({ id: 'hand-' + name, page: 0, type: 'text', label: 'Notiz', x: 70, y: 90, w: 20, h: 3, value: 'Musterstadt', geprueft: true }); d.updatedAt = new Date().toISOString(); return WFP.DB.put('docs', d); },
+      const d = __wfpdf.S.doc; d.name = name; d.fields.push({ id: 'hand-' + name, page: 0, type: 'text', label: 'Notiz', x: 70, y: 90, w: 20, h: 3, value: 'Musterstadt', geprueft: true }); d.updatedAt = new Date().toISOString(); return WFP.dbSchreiben(WFP.DB, 'docs', d); },
     // dieselbe Änderung an der Datenbank vorbei am Arbeitsspeicher dieses Fensters (zweites Fenster, anderer Tab)
     async anderswo(id, name) { const d = await P.doc(id); d.name = name; d.fields.push({ id: 'hand-' + name, page: 0, type: 'text', label: 'Notiz', x: 70, y: 90, w: 20, h: 3, value: 'Musterstadt', geprueft: true }); await WFP.DB.put('docs', d); },
     hand: d => !!d && d.fields.some(f => f.value === 'Musterstadt'),
@@ -94,6 +94,15 @@ try {
       const P = __probe; await P.offen(id); await P.tippen('Garten im Editor'); await WFP.Bild.eigenSetzen(id, 'Rosen am Zaun'); const a = await P.doc(id); await P.tippen('Garten zuletzt'); const b = await P.doc(id); await P.zu();
       const e = d => d.bild && d.bild.eigen; return { a: [a.name, e(a)], b: [b.name, e(b)] };
     }, s1.id);
+    // 2b — nur bei der Ablage der Pro-App: Die eigene Datenbank reiht das Schreiben selbst. Das Speichern des Editors läuft noch (langsame Ablage), da schreibt der Hintergrund seine Angabe.
+    // Angehalten wird genau das Schreiben mit dem neuen Namen (nicht eines der Prüfung, das gerade läuft), und der Hintergrund geht den Weg der App (dokSetzen: erst der Arbeitsspeicher)
+    if (pro) { const s2b = await page.evaluate(async id => {
+      const P = __probe, D = WFP.DB, put = D.put; await P.offen(id); let los; const halt = new Promise(r => { los = r; }); let da = false, name = null;
+      D.put = async (f, x) => { if (f === 'docs' && !da && x.name === 'Garten waehrend des Schreibens') { da = true; const k = structuredClone(x); await halt; return put.call(D, f, k); } return put.call(D, f, x); };
+      const e = document.getElementById('edName'); e.value = 'Garten waehrend des Schreibens'; e.dispatchEvent(new Event('input', { bubbles: true })); const erreicht = await P.bis(() => da);
+      const hg = WFP.dokSetzen(__wfpdf.S, D, id, d => { d.probeHintergrund = 'da'; }); await P.schlaf(250); los(); await hg; await P.schlaf(150); D.put = put; const d = await P.doc(id); await P.zu(); return { erreicht, name: d.name, hg: d.probeHintergrund };
+    }, s1.id);
+    ok(wo + 'Editor speichert noch, der Hintergrund schreibt dazwischen: beides bleibt', s2b.erreicht && s2b.name === 'Garten waehrend des Schreibens' && s2b.hg === 'da', s2b); }
     ok(wo + 'eigene Worte im Editor: der Name bleibt, und das nächste Speichern nimmt die Worte nicht weg', s2.a[0] === 'Garten im Editor' && s2.a[1] === 'Rosen am Zaun' && s2.b[0] === 'Garten zuletzt' && s2.b[1] === 'Rosen am Zaun', s2);
 
     // 3 — die Erkennung läuft, das Dokument wird geschlossen (Zurück-Taste) und B geöffnet

@@ -23,7 +23,7 @@ const PIN = {
   'sbkim/01_storage.js': '5a5a4bf64dfcc107da7ed70fb755d7db5cce7d80e963b3e2fbc2004537747820',
   'sbkim/02_spore.js': '0cbf0664e2a79f1301c03e52f7ac0030d4b2961f03b97b38e8634827a52353c5',
   'vendor/sbkim/03_embedding.js': 'f5d632a551c3563cad0422e11decc6a29de2de5d7df13d580f0519104fcccd84',
-  'vendor/sbkim/04_match.js': 'dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927',
+  'vendor/sbkim/04_match.js': '8238b702d0a40755a7009f53589d2f4be611b12662d83770c24ae60743f6aea3',
   'sbkim/05_anastomose.js': '865cfd97ce64ec40586fff8b1d6496d5f608a79b14650dc111c54ad1d28e44ca',
   'sbkim/05b_nostr_relay.js': '37eee5b196b3efad57131edd1cc3c0ee23acb97b5ca40740d6a0771db4b4a421',
   'sbkim/07_apoptose.js': '0acdd6ab2d95e131fa6953061cc0e95a2396e05fff091a7dc690b2668a4c035a',
@@ -71,7 +71,7 @@ const zeilen = kette.split('\n').filter(l => /^\s*\[/.test(l));
 ok('… zwischen den Gliedern steht jedes Komma (sonst wird [..] [..] ein Index-Zugriff)', zeilen.length === SOLL.length && zeilen.slice(0, -1).every(l => /\]\s*,/.test(l)), zeilen);
 ok('… Modul 05b als ES-Modul (es holt noble-secp256k1.js selbst)', /\[\s*"module"\s*,\s*"sbkim\/05b_nostr_relay\.js"\s*\]/.test(kette));
 ok('… 04 aus vendor/sbkim mit DERSELBEN Adresse wie die Suche nach Bedeutung (keine zweite Kopie)',
-  kette.includes('"vendor/sbkim/04_match.js?v=2"') && lies('assets/app.js').includes("'vendor/sbkim/04_match.js?v=2'"));
+  kette.includes('"vendor/sbkim/04_match.js?v=3"') && lies('assets/app.js').includes("'vendor/sbkim/04_match.js?v=3'"));
 ok('… Modul 03 steht NICHT in der Kette (es lädt erst auf „Modell laden")', !/03_embedding/.test(kette.replace(/\/\*[\s\S]*?\*\//g, '')));
 ok('… und ein schon geladenes 04 wird nicht zweimal geholt', /window\.SbkimMatch\)/.test(init));
 ok('der Klebstoff nennt dieselbe Schublade', /dbSuffix:\s*"workflowpdf"/.test(init));

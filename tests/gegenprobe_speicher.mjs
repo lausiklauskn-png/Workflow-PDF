@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), A = 'assets/app.js';
 const FAELLE = [
-  { name: 'die Merkliste der gezeichneten Seiten hält sie wieder fest', datei: A, a: 'const _gerendert = new WeakMap();', e: 'const _gerendert = new Map();', trifft: /Zoomen leben|Breite ändern|anderes Dokument/ },
+  { name: 'die Merkliste der gezeichneten Seiten hält sie wieder fest', datei: A, a: 'von: new WeakMap()', e: 'von: new Map()', trifft: /Zoomen leben|Breite ändern|anderes Dokument/ },
   { name: 'jede gebaute Seite wird irgendwo aufgehoben', datei: A, a: 'box.appendChild(el); S.beob.observe(el);', e: 'box.appendChild(el); S.beob.observe(el); (S._alle = S._alle || []).push(el);', trifft: /Zoomen leben|Breite ändern|anderes Dokument/ },
   { name: 'ersetzte Werkzeugleisten bleiben hängen', datei: 'assets/schieber.js', a: 'if (el._wfsch) { el._wfsch.stop(); el._wfsch = null; }', e: '', trifft: /Werkzeugleisten/ },
   { name: 'der Übersetzungslauf hält seine Seitenbilder', datei: 'assets/uebersetzung.js', a: "const c = document.createElement('canvas'); c.width = Math.round(vp.width);", e: "const c = document.createElement('canvas'); (window._halt = window._halt || []).push(c); c.width = Math.round(vp.width);", dazu: ['assets/uebersetzung.js', 'bild.width = bild.height = 0; bild = null;', 'bild = null;'], trifft: /3 × Übersetzen/ },
