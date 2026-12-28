@@ -2450,7 +2450,7 @@
   const blattDarf = y => { const k = BLATT.kaputt.get(y.el); return !k || (y.sichtbar && !k.zu && k.n < BLATT_VERSUCHE); };
   function blattHinweis(el, da) {
     const h = el.querySelector('.blatt-hinweis'); if (!da) { if (h) h.remove(); return; } if (h) return;
-    const n = document.createElement('div'); n.className = 'blatt-hinweis'; n.setAttribute('role', 'status'); n.textContent = 'Diese Seite lässt sich gerade nicht zeichnen. Größer oder kleiner stellen versucht es noch einmal.'; el.appendChild(n);
+    const n = document.createElement('div'); n.className = 'blatt-hinweis'; n.setAttribute('role', 'status'); n.textContent = 'Diese Seite lässt sich gerade nicht zeichnen. Größer oder kleiner stellen versucht es noch einmal.'; el.querySelector('.lage').before(n);   // unter den Feldern: Er darf keines verdecken
   }
   async function blaetterZeichnen(lauf) {
     for (;;) {

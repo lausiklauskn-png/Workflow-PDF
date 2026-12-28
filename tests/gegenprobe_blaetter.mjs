@@ -29,6 +29,7 @@ const FAELLE = [
   { name: 'eine gescheiterte Seite wird versucht, ohne dass sie aus dem Bild war', teil: 'E', a: 'y.sichtbar && !k.zu && ', e: '', trifft: /einmal gescheitert/ },
   { name: 'die Zahl der Versuche hat keine Grenze', teil: 'E', a: ' && k.n < BLATT_VERSUCHE', e: '', trifft: /höchstens drei/ },
   { name: 'kein Hinweis auf der Seite', teil: 'E', a: 'blattHinweis(el, true); ', e: '', trifft: /Hinweis/ },
+  { name: 'der Hinweis liegt über den Feldern', teil: 'E', a: "el.querySelector('.lage').before(n);", e: 'el.appendChild(n);', trifft: /verdeckt kein Feld/ },
   { name: 'der Hinweis bleibt nach dem Zeichnen stehen', teil: 'E', a: 'blattHinweis(el, false); ', e: '', trifft: /ohne Hinweis/ },
   { name: 'nach dem Schließen sperrt der alte Lauf den neuen', teil: 'E', a: 'BLATT.lauf = null; BLATT.soll', e: 'BLATT.soll', auch: [["await new Promise(ok => setTimeout(ok, r)); continue;", "await new Promise(ok => { BLATT.wecker = setTimeout(ok, r); }); continue;"], ['function blaetterFrei() { ', 'function blaetterFrei() { clearTimeout(BLATT.wecker); '], ['if (!BLATT.lauf || BLATT.lauf.pdf !== S.pdf)', 'if (!BLATT.lauf)']], trifft: /der Rand noch wartet|zu 16 Zeitpunkten/ },
   { name: 'Sichtbares fällt weg, wenn der Speicher nicht reicht', teil: 'E', a: 'if (k >= n && summe + g', e: 'if (summe + g', auch: [['while (k0 < 10 && ', 'while (false && ']], trifft: /hohe und flache/ },
