@@ -24,7 +24,7 @@ const FAELLE = [
   { name: 'die Tastatur löst Neuzeichnen aus', teil: 'C', a: 'Math.max(innerHeight, (window.screen || {}).height || 0)', e: 'innerHeight', trifft: /Tastatur/ },
   { name: 'freigegeben wird die ganze Seite, nicht nur das Blatt', teil: 'D', a: '      c.replaceWith(k); c.width', e: "      el.querySelector('.lage').innerHTML = ''; c.replaceWith(k); c.width", trifft: /D: Eingabe/ },
   { name: 'nach dem Schließen bleiben die Blätter', teil: 'E', a: 'S.beob = null; }\n    blaetterFrei();', e: 'S.beob = null; }', trifft: /geschlossen: keine/ },
-  { name: 'eine kaputte Seite wird endlos versucht', teil: 'E', a: ' && blattDarf(y)', e: '', trifft: /nicht endlos/ },
+  { name: 'eine kaputte Seite wird endlos versucht', teil: 'E', a: ' && blattDarf(y)', e: '', auch: [['console.error(e); return true;', 'console.error(e); return false;']], trifft: /nicht endlos/ },
   { name: 'eine gescheiterte Seite wird nie wieder versucht', teil: 'E', a: '(y.sichtbar && !k.zu && k.n < BLATT_VERSUCHE)', e: 'false', trifft: /nach Wegrollen und Zurück/ },
   { name: 'eine gescheiterte Seite wird versucht, ohne dass sie aus dem Bild war', teil: 'E', a: 'y.sichtbar && !k.zu && ', e: '', trifft: /einmal gescheitert/ },
   { name: 'die Zahl der Versuche hat keine Grenze', teil: 'E', a: ' && k.n < BLATT_VERSUCHE', e: '', trifft: /höchstens drei/ },
