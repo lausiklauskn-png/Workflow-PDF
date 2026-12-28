@@ -13,7 +13,7 @@ const FAELLE = [
   { name: 'nach dem Setzen steht der Cursor nirgends', a: "if (i && !(a && a.matches('#edFuss", e: "if (false && !(a && a.matches('#edFuss", trifft: /M: tippt niemand/ },
   { name: 'beim Drehen entstehen die Seiten wieder ganz neu (Eingabefeld wechselt)', a: 'if (!neu && seitenAnpassen(seitenBreite())) {', e: 'if (false) {', trifft: /dasselbe Eingabefeld/ },
   { name: 'Drehen wie vor 1.2.8: Feld weg, nichts zurückgesetzt', a: 'if (!neu && seitenAnpassen(seitenBreite())) {', e: 'if (false) {', auch: [['if (tipp && !neu) tippZurueck(tipp);', '']], trifft: /A: Drehen mitten im Wort/ },
-  { name: 'nach dem Drehen bleibt das alte Blatt stehen', a: 'BLATT.breite = bw; blaetterOrdnen();', e: '', trifft: /A: .*Blatt/ },
+  { name: 'nach dem Drehen bleibt das alte Blatt stehen', a: 'BLATT.breite = bw; BLATT.stufe = 0; blaetterOrdnen();', e: '', trifft: /A: .*Blatt/ },
   { name: 'die Schrift im Feld wird beim Drehen nicht angepasst', a: 'if (f && z) schriftAnpassen(f, z, fe); if', e: 'if', trifft: /Schrift im Feld/ },
   { name: 'das Feld rutscht beim Drehen aus dem Bild', a: "    t.el.scrollIntoView({ block: 'nearest' });\n", e: '', trifft: /noch zu sehen/ },
   { name: 'die Seitenhöhe bleibt beim Drehen alt', a: "const p = S.doc.pages[i]; el.style.width = bw + 'px'; el.style.height = Math.round(bw * p.h / p.w) + 'px'; });\n    alle", e: "el.style.width = bw + 'px'; });\n    alle", trifft: /Seitenverhältnis/ },

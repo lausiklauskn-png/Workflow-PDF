@@ -31,7 +31,7 @@ const FAELLE = [
   { name: 'FAHNE: eine falsch geformte Nummer wird gezeigt', datei: A, anker: " && /^\\d+\\.\\d+\\.\\d+$/.test(String(j.version || '')) ? j.version : '';", ersatz: " ? j.version : '';", trifft: /falsch geformte Antwort/ },
   { name: 'FAHNE: der Tipp tut nichts', datei: A, anker: "if (!b.onclick) b.onclick = () => { const n = $('btnNeu'); if (n) n.click(); };", ersatz: '', trifft: /Tipp geht den vorhandenen Weg/ },
   { name: 'FAHNE: in den Einstellungen fehlt es', datei: A, anker: 'versionZeigen(); fahneZeigen(d);', ersatz: 'versionZeigen();', trifft: /auch in den Einstellungen/ },
-  { name: 'FAHNE: die englische Übersetzung fehlt', datei: 'assets/sprache-texte.js', anker: '  "Update {}": "Update {1}",\n', ersatz: '', trifft: /Fähnchen auf EN/ }
+  { name: 'FAHNE: die englische Übersetzung fehlt', datei: 'assets/sprache-texte.js', anker: '  "Neue Fassung {} steht bereit. Antippen lädt sie, deine Dokumente bleiben.": "New version {1} is available. Tap to load it, your documents stay.",\n', ersatz: '', trifft: /Fähnchen auf EN/ }
 ];
 
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
