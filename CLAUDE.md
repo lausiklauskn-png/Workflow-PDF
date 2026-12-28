@@ -47,7 +47,7 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
 - **Modul 04** byte-gleich aus Sage main `f3947f04` (sha256 `8238b702…`): Aus einem Eintrag mit Ziffern (Anschrift) in der Namensliste werden Name, Straße und Ort einzeln verdeckt,
   auch mit „/“ oder Klammern getrennt; Zahlen unter 6 Ziffern und Wörter wie „IBAN“ bleiben stehen.
   Der KI-Richter bleibt hier gesperrt. ⚠ `SAGE_KI_MASKE_AUS` nie setzen: Es schickt Frage und Treffer im Klartext an den KI-Anbieter und ist nur für Apps ohne persönliche Inhalte.
-- Version **1.2.23**, Cache **v140**, `app.js?v=101`, `style.css?v=53`, `db.js?v=12`, `sbkim-init.js?v=6`, `04_match.js?v=3`. Probe `tests/blaetter.mjs` (in `npm test`, 45 grün; `NUR_TEIL=ABCDE`) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (22 Fälle). ⚠ Am Tablet und am großen Monitor nicht gemessen; große
+- Version **1.2.23**, Cache **v140**, `app.js?v=101`, `style.css?v=53`, `db.js?v=12`, `sbkim-init.js?v=6`, `04_match.js?v=3`. Probe `tests/blaetter.mjs` (in `npm test`, 47 grün; `NUR_TEIL=ABCDE`) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (23 Fälle). ⚠ Am Tablet und am großen Monitor nicht gemessen; große
   Scans auch nicht.
 
 ## 🔒 Netz: Inhalte nur im eigenen Netz (1.2.22, 2026-12-28)

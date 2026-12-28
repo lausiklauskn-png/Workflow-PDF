@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), A = 'assets/app.js';
 const FAELLE = [
   { name: 'Blätter werden nicht mehr freigegeben', teil: 'AB', a: '  function blattFrei(el, ohneVorschau) {\n', e: '  function blattFrei(el, ohneVorschau) {\n    if (!ohneVorschau) return;\n', trifft: /A: .*unter der Grenze|B: Seite 1 ist freigegeben/ },
-  { name: 'der Speicher hat keine Grenze', teil: 'A', a: 'if (summe + g > window.WFP.blattSpeicher * 1.001) return;', e: '', auch: [['Math.sqrt(window.WFP.blattSpeicher / sichtbar / 4 / (w * h)), ', '']], trifft: /A: .*unter der Grenze/ },
+  { name: 'der Speicher hat keine Grenze', teil: 'A', a: 'if (k >= n && summe + g > window.WFP.blattSpeicher * 1.001) return;', e: '', auch: [['let grob = 1; while (grob > 0.1', 'let grob = 1; while (false'], ['Math.sqrt(window.WFP.blattSpeicher / sichtbar / 4 / (w * h)), ', '']], trifft: /A: .*unter der Grenze/ },
   { name: 'bei hohem Zoom wird das Blatt nicht gröber', teil: 'A', a: 'Math.sqrt(window.WFP.blattSpeicher / sichtbar / 4 / (w * h)), ', e: '', auch: [['let grob = 1; while (grob > 0.1', 'let grob = 1; while (false']], trifft: /Zoom 3/ },
   { name: 'leere Seiten tragen eine Leinwand in Grundgröße', teil: 'AE', a: '<canvas width="0" height="0"></canvas>', e: '<canvas></canvas>', trifft: /200 Seiten|geschlossen: keine/ },
   { name: 'freigegeben bleibt nichts stehen (weiß beim Zurückrollen)', teil: 'B', a: 'if (ohneVorschau || !c.width) {', e: 'if (true) {', trifft: /winzige Vorschau|in keinem Bild leer/ },
@@ -28,6 +28,7 @@ const FAELLE = [
   { name: 'nach dem Schließen sperrt der alte Lauf den neuen', teil: 'E', a: 'BLATT.lauf = null; BLATT.soll', e: 'BLATT.soll', auch: [["await new Promise(ok => setTimeout(ok, r)); continue;", "await new Promise(ok => { BLATT.wecker = setTimeout(ok, r); }); continue;"], ['function blaetterFrei() { ', 'function blaetterFrei() { clearTimeout(BLATT.wecker); '], ['if (!BLATT.lauf || BLATT.lauf.pdf !== S.pdf)', 'if (!BLATT.lauf)']], trifft: /der Rand noch wartet/ },
   { name: 'Sichtbares fällt weg, wenn der Speicher nicht reicht', teil: 'E', a: 'if (k >= n && summe + g', e: 'if (summe + g', auch: [['let grob = 1; while (grob > 0.1', 'let grob = 1; while (false']], trifft: /hohe und flache/ },
   { name: 'Sichtbares wird nicht gröber', teil: 'E', a: 'let grob = 1; while (grob > 0.1', e: 'let grob = 1; while (false', trifft: /hohe und flache/ },
+  { name: 'reines A4 wird durch Runden schon gröber', teil: 'A', a: 'brauch(grob) > window.WFP.blattSpeicher * 1.001', e: 'brauch(grob) > window.WFP.blattSpeicher', trifft: /reines A4/ },
   { name: 'der Lauf des bisherigen PDFs sperrt den neuen', teil: 'E', a: 'if (!BLATT.lauf || BLATT.lauf.pdf !== S.pdf)', e: 'if (!BLATT.lauf)', trifft: /liefert eine Seite nie mehr/ },
   { name: 'ein Fehler beim Zeichnen wird verschwiegen', teil: 'E', a: 'BLATT.kaputt.add(el); console.error(e);', e: 'BLATT.kaputt.add(el);', trifft: /gemeldet/ }
 ];

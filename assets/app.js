@@ -2424,7 +2424,7 @@
     /* Was zu sehen ist, wird immer gezeichnet: Reicht der Speicher nicht für alle (hohe und flache Seiten gemischt), werden sie gröber, in festen Stufen,
        damit nicht jedes Stück Rollen neu zeichnet. Nur der Rand entfällt. */
     const massen = reihe.map(i => blattMass(S.doc.pages[i])), brauch = f => massen.slice(0, n).reduce((s, m) => s + m.b * m.h * f * f * 4, 0);
-    let grob = 1; while (grob > 0.1 && brauch(grob) > window.WFP.blattSpeicher) grob *= 0.8;
+    let grob = 1; while (grob > 0.1 && brauch(grob) > window.WFP.blattSpeicher * 1.001) grob *= 0.8;
     if (grob < 1) for (const m of massen) { m.b = Math.max(1, Math.floor(m.b * grob)); m.h = Math.max(1, Math.floor(m.h * grob)); }
     let summe = 0; const soll = [];
     reihe.forEach((i, k) => { const m = massen[k], g = m.b * m.h * 4; if (k >= n && summe + g > window.WFP.blattSpeicher * 1.001) return; summe += g; soll.push({ i, el: els[i], m, sichtbar: k < n }); });
