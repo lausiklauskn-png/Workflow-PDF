@@ -34,8 +34,10 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
   Daran erkennt „Markieren“ der Pro-Hülle das Seitenblatt. ⚠ `#seiten` wird bei Zoom und neuer Breite weiter geleert und neu gefüllt (die Hülle hängt daran); die Zeilen von `zoom()` und `resize` sind unverändert (deren Probe pinnt sie).
 - Gemessen im Behälter (20 Seiten; höchstens während des Blätterns): 1280×800 Dichte 2: 366 → 94 MB · 2000×1125 Dichte 1,5: 206 → 64 MB · dasselbe mit Zoom 1,95: 884 → 92 MB. Sechsfach gebremst steht die Seite nach dem Zoomen nach 0,83 · 0,45 · 1,27 s
   fertig da (vorher 0,99 · 1,14 · 1,90 s).
+- ⚠ **Ein Zeichenlauf je geöffnetem PDF** (`BLATT.lauf = { pdf }`); beim Schließen und beim Wechsel gilt der alte nicht mehr. Von der CI gefunden: Schloss man innerhalb von 150 ms nach dem Rollen,
+  löschte das den Wecker, auf den der Lauf wartete. Er endete nie, und danach blieben alle Seiten weiß. Nie auf etwas warten, das beim Schließen wegfällt.
 - Wer die Seiten bei gleichem Maß neu bauen lässt, bekommt sie neu gezeichnet (`veraltet`): Die Hülle braucht das, wenn sie Markierungen ausblendet (Fund von WPP-B6).
-- **Mit behoben, Datenverlust in der Pro-App möglich:** Lief das Speichern des Editors in eine Ablage ohne `aendern` (Tresor) noch, konnte eine Änderung aus dem Hintergrund (`dbAendern`) den Stand davor lesen und danach zurückschreiben. ⚠ **Ganze Datensätze über
+- **Mit behoben, Datenverlust in einer Ablage ohne `aendern`** (der Tresor der Pro-App kennt es laut WPP-B6 inzwischen): Lief das Speichern des Editors noch, konnte eine Änderung aus dem Hintergrund (`dbAendern`) den Stand davor lesen und danach zurückschreiben. ⚠ **Ganze Datensätze über
   vorhandene schreibt App-Code mit `WFP.dbSchreiben(DB, 'docs', d)`**, nicht mit `DB.put`: Das steht in derselben Reihe. Gefunden von `tests/datensatz-hintergrund.mjs` in der CI; dort jetzt mit erzwungener Reihenfolge.
 - **Modul 03 fragt auch für andere nichts ungefragt an** (`modellSchuetzen`, direkt nach `modulLaden`): das Mycel-Fenster („Antwort holen“) und das Siegel rufen Modul 03
   selbst auf. Wer `nurVomGeraet` nicht ausdrücklich angibt, bekommt „nur vom Gerät“, ab dem ersten Aufruf; beim Öffnen lädt dafür nichts. Läuft gerade ein Download mit
@@ -43,7 +45,7 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
 - **Modul 04** byte-gleich aus Sage main `f3947f04` (sha256 `8238b702…`): Aus einem Eintrag mit Ziffern (Anschrift) in der Namensliste werden Name, Straße und Ort einzeln verdeckt,
   auch mit „/“ oder Klammern getrennt; Zahlen unter 6 Ziffern und Wörter wie „IBAN“ bleiben stehen.
   Der KI-Richter bleibt hier gesperrt. ⚠ `SAGE_KI_MASKE_AUS` nie setzen: Es schickt Frage und Treffer im Klartext an den KI-Anbieter und ist nur für Apps ohne persönliche Inhalte.
-- Version **1.2.23**, Cache **v140**, `app.js?v=101`, `style.css?v=53`, `db.js?v=12`, `sbkim-init.js?v=6`, `04_match.js?v=3`. Probe `tests/blaetter.mjs` (in `npm test`, 41 grün; `NUR_TEIL=ABCDE`) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (18 Fälle). ⚠ Am Tablet und am großen Monitor nicht gemessen; große
+- Version **1.2.23**, Cache **v140**, `app.js?v=101`, `style.css?v=53`, `db.js?v=12`, `sbkim-init.js?v=6`, `04_match.js?v=3`. Probe `tests/blaetter.mjs` (in `npm test`, 43 grün; `NUR_TEIL=ABCDE`) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (20 Fälle). ⚠ Am Tablet und am großen Monitor nicht gemessen; große
   Scans auch nicht.
 
 ## 🔒 Netz: Inhalte nur im eigenen Netz (1.2.22, 2026-12-28)

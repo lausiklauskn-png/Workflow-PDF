@@ -2381,7 +2381,7 @@
      ⚠ Gezeichnet wird immer auf eine Leinwand, die in #seiten hängt: Daran erkennt die Pro-Hülle das Seitenblatt. Die erste Leinwand einer .seite ist die sichtbare. */
   const BLATT_RAND = 2, BLATT_MINI = 140, BLATT_MINI_WEIT = 40, BLATT_KANTE = 8192;
   if (!(window.WFP.blattSpeicher > 0)) window.WFP.blattSpeicher = 96e6;   // gewählt: zwei bis fünf Blätter am großen Monitor
-  const BLATT = { von: new WeakMap(), breite: 0, soll: [], lauf: null, dran: null, wecker: 0, bewegt: 0 };   // von: nie Map, sie hielte jede ersetzte Seite samt Blatt fest
+  const BLATT = { von: new WeakMap(), breite: 0, soll: [], lauf: null, dran: null, bewegt: 0 };   // von: nie Map, sie hielte jede ersetzte Seite samt Blatt fest
   const blattFlaeche = c => c.width * c.height * 4;
   /* Maß des Blatts in Punkten. Damit alle sichtbaren Seiten in den Speicher passen, wird es bei hohem Zoom gröber; gerechnet mit der Höhe des
      Bildschirms, nicht des Fensters: Öffnet sich die Tastatur, wird nichts neu gezeichnet. */
@@ -2410,7 +2410,7 @@
     return m;
   }
   function blattAbbrechen() { const d = BLATT.dran; if (d) { d.weg = true; if (d.auftrag) try { d.auftrag.cancel(); } catch (_) {} } }
-  function blaetterFrei() { blattAbbrechen(); clearTimeout(BLATT.wecker); BLATT.soll = []; for (const el of $('seiten').children) blattFrei(el, true); }
+  function blaetterFrei() { blattAbbrechen(); BLATT.lauf = null; BLATT.soll = []; for (const el of $('seiten').children) blattFrei(el, true); }
   /* Entscheidet, welche Blätter gebraucht werden, gibt die anderen frei und stößt das Zeichnen an */
   function blaetterOrdnen() {
     if (!S.doc || !S.pdf || !BLATT.breite) return;
@@ -2430,14 +2430,15 @@
     BLATT.soll = soll; BLATT.bewegt = performance.now();
     const d = BLATT.dran, erste = soll.find(x => !blattGilt(x.el, x.m));
     if (d && !d.weg) { const s = soll.find(x => x.el === d.el); if (!s || s.m.b !== d.m.b || s.m.h !== d.m.h || d.pdf !== S.pdf || (erste && erste.sichtbar && !s.sichtbar)) blattAbbrechen(); }
-    if (!BLATT.lauf) BLATT.lauf = blaetterZeichnen().finally(() => { BLATT.lauf = null; });
+    // Ein Lauf je geöffnetem PDF. Der alte kann noch auf etwas warten, das nach dem Schließen nie mehr kommt: Er darf den neuen nicht aufhalten
+    if (!BLATT.lauf || BLATT.lauf.pdf !== S.pdf) { const lauf = BLATT.lauf = { pdf: S.pdf }; blaetterZeichnen(lauf).finally(() => { if (BLATT.lauf === lauf) BLATT.lauf = null; }); }
   }
-  async function blaetterZeichnen() {
+  async function blaetterZeichnen(lauf) {
     for (;;) {
-      await Promise.resolve();
+      await Promise.resolve(); if (BLATT.lauf !== lauf) return;
       const x = BLATT.soll.find(y => y.el.isConnected && !blattGilt(y.el, y.m) && !(y.fehler > 2)); if (!x || !S.pdf) return;
       // Der Rand wartet, bis das Rollen oder Zoomen zur Ruhe kommt
-      if (!x.sichtbar) { const r = 150 - (performance.now() - BLATT.bewegt); if (r > 0) { await new Promise(ok => { BLATT.wecker = setTimeout(ok, r); }); continue; } }
+      if (!x.sichtbar) { const r = 150 - (performance.now() - BLATT.bewegt); if (r > 0) { await new Promise(ok => setTimeout(ok, r)); continue; } }
       if (!await blattZeichnen(x)) await new Promise(ok => setTimeout(ok, 60));
     }
   }
