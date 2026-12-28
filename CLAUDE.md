@@ -36,7 +36,7 @@ Siegel nur per CSS. Kein anderer Ablauf, keine neue Funktion.
 - **Aus der Prüfung von 1.2.25:** Scheitert ein bestätigter Download, ist das Ja verbraucht (`modellSchuetzen`): Ein nacktes `reload()` holt nichts mehr. `WFP.modellBereit()` wartet auf einen laufenden
   bestätigten Download (`_mitJa`), statt „liegt nicht auf dem Gerät“ zu melden; sonst blieb „Im Netz antworten“ aus.
 - Nebenbei: „· 1 S. ·“ in der Dokumentliste und „Prüfen (n) ▶“ im Stapel waren auf EN/RU/AR nie übersetzt.
-- Version **1.2.26**, Cache **v143**, `app.js?v=104`, `style.css?v=55`, `sprache-texte.js?v=74` (3 neue Sätze je EN/RU/AR). Probe `tests/aussehen.mjs` (NNN, in `npm test`: 360 und 1333 px, vier Sprachen,
+- Version **1.2.26**, Cache **v143**, `app.js?v=104`, `style.css?v=55`, `sprache-texte.js?v=74` (3 neue Sätze je EN/RU/AR). Probe `tests/aussehen.mjs` (170, in `npm test`: 360 und 1333 px, vier Sprachen,
   Schrift 130 %, Kontrast, Tippflächen, nichts verdeckt) · Gegenprobe `node tests/gegenprobe_aussehen.mjs` (17 Fälle). ⚠ Am Tablet nicht gemessen; Mycel und Siegel sprechen nur DE und EN.
 
 ## 🧩 SBKIM-Module auf einem Stand, Sage main `13f6fa28` (1.2.25, 2026-12-28)
@@ -1471,7 +1471,7 @@ Wer eine Funktion ergänzt, die etwas ins Netz schickt, zieht dort nach. `tests/
 
 ## 📘 Handbuch und Beispiel-Formular (Klaus 2026-09-25)
 
-`beispiele/Workfloh-PDF-Benutzerhandbuch.pdf` (22 Seiten, 13 Bilder, zuletzt neu gebaut 2026-09-27 nach #76–#82: Scannen in Kapitel 3, Kapitel 6 Suchen mit Spracheingabe und Bedeutungssuche, Kapitel 7 Teilen/Auswahl/Sortieren mit Erstellungsdatum von–bis (Bild 10)/Ordner ausgeben, Übersetzen in Teilen; die Datumsfelder im Bild zeigen das US-Format des Headless-Browsers) und
+`beispiele/Workfloh-PDF-Benutzerhandbuch.pdf` (22 Seiten, 13 Bilder, zuletzt neu gebaut 2026-12-28 mit dem neuen Aussehen der Fenster, dazu „Prüfen, ordnen, sichern“ in Kapitel 7; Stand davor 2026-09-27 nach #76–#82: Scannen in Kapitel 3, Kapitel 6 Suchen mit Spracheingabe und Bedeutungssuche, Kapitel 7 Teilen/Auswahl/Sortieren mit Erstellungsdatum von–bis (Bild 10)/Ordner ausgeben, Übersetzen in Teilen; die Datumsfelder im Bild zeigen das US-Format des Headless-Browsers) und
 `beispiele/Beispiel-Amtsformular-Bewohnerparkausweis.pdf` (erfunden, Stadt Musterstadt).
 Zum Nachlesen UND als Testmaterial fürs Übersetzen, ohne eigene Daten ins Netz zu geben:
 Bilder, Farbkästen, Tabellen, Zweispalter, Querformat, eine gescannte Seite ohne Textebene.
