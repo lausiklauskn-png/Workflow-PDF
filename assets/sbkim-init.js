@@ -59,10 +59,30 @@
       for (var i = 0; i < liste.length; i++) { if (liste[i].value !== wert) liste[i].value = wert; }
     } catch (_e) {}
   }
+  /* Hinweis unter dem Fragefeld des Mycel-Fensters (Modul 23-UI bleibt byte-gleich): Eine Frage geht im öffentlichen Netz unverschlüsselt ans Relais.
+     Der Satz stimmt in jedem Netz, deshalb hängt er nicht an der Netz-Einstellung. */
+  var FRAGE_TEXT = {
+    de: "Im öffentlichen Netz ist deine Frage für alle lesbar.",
+    en: "In the public network everyone can read your question.",
+    ru: "В общедоступной сети ваш вопрос могут прочитать все.",
+    ar: "في الشبكة العامة يمكن للجميع قراءة سؤالك."
+  };
+  function frageHinweisEinhaengen(panel) {
+    var feld = panel.querySelector("#sbkim-rdv-q");
+    if (!feld || panel.querySelector("[data-wfp-frage-hinweis]")) return;
+    var l = (document.documentElement.lang || "de").slice(0, 2), p = document.createElement("div");
+    p.id = "wfp-frage-hinweis"; p.setAttribute("data-wfp-frage-hinweis", "1"); p.setAttribute("data-kein-ue", "");
+    p.dir = l === "ar" ? "rtl" : "ltr";
+    p.textContent = FRAGE_TEXT[l] || FRAGE_TEXT.de;
+    p.style.cssText = "margin-top:4px;color:#9aa7b6;font-size:.74rem";
+    feld.parentNode.insertAdjacentElement("afterend", p);
+    feld.setAttribute("aria-describedby", p.id);
+  }
   function geraetenameFeldEinhaengen() {
     function versuch() {
       var panel = document.getElementById("sbkim-rdv-panel");
       if (!panel) return false;
+      frageHinweisEinhaengen(panel);
       if (panel.querySelector("[data-sbkim-geraetename]")) return true;
       var t = gnText();
       var zeile = document.createElement("div");

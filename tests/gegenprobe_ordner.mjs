@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FAELLE = [
-  { name: 'Namen werden nicht natürlich verglichen (Teil 10 vor Teil 2)', datei: 'assets/app.js', anker: "localeCompare(b.name, 'de', { numeric: true, sensitivity: 'base' })", ersatz: "localeCompare(b.name, 'de', { sensitivity: 'base' })", trifft: /nach Name: Teil 1/ },
+  { name: 'Namen werden nicht natürlich verglichen (Teil 10 vor Teil 2)', datei: 'assets/app.js', anker: "Collator('de', { numeric: true, sensitivity: 'base' })", ersatz: "Collator('de', { sensitivity: 'base' })", trifft: /nach Name: Teil 1/ },
   { name: 'Einlesen ordnet nicht natürlich', datei: 'assets/app.js', anker: "b.webkitRelativePath || b.name, 'de', { numeric: true }));", ersatz: "b.webkitRelativePath || b.name, 'de'));", trifft: /Einlesen: Teil 1/ },
   { name: 'Seitenzahl wird nicht sortiert', datei: 'assets/app.js', anker: "if (art === 'seiten') return", ersatz: "if (false) return", trifft: /nach Seitenzahl/ },
   { name: 'Dateigröße wird nicht sortiert', datei: 'assets/app.js', anker: '(_groesse.get(b.id) || 0) - (_groesse.get(a.id) || 0) || namensVergleich(a, b)', ersatz: 'namensVergleich(a, b)', trifft: /nach Dateigröße/ },

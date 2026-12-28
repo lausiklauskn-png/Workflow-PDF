@@ -22,15 +22,15 @@ console.log('Workfloh PDF — SBKIM-Knoten');
 const PIN = {
   'sbkim/01_storage.js': '5a5a4bf64dfcc107da7ed70fb755d7db5cce7d80e963b3e2fbc2004537747820',
   'sbkim/02_spore.js': '0cbf0664e2a79f1301c03e52f7ac0030d4b2961f03b97b38e8634827a52353c5',
-  'vendor/sbkim/03_embedding.js': '1293977faa92a0b87f91ac8e448c7cbe0de3d4744a89c75e56a2482c7e922078',
+  'vendor/sbkim/03_embedding.js': 'f5d632a551c3563cad0422e11decc6a29de2de5d7df13d580f0519104fcccd84',
   'vendor/sbkim/04_match.js': 'dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927',
-  'sbkim/05_anastomose.js': '255ac79aeb3b0203e92f0cebd0a905e47c488b43efe18f41332a7d35520bbf23',
+  'sbkim/05_anastomose.js': '865cfd97ce64ec40586fff8b1d6496d5f608a79b14650dc111c54ad1d28e44ca',
   'sbkim/05b_nostr_relay.js': '37eee5b196b3efad57131edd1cc3c0ee23acb97b5ca40740d6a0771db4b4a421',
   'sbkim/07_apoptose.js': '0acdd6ab2d95e131fa6953061cc0e95a2396e05fff091a7dc690b2668a4c035a',
   'sbkim/15_membran.js': '829a5bc01976b59c5ce428125314b87b314b6212cd5a473634c2d22c02579397',
   'sbkim/16_siegel.js': 'd26a262f593a75c44d22377059d4d076e4455e9f6bcc68b0c2ea992cd3380d37',
   'sbkim/16b_andock_wizard.js': 'c415eafdb1b660a5256e19957c667074b64b0c3990cc8acc4daeeef34a57e85d',
-  'sbkim/23_rendezvous.js': '494e2542ab082a4fcd1533ba5fb37cff30baa8c21237271d27a2a5398e4e0740',
+  'sbkim/23_rendezvous.js': 'abf84060cfe2890824c6982041becb94dfe136851602ca48fb301a0170af3454',
   'sbkim/23_rendezvous_ui.js': '4220e1650e1c5e710c4a1c017c7271be66f53159119b84ef5cd5c14c4d08907c',
   'sbkim/noble-secp256k1.js': '8f3879ca422c4fdfe7ca0361688636fa7cc550a59bd94d512ed6ec79aa3d55d1',
 };
@@ -186,9 +186,10 @@ else {
       await page.evaluate(() => { const b = document.querySelector('[data-sbkim-mycel-platz] button'); if (b) b.click(); });
       await page.waitForTimeout(300);
       const n = await page.evaluate(() => { const p = document.getElementById('sbkim-rdv-panel'), box = document.querySelector('[data-sbkim-netz-box]');
-        return { panel: !!p && p.checkVisibility(), box: !!box && box.checkVisibility(), inPanel: !!p && !!box && p.contains(box), gn: !!document.querySelector('#sbkim-rdv-panel [data-sbkim-geraetename]') }; });
+        return { panel: !!p && p.checkVisibility(), box: !!box && box.checkVisibility(), inPanel: !!p && !!box && p.contains(box), gn: !!document.querySelector('#sbkim-rdv-panel [data-sbkim-geraetename]'), frage: (e => (e && e.checkVisibility() ? e.textContent : ''))(document.querySelector('#sbkim-rdv-q') && document.getElementById(document.querySelector('#sbkim-rdv-q').getAttribute('aria-describedby'))) }; });
       ok(`${w} px: die Mycel-Blase öffnet ihr Fenster mit der Netz-Box`, n.panel && n.box && n.inPanel, n);
       ok(`${w} px: … und dem Feld für den Gerätenamen`, n.gn, n);
+      ok(`${w} px: … unter dem Fragefeld steht, dass eine Frage im öffentlichen Netz für alle lesbar ist`, /öffentlichen Netz ist deine Frage für alle lesbar/.test(n.frage), n);
       { const so = await alleSockets(); ok(`${w} px: auch nach dem Öffnen kein WebSocket (Verbinden braucht einen eigenen Klick)`, so.length === 0, so); }
       await ctx.close();
     }

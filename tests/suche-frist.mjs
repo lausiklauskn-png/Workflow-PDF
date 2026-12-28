@@ -40,7 +40,7 @@ await teil('A', async () => {
 });
 
 /* Die gestellte Bibliothek fragt vor jeder Rechnung hier nach. st = Störung, z = was geschah; beides gilt über Neuladen und Neustart hinweg. */
-let st = {}, z; const neuZaehlen = () => { z = { laden: 0, passagen: [], fragen: 0, stumm: 0, netz: [], geholt: [] }; }; neuZaehlen();
+let st = {}, z; const neuZaehlen = () => { z = { laden: 0, passagen: [], fragen: 0, stumm: 0, netz: [], geholt: [], gefragt: 0 }; }; neuZaehlen();
 function antwort(texte) {
   const q = texte[0].startsWith('query: '), t = texte.map(x => x.replace(/^(query|passage): /, ''));
   let stumm = !!st.immerStumm;
@@ -52,7 +52,7 @@ function antwort(texte) {
 }
 const typ = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.pdf': 'application/pdf' };
 const srv = http.createServer((q, r) => {
-  if (q.url === '/__lib') { let s = ''; q.on('data', x => { s += x; }); q.on('end', () => { const a = JSON.parse(s); let o; if (a.geholt) { z.geholt.push(a.geholt); o = {}; } else if (a.laden) { z.laden++; o = { vorrat: !st.nichtImVorrat }; } else o = antwort(a.texte); r.writeHead(200); r.end(JSON.stringify(o)); }); return; }
+  if (q.url === '/__lib') { let s = ''; q.on('data', x => { s += x; }); q.on('end', () => { const a = JSON.parse(s); let o; if (a.geholt) { z.geholt.push(a.geholt); o = {}; } else if (a.laden) { z.laden++; o = { vorrat: !st.nichtImVorrat, kaputt: st.kaputt }; } else o = antwort(a.texte); r.writeHead(200); r.end(JSON.stringify(o)); }); return; }
   if (q.url === '/ordner/Xenova/multilingual-e5-small/config.json') { r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{}'); return; }
   let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(WURZEL, p); if (!f.startsWith(WURZEL) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
@@ -65,15 +65,16 @@ try { const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-11
 const HF = 'https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/', EIGEN = 'https://family-projekt.de/models/Xenova/multilingual-e5-small/', DATEIEN = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'];
 const LIB = `const W = { kuendigung: 1, beenden: 1, vertrag: 1, rechnung: 2, betrag: 2, garantie: 4 }, D = 384, frag = async o => (await fetch('${URL0}__lib', { method: 'POST', body: JSON.stringify(o) })).json();
 const vek = t => { const v = new Float32Array(D); v[0] = 1; for (const w of t.toLowerCase().replace(/ü/g, 'ue').split(/[^a-z]+/)) if (W[w]) v[W[w]] = 1; const s = Math.hypot(...v); return v.map(x => x / s); };
-export const env = {}; export async function pipeline(art, modell) { const vorrat = (await frag({ laden: 1 })).vorrat, c = await caches.open('transformers-cache');
+export const env = {}; export async function pipeline(art, modell) { const { vorrat, kaputt } = await frag({ laden: 1 }), c = await caches.open('transformers-cache');
   // Jede Datei unter der Adresse der benutzten Quelle; fehlt sie dort im Vorrat, wird sie „geholt“ (die echte Bibliothek sähe auch unter der anderen Adresse nach, die Probe ist strenger)
+  if (kaputt === (env.allowLocalModels ? 'eigen' : 'hf')) throw new Error('Can not create a session (Probe)');
   for (const f of ${JSON.stringify(DATEIEN)}) { const u = env.allowLocalModels ? new URL(env.localModelPath + modell + '/' + f, '${URL0}').href : '${HF}' + f; if (await c.match(u)) continue; await frag({ geholt: u }); if (vorrat) await c.put(u, new Response('{}')); }
   return async function (ts) { const l = Array.isArray(ts) ? ts : [ts], a = await frag({ texte: l }); if (a.stumm) await new Promise(() => {}); if (a.wirft) throw new Error('Rechenfehler (Probe)'); if (a.takt) await new Promise(r => setTimeout(r, a.takt)); const o = new Float32Array(D * l.length); l.forEach((t, i) => o.set(vek(t), i * D)); return { data: o }; }; }`;
 const FRISTEN = { eintrag: 700, mindest: 700, nachfrage: 200, frage: 1600, laden: 4000 };
 const seite = async (stoer = {}, vorher, arg) => {
   st = stoer; neuZaehlen();
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 }, serviceWorkers: 'block' });
-  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const u = r.request().url(); if (/xenova\/transformers/.test(u)) return r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: LIB }); if (st.serverDa && u === EIGEN + 'config.json') return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }); z.netz.push(u); return r.abort(); });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const u = r.request().url(); if (/xenova\/transformers/.test(u)) return r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: LIB }); if (u === EIGEN + 'config.json') z.gefragt++; if (st.serverDa && u === EIGEN + 'config.json') return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }); z.netz.push(u); return r.abort(); });
   await ctx.addInitScript(F => {
     /* Rechenteile zählen: neu angelegt, beendet, höchstens zugleich */
     const W = window.Worker, R = window.__rechen = { neu: 0, tot: 0, zugleich: 0 }, zaehl = () => { R.zugleich = Math.max(R.zugleich, R.neu - R.tot); }, t = W.prototype.terminate;
@@ -156,11 +157,11 @@ await teil('F', async () => {
 });
 await teil('G', async () => {
   const page = await seite({ nichtImVorrat: true, immerStumm: true }); await einlesen(page, 'Brief', BRIEF); await an(page); const f = await zustand(page, 'fehler'), l = await lage(page);
-  ok('G: liegt das Modell nicht auf dem Gerät, wird es nicht ungefragt geladen', f && l.laden === 1, l); ok('G: … die Meldung sagt es', /nicht mehr auf dem Gerät/.test(l.leiste), l.leiste);
-  await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); await page.click('.dlg button:text("Nicht laden")', { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(600); ok('G: … „Nicht laden“: nichts geht hinaus, die Meldung bleibt', z.laden === 1 && (await lage(page)).zustand === 'fehler', await lage(page));
+  ok('G: liegt das Modell nicht auf dem Gerät, wird es nicht ungefragt geladen', f && l.laden === 1, l); ok('G: … die Meldung sagt es', /fehlt oder lässt sich nicht starten/.test(l.leiste), l.leiste);
+  const vorherZ = await page.evaluate(() => window.__zustaende.length); await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); await page.click('.dlg button:text("Nicht laden")', { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(600); ok('G: … „Nicht laden“: nichts geht hinaus, die Meldung bleibt durchgehend stehen', z.laden === 1 && await page.evaluate(() => window.__zustaende.length) === vorherZ && (await lage(page)).zustand === 'fehler', await lage(page));
   st = {}; await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); await page.click('.dlg button:text("Neu laden")', { timeout: 4000 }).catch(() => {}); ok('G: … „Neu laden“ lädt es', await allesDrin(page) && z.laden === 2, await lage(page));
   // Der Browser hat seinen Vorrat zwischen Öffnen und erster Suche geräumt
-  await neuLaden(page); await zustand(page, 'bereit'); await page.evaluate(() => caches.delete('transformers-cache')); await suchen(page, 'Kündigung', '#dokGitter [data-bed-fehler]'); ok('G: verschwindet es nach dem Öffnen, lädt die erste Suche nichts nach, sondern sagt es', z.laden === 0 && /nicht mehr auf dem Gerät/.test(await textVon(page, '#dokGitter [data-bed-fehler]')), [z.laden, await lage(page)]);
+  await neuLaden(page); await zustand(page, 'bereit'); await page.evaluate(() => caches.delete('transformers-cache')); await suchen(page, 'Kündigung', '#dokGitter [data-bed-fehler]'); ok('G: verschwindet es nach dem Öffnen, lädt die erste Suche nichts nach, sondern sagt es', z.laden === 0 && /fehlt oder lässt sich nicht starten/.test(await textVon(page, '#dokGitter [data-bed-fehler]')), [z.laden, await lage(page)]);
   // Der eigene Server ist nicht erreichbar (jeder fremde Abruf wird abgewiesen), seine Modelldateien liegen aber vollständig auf dem Gerät
   await page.evaluate(async () => { const c = await caches.open('transformers-cache'); for (const f of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx']) await c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/' + f, new Response('{}')); });
   st = { nichtImVorrat: true }; await neuLaden(page); await zustand(page, 'bereit'); await suchen(page, 'Kündigung'); const q = await page.evaluate(() => [window.SbkimEmbedding.getModelSource(), window.SbkimEmbedding.getModelRoot()]);
@@ -194,7 +195,7 @@ await teil('J', async () => {
   const page = await seite(); await an(page); await zustand(page, 'bereit'); const l = (await lage(page)).leiste; ok('J: leere Bibliothek: „noch kein Dokument eingeordnet“ statt einer Zusage', /noch kein Dokument eingeordnet/.test(l) && !/\d+ Dokumente eingeordnet/.test(l), l);
   await page.evaluate(() => { window.__wfpdf.EINST.bedAngehalten = true; }); await einlesen(page, 'Brief', BRIEF); await suchen(page, 'Garantie');
   ok('J: ist noch nichts eingeordnet, sagt die Suche genau das, nicht „passt nichts“', await page.isVisible('#dokGitter [data-bed-leer]') && !(await page.$('#dokGitter [data-bed-nichts]')), await lage(page));
-  ok('J: die neuen Sätze stehen in EN, RU und AR', await page.evaluate(() => ['en', 'ru', 'ar'].every(l => { const k = Object.keys(window.WFP.SPRACH_TEXTE[l]); return ['Das Sprachmodell antwortet nicht. Es wird', '⚠️ Das Sprachmodell antwortet nicht, auch', '⚠️ Das Sprachmodell antwortet nicht und', '↻ Erneut versuchen', '🧠 Suche nach Bedeutung an · noch kein', 'Neues Sprachmodell:', '{} von {} Dokumenten konnten', '⚠️ {} von {} Dokumenten konnten', 'Der Speicher des Geräts', '🧠 Nach Bedeutung noch nichts', 'an, noch nichts', '🧠 Das Sprachmodell antwortet noch nicht', 'Das Modell auf dem Gerät antwortet nicht.', 'Neu laden', 'Nicht laden'].every(s => k.some(x => x.startsWith(s))); }))); await schluss('J', page);
+  ok('J: die neuen Sätze stehen in EN, RU und AR', await page.evaluate(() => ['en', 'ru', 'ar'].every(l => { const k = Object.keys(window.WFP.SPRACH_TEXTE[l]); return ['Das Sprachmodell antwortet nicht. Es wird', '⚠️ Das Sprachmodell antwortet nicht, auch', '⚠️ Das Sprachmodell fehlt oder', '↻ Erneut versuchen', '🧠 Suche nach Bedeutung an · noch kein', 'Neues Sprachmodell:', '{} von {} Dokumenten konnten', '⚠️ {} von {} Dokumenten konnten', 'Der Speicher des Geräts', '🧠 Nach Bedeutung noch nichts', 'an, noch nichts', '🧠 Das Sprachmodell antwortet noch nicht', 'Das Modell auf dem Gerät antwortet nicht.', 'Neu laden', 'Nicht laden'].every(s => k.some(x => x.startsWith(s))); }))); await schluss('J', page);
 });
 await teil('K', async () => {
   const page = await seite(); const a = await einlesen(page, 'Brief', BRIEF); await einlesen(page, 'Rechnung', RECHNUNG); await an(page); await allesDrin(page);
@@ -238,22 +239,43 @@ await teil('O', async () => {
     ok('O: ' + name + ': das erste Laden holt die vier Dateien', z.geholt.length === 4 && z.geholt.every(u => u.startsWith(erst === 'da' ? EIGEN : HF)) && await quelle(page) === soll, await sagt(page));
     for (const jetzt of ['da', 'weg', 'da']) {
       st = jetzt === 'da' ? { serverDa: true } : {}; await neuLaden(page); await zustand(page, 'bereit'); const s = await suchen(page, 'Kündigung');
-      ok('O: ' + name + ', Neustart, Server ' + jetzt + ': die erste Suche nimmt diese Kopie, geholt wird nichts, gefragt auch nicht', s.bed.join() === 'Brief' && !z.geholt.length && await quelle(page) === soll && !(await page.$('.dlg')), [s, await sagt(page)]);
+      ok('O: ' + name + ', Neustart, Server ' + jetzt + ': die erste Suche nimmt diese Kopie, geholt wird nichts, gefragt auch nicht, auch der eigene Server nicht', s.bed.join() === 'Brief' && !z.geholt.length && !z.gefragt && await quelle(page) === soll && !(await page.$('.dlg')), [s, await sagt(page)]);
     }
     // Verstummt und „Erneut versuchen“; beim eigenen Server kommt die Frage, „Nicht laden“ heißt: vom Gerät
     await page.evaluate(() => { const E = window.SbkimEmbedding, r = E.reload; window.__reload = 0; E.reload = (...a) => { window.__reload++; return r.apply(E, a); }; });
     st = { serverDa: true, immerStumm: true }; await page.fill('#bibSuche', ''); await einlesen(page, 'Zweiter Brief', BRIEF); await zustand(page, 'fehler'); await page.evaluate(() => { window.__reload = 0; }); st = { serverDa: true };
     await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); const frage = await page.waitForSelector('.dlg', { timeout: 1200 }).then(() => true, () => false); if (frage) await page.click('.dlg button:text("Nicht laden")', { timeout: 4000 }).catch(() => {});
-    ok('O: ' + name + ', verstummt: ' + (erst === 'da' ? '„Nicht laden“' : '„Erneut versuchen“') + ' lädt vom Gerät, geholt wird nichts, und es geht weiter', frage === (erst === 'da') && await allesDrin(page) && !z.geholt.length && await quelle(page) === soll, [frage, await sagt(page)]);
+    ok('O: ' + name + ', verstummt: ' + (erst === 'da' ? '„Nicht laden“' : '„Erneut versuchen“') + ' lädt vom Gerät, es geht keine Anfrage hinaus, und es geht weiter', frage === (erst === 'da') && await allesDrin(page) && !z.geholt.length && !z.gefragt && await quelle(page) === soll, [frage, await sagt(page)]);
     ok('O: … dabei bleibt der Weg gesperrt, der herunterladen dürfte (reload)', await page.evaluate(() => window.__reload) === 0, await page.evaluate(() => window.__reload)); await schluss('O ' + erst, page);
   }
+  // Nach dem Laden mit Zustimmung ist der Weg wieder zu: auch reload() holt nichts mehr
+  const w = await seite({ serverDa: true }); await einlesen(w, 'Brief', BRIEF); await an(w); await allesDrin(w); await w.evaluate(() => caches.delete('transformers-cache')); neuZaehlen(); const rl = await w.evaluate(() => window.SbkimEmbedding.reload().then(() => 'geladen', e => e.code));
+  ok('O: nach dem Laden mit Zustimmung holt auch reload() nichts mehr', rl === 'modell_nicht_auf_dem_geraet' && !z.geholt.length && !z.gefragt, [rl, await sagt(w)]); await schluss('O zu', w);
+  // Bringt eine Hülle ein Modul 03 mit, das „nurVomGeraet“ nicht kennt, hält die App allein dicht (die kleine Anfrage nach config.json bleibt dann)
+  const ALT = () => { let m; Object.defineProperty(window, 'SbkimEmbedding', { configurable: true, get: () => m, set: v => { const i = v.init; v.init = o => { const p = Object.assign({}, o); delete p.nurVomGeraet; return i(p); }; m = v; } }); };
+  for (const erst of ['weg', 'da']) { const a = await seite(erst === 'da' ? { serverDa: true } : {}, ALT), soll = erst === 'da' ? 'local' : 'remote'; await einlesen(a, 'Brief', BRIEF); await an(a); await allesDrin(a);
+    st = { serverDa: true }; await neuLaden(a); await zustand(a, 'bereit'); const s = await suchen(a, 'Kündigung');
+    ok('O: Modul ohne „nurVomGeraet“, Kopie ' + (erst === 'da' ? 'vom eigenen Server' : 'von Hugging Face') + ': genau diese wird genommen, geholt wird nichts', s.bed.join() === 'Brief' && !z.geholt.length && await quelle(a) === soll, [s, await sagt(a)]);
+    if (erst === 'da') { await a.fill('#bibSuche', ''); await neuLaden(a); await zustand(a, 'bereit'); await a.evaluate(async u => (await caches.open('transformers-cache')).delete(u), EIGEN + 'tokenizer.json'); await suchen(a, 'Kündigung', '#dokGitter [data-bed-fehler]');
+      ok('O: Modul ohne „nurVomGeraet“, eine Datei fehlt: es wird gesagt, geholt wird nichts', !z.laden && !z.geholt.length && /fehlt oder lässt sich nicht starten/.test(await textVon(a, '#dokGitter [data-bed-fehler]')), await sagt(a)); } await schluss('O alt ' + erst, a); }
   // Unvollständige Kopie: eine Datei fehlt
   const page = await seite({ serverDa: true }); await einlesen(page, 'Brief', BRIEF); await an(page); await allesDrin(page); await neuLaden(page); await zustand(page, 'bereit');
   await page.evaluate(async u => (await caches.open('transformers-cache')).delete(u), EIGEN + 'tokenizer.json'); await suchen(page, 'Kündigung', '#dokGitter [data-bed-fehler]');
-  ok('O: fehlt eine der vier Dateien, wird nichts nachgeholt, sondern es wird gesagt', !z.laden && !z.geholt.length && /nicht mehr auf dem Gerät/.test(await textVon(page, '#dokGitter [data-bed-fehler]')), await sagt(page));
+  ok('O: fehlt eine der vier Dateien, wird nichts nachgeholt, sondern es wird gesagt', !z.laden && !z.geholt.length && /fehlt oder lässt sich nicht starten/.test(await textVon(page, '#dokGitter [data-bed-fehler]')), await sagt(page));
   // „Im Netz antworten“ rechnet auch: ohne Modell auf dem Gerät lädt es nichts
   const n = await page.evaluate(async () => { window.SbkimRendezvous = { _meta: { network: 'eigen' }, configure() {}, enableAnswering: async () => ({ ok: true }), disableAnswering() {}, connectAndAnnounce: async () => ({ ok: true }) }; window.SbkimMatch = window.SbkimMatch || { setLocalCorpus() {}, queryLocal: async () => [] }; const r = await window.WFPNetz.an({}); return [r.ok, r.grund]; });
   ok('O: „Im Netz antworten“ holt das Modell auch nicht ungefragt', n[0] === false && /nicht auf dem Gerät/.test(n[1]) && !z.laden && !z.geholt.length, [n, await sagt(page)]); await schluss('O unvollständig', page);
+  // Vollständig da, lässt sich aber nicht starten: nie von selbst neu laden, erst fragen
+  const k = await seite({ serverDa: true }); await einlesen(k, 'Brief', BRIEF); await an(k); await allesDrin(k); const kaputt = { serverDa: true, kaputt: 'eigen' };
+  st = kaputt; await neuLaden(k); await zustand(k, 'bereit'); await suchen(k, 'Kündigung', '#dokGitter [data-bed-fehler]');
+  ok('O: kaputte Kopie: es wird gesagt, geholt und gefragt wird nichts', /fehlt oder lässt sich nicht starten/.test(await textVon(k, '#dokGitter [data-bed-fehler]')) && !z.geholt.length && !z.gefragt && !(await k.$('.dlg')), await sagt(k));
+  const erneut = async knopf => { await tippe(k, '#bedeutungLeiste [data-bed-nochmal]'); const da = await k.waitForSelector('.dlg', { timeout: 5000 }).then(() => true, () => false); await k.click('.dlg button:text("' + knopf + '")', { timeout: 4000 }).catch(() => {}); return da; };
+  const f1 = await erneut('Nicht laden'); await k.waitForTimeout(900); ok('O: … „Nicht laden“: weiterhin geht nichts hinaus', f1 && !z.geholt.length && !z.gefragt && (await lage(k)).zustand === 'fehler', await sagt(k));
+  const f2 = await erneut('Neu laden'); ok('O: … „Neu laden“ holt es, und die Suche geht wieder', f2 && await allesDrin(k) && z.geholt.length === 4 && z.geholt.every(u => u.startsWith(HF)) && (await suchen(k, 'Kündigung')).bed.join() === 'Brief', await sagt(k));
+  await k.fill('#bibSuche', ''); await neuLaden(k); await zustand(k, 'bereit'); const s2 = await suchen(k, 'Kündigung'); ok('O: … beim nächsten Öffnen gilt von selbst die heile Kopie', s2.bed.join() === 'Brief' && !z.geholt.length && !z.gefragt && !(await k.$('.dlg')) && await quelle(k) === 'remote', [s2, await sagt(k)]);
+  await schluss('O kaputt', k);
+  const nurConfig = await seite({ kaputt: 'eigen' }, () => { window.SBKIM_MODEL_ROOT = '/ordner/'; }); await einlesen(nurConfig, 'Brief', BRIEF); await nurConfig.evaluate(() => { window.__wfpdf.EINST.bedeutung = true; return window.__wfpdf.bedeutung.bedeutungStarten({ einordnen: false }); }); await zustand(nurConfig, 'fehler');
+  ok('O: im Ordner der Hülle liegt nur config.json: wie „Modell fehlt“, geholt wird nichts aus dem Netz', /fehlt oder lässt sich nicht starten/.test((await lage(nurConfig)).leiste) && !z.geholt.length && !z.gefragt && !z.netz.some(u => /huggingface|family-projekt/.test(u)), await sagt(nurConfig)); await schluss('O nur config', nurConfig);
   // Der freigegebene Ordner einer Hülle ist weg
   const o = await seite({}, () => { if (!window.SBKIM_MODEL_ROOT) window.SBKIM_MODEL_ROOT = localStorage.getItem('probe_ordner') || '/ordner/'; }); await einlesen(o, 'Brief', BRIEF); await an(o); await allesDrin(o); const zuerst = await quelle(o);
   await suchen(o, 'Kündigung'); await o.evaluate(async () => { localStorage.setItem('probe_ordner', '/weg/'); await caches.delete('transformers-cache'); }); neuZaehlen(); await neuLaden(o); await o.waitForTimeout(900); const l = await lage(o);
@@ -265,7 +287,8 @@ const TRESOR = () => {
     const T = window.__tresor = { zu: localStorage.getItem('probe_zu') || '', auf: [], schreib: 0, sperreBei: null, sperren(a) { T.zu = a; }, entsperren() { T.zu = ''; for (const f of T.auf.splice(0)) f(); } };
     for (const m of ['all', 'keys', 'get', 'put', 'del', 'vektorenWeg', 'putFile', 'getFile']) { const g = D[m]; D[m] = async (...a) => {
       if (T.sperreBei && T.sperreBei(m, a)) { T.sperreBei = null; T.zu = 'wirft'; throw new Error('Datei nicht lesbar (Probe)'); }   // mitten in der Arbeit: zuerst irgendein Fehler
-      if (T.zu === 'wirft') throw new Error('VAULT_RECOVERY_REQUIRED'); while (T.zu) await new Promise(f => T.auf.push(f)); if (m === 'put' && a[0] === 'vektoren') T.schreib++; return g.apply(D, a); }; } }, 1);
+      const zu = () => T.zu && (!T.nur || T.nur === a[0]);
+      if (zu() && T.zu === 'wirft') throw new Error('VAULT_RECOVERY_REQUIRED'); while (zu()) await new Promise(f => T.auf.push(f)); if (m === 'put' && a[0] === 'vektoren') T.schreib++; return g.apply(D, a); }; } }, 1);
 };
 await teil('P', async () => {
   const VOLL = /nimmt das Eingeordnete nicht auf/, WART = /gerade nicht erreichbar/, wartet = page => page.waitForSelector('#bedeutungLeiste [data-bed-wartet]', { timeout: 6000 }).then(() => true, () => false);
@@ -286,10 +309,21 @@ await teil('P', async () => {
     // Seitentext
     await page.evaluate(async i => { await window.WFP.DB.del('texte', i); }, id); await page.evaluate(([a, i]) => { const b = window.__wfpdf.bedeutung.BED; b.vek.get(i).stand = 'alt'; const T = window.__tresor, D = window.WFP.DB, n = window.__gelesen = []; const g = D.getFile; D.getFile = (...x) => { n.push(x[0]); return g(...x); }; window.__wfpdf.suche.TEXTE.delete(i); T.sperren(a); window.__wfpdf.bedeutung.einordnenLauf(new Set([i])); }, [art, id]);
     await page.waitForTimeout(1500); const l5 = await lage(page); await page.evaluate(() => window.__tresor.entsperren()); const f5 = await allesDrin(page); ok('P: Sperre beim Seitentext (' + art + '): kein Fehler, danach gelesen und fertig', f5 && await page.evaluate(i => window.__gelesen.includes(i) && window.__wfpdf.suche.TEXTE.get(i).length > 0, id) && l5.zustand !== 'fehler' && !VOLL.test(l5.leiste), [l5, await lage(page)]);
-    // Während der Sperre abbrechen: hält an, nichts geht verloren
+    // Beim Öffnen: „Abbrechen“ am Hinweis, danach „Erneut versuchen“
+    neuZaehlen(); await page.evaluate(a => { const b = window.__wfpdf.bedeutung.BED; b.speicherGelesen = false; b.vek.clear(); b.zustand = 'aus'; b._lauf = null; window.__tresor.nur = 'vektoren'; window.__tresor.sperren(a); window.__wfpdf.bedeutung.bedeutungStarten({ einordnen: false }); }, art);
+    const w6 = await wartet(page), t6 = await tippe(page, '#bedeutungLeiste [data-bed-ladehalt]'), h6 = await page.waitForFunction(() => /Angehalten: Das Eingeordnete ist noch nicht gelesen/.test(document.getElementById('bedeutungLeiste').textContent), null, { timeout: 5000 }).then(() => true, () => false), l6 = await lage(page);
+    ok('P: „Abbrechen“ beim Öffnen (' + art + '): hört auf zu warten, kein Warnzeichen, gesucht wird nach den Wörtern', w6 && t6 && h6 && !/⚠/.test(l6.leiste) && !WART.test(l6.leiste) && (await suchen(page, 'Rechnung')).wort.length > 0, l6);
+    await page.fill('#bibSuche', ''); await page.evaluate(() => window.__tresor.entsperren()); await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); ok('P: … „Erneut versuchen“ liest den Bestand, ohne neu zu rechnen', await allesDrin(page) && !z.passagen.length && !z.laden, await lage(page));
+    await page.evaluate(() => { window.__tresor.nur = null; });
+    // Während der Sperre abbrechen: hält an, nichts geht verloren. Gesperrt ist nur das Fach mit den Vektoren, sonst hielte schon das Lesen des Seitentexts an
+    await page.evaluate(() => { window.__tresor.nur = 'vektoren'; });
     await page.evaluate(a => { const b = window.__wfpdf.bedeutung.BED; b.speicherGelesen = false; b.vek.clear(); window.__tresor.sperren(a); window.__wfpdf.bedeutung.einordnenLauf(null); }, art); await wartet(page); const t = await tippe(page, '#bedeutungLeiste [data-bed-stopp]'), h = await zustand(page, 'bereit', 5000), n = await page.evaluate(() => window.__tresor.schreib);
-    await page.evaluate(() => window.__tresor.entsperren()); await page.waitForTimeout(500); ok('P: „Abbrechen“ während der Sperre (' + art + '): hält an, der gespeicherte Bestand bleibt', t && h && await page.evaluate(() => window.__tresor.schreib) === n && (await page.evaluate(i => window.WFP.DB.get('vektoren', i + '#00000'), id)).st.length > 0, await lage2(page)); await schluss('P ' + art, page);
+    await page.evaluate(() => window.__tresor.entsperren()); await page.waitForTimeout(500); ok('P: „Abbrechen“ während der Sperre (' + art + '): hält an, der gespeicherte Bestand bleibt, und der Speicher gilt nicht als voll', t && h && !VOLL.test((await lage(page)).leiste) && await page.evaluate(() => window.__tresor.schreib) === n && (await page.evaluate(i => window.WFP.DB.get('vektoren', i + '#00000'), id)).st.length > 0, await lage2(page)); await schluss('P ' + art, page);
   }
+  // Die eigene Datenbank antwortet beim Lesen der PDF nicht: nach der Frist derselbe Hinweis, danach weiter
+  const g = await seite(); const gid = await einlesen(g, 'Brief', BRIEF); await g.evaluate(async i => { const D = window.WFP.DB, gf = D.getFile; window.WFP.speicherFrist = 700; await D.del('texte', i); window.__wfpdf.suche.TEXTE.delete(i); D.getFile = x => new Promise(r => { window.__los = () => r(gf.call(D, x)); }); }, gid);
+  await an(g); await g.waitForFunction(() => !!window.__los, null, { timeout: 8000 }).catch(() => {}); const frueh = WART.test((await lage(g)).leiste), wg = await wartet(g), lg = await lage(g); await g.evaluate(() => window.__los());
+  ok('P: hängt das Lesen der PDF, steht nach der Frist der Hinweis da, vorher nicht; danach geht es weiter', !frueh && wg && !VOLL.test(lg.leiste) && await allesDrin(g) && !WART.test((await lage(g)).leiste), [frueh, wg, lg, await lage(g)]); await schluss('P PDF', g);
   // Die Hülle sagt es selbst: dann zählt auch bei der eigenen Datenbank die Sperre
   const page = await seite(); await page.evaluate(() => { const D = window.WFP.DB, p = D.put; window.WFP.speicherFrist = 300; window.WFP.speicherGesperrt = () => !window.__frei; D.put = (f, x) => (f === 'vektoren' && !window.__frei ? new Promise(r => { window.__los = () => r(p.call(D, f, x)); }) : p.call(D, f, x)); });
   await einlesen(page, 'Brief', BRIEF); await an(page); const w = await wartet(page), l = await lage(page); await page.evaluate(() => { window.__frei = true; window.__los(); });

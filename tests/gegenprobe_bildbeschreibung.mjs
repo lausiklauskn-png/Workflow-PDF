@@ -14,7 +14,7 @@ const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FAELLE = [
   { name: 'eigene Worte werden nicht gesucht', datei: 'assets/app.js', anker: "fields: (d.fields || []).concat(bildFelder(d)) }", ersatz: "fields: d.fields }", trifft: /eigenen Worten/ },
   { name: 'der Schalter tut nichts', datei: 'assets/app.js', anker: ' && themaFilter(d) && bildFilter(d));', ersatz: ' && themaFilter(d));', trifft: /Schalter an/ },
-  { name: 'das Feld steht auch am PDF', datei: 'assets/bildbeschreibung.js', anker: "const d = A.S.docs.find(x => x.id === el.dataset.id); if (!istBild(d)) return;", ersatz: "const d = A.S.docs.find(x => x.id === el.dataset.id); if (!d) return;", trifft: /das PDF nicht/ },
+  { name: 'das Feld steht auch am PDF', datei: 'assets/bildbeschreibung.js', anker: "const d = docs.get(el.dataset.id); if (!istBild(d)) return;", ersatz: "const d = docs.get(el.dataset.id); if (!d) return;", trifft: /das PDF nicht/ },
   { name: 'das Modell lädt von selbst, ohne Wahl', datei: 'assets/bildbeschreibung.js', anker: "function start() { if (A && A.EINST.bild && B.zustand === 'aus' && !B._lauf) { B.zustand = 'wartet'; leiste(); } }", ersatz: 'function start() { starten(); }', trifft: /nichts ins Netz|von selbst/ },
   { name: 'eigene Worte werden nicht gespeichert', datei: 'assets/bildbeschreibung.js', anker: "await WFP.dokSetzen(A.S, A.DB, id, x => {", ersatz: "[d].forEach(x => {", trifft: /gespeichert|Neuladen/ },
   { name: 'ⓘ wird nicht gemerkt', datei: 'assets/bildbeschreibung.js', anker: 'i.onclick = () => { const offen = t.hidden; zeigen(offen); hilfeMerken(offen); };', ersatz: 'i.onclick = () => { const offen = t.hidden; zeigen(offen); };', trifft: /gemerkt/ },

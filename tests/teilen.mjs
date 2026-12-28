@@ -216,7 +216,8 @@ try {
   await p2.evaluate(async () => { const w = window.__wfpdf; const o = { id: 'ziel-o', name: 'Erledigt', createdAt: new Date().toISOString() }; await WFP.DB.put('folders', o); w.S.ordner.push(o); w.S.aktOrdner = 'alle'; w.suche.zeichneBibliothek(); window.scrollTo(0, 0); });
   const cdp = await ctx2.newCDPSession(p2);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
-  const m2 = async loc => { const r = await loc.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  // Die Bibliothek zeichnet nach dem Einlesen noch einmal neu; in diesem Augenblick hat die Karte keine Lage
+  const m2 = async loc => { let r = null; for (let i = 0; i < 40 && !(r = await loc.boundingBox()); i++) await p2.waitForTimeout(50); return [r.x + r.width / 2, r.y + r.height / 2]; };
   // kurzer Tipp: öffnet wie immer
   ok('am Tablet ist das Kästchen oben sichtbar (kein Schweben mit der Maus)', await karte(p2, 'Musterbrief A').locator('[data-haken]').evaluate(e => parseFloat(getComputedStyle(e).opacity) > 0.5));
   const [tax, tay] = await m2(karte(p2, 'Musterbrief A').locator('.dok-bild'));
