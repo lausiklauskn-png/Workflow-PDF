@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const A = 'assets/app.js', B = 'assets/bedeutung.js', D = 'assets/stand.js';
+const A = 'assets/app.js', B = 'assets/bedeutung.js';
 const FAELLE = [
   { name: 'Standby zählt als Wartezeit', teil: 'A', datei: B, a: 'z = Math.min(d, takt * 3)', e: 'z = d', trifft: /Standby/ },
   { name: 'Fortschritt setzt die Frist nicht zurück', teil: 'A', datei: B, a: 'if (o.lebt && o.lebt()) wach = 0;', e: '', trifft: /solange etwas vorangeht/ },
@@ -39,10 +39,6 @@ const FAELLE = [
   { name: 'ein hängendes Lesen hält die Suche auf', teil: 'I', datei: A, a: "(await BD.wachFrist(Promise.all(ids.slice(i, i + 64).map(id => DB.get('vektoren', id))), WFP.speicherFrist)).v", e: "(await Promise.all(ids.slice(i, i + 64).map(id => DB.get('vektoren', id))))", trifft: /I: hängt das Lesen/ },
   { name: '„bereit“ mit null Dokumenten', teil: 'J', datei: A, a: "h(drin ? 'Suche nach Bedeutung an", e: "h(true ? 'Suche nach Bedeutung an", trifft: /J: leere Bibliothek/ },
   { name: 'leerer Bestand heißt „passt nichts“', teil: 'J', datei: A, a: 'if (!e.r.alle.length) return', e: 'if (false) return', trifft: /J: ist noch nichts/ },
-  { name: 'fehlende Listen gelten als Schaden', teil: 'K', datei: D, a: '[d.pages, d.fields].some(l => l != null && !(', e: '[d.pages, d.fields].some(l => !(', trifft: /K: Dokumente ohne/ },
-  { name: 'fehlende Seiten bleiben leer', teil: 'K', datei: A, a: 'ohneLuecken(d, info);\n    const seiten', e: 'ohneLuecken(d);\n    const seiten', auch: [['if (d) ohneLuecken(d, info);', 'if (d) ohneLuecken(d);']], trifft: /K: … und lassen sich öffnen/ },
-  { name: 'Unpassendes verschwindet wieder', teil: 'K', datei: D, a: 'd.beiseite = Object.assign(', e: 'Object.assign(', trifft: /K: unpassende/ },
-  { name: 'das Beiseitelegen wird nicht gesagt', teil: 'K', datei: A, a: 'if (beiseite.length) _beiseite.add(d);', e: '', trifft: /K: … es wird gesagt/ },
 ];
 const paare = f => [[f.a, f.e], ...(f.auch || [])];
 const lebt = f => { const t = fs.readFileSync(path.join(WURZEL, f.datei), 'utf8'); return paare(f).every(([a]) => t.split(a).length === 2); };

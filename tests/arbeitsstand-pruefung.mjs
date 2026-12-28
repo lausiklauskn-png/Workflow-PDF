@@ -8,6 +8,7 @@
    G  Während der Prüfung kommt unter derselben Kennung ein anderes Dokument: der alte Befund trifft es nicht
    H  Beschädigte Angaben: Einlesen bringt sie in Form, ohne Text zu verlieren; ein schon gespeichertes beschädigtes Dokument nimmt die Bibliothek nicht mit und lässt sich reparieren
    I  Ein Teil eines fremden Dokuments gilt selbst als fremd (der Zuschnitt auch, hier nicht gemessen)
+   J  Fehlende Felder oder Seiten sind kein Schaden (1.2.20); was nicht passt (Briefkopf, Termine, Übersetzung), bleibt am Dokument und wird gesagt
    Gegenprobe: node tests/gegenprobe_arbeitsstand-pruefung.mjs */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -159,7 +160,18 @@ try {
   const i1 = await herein('i1', await pdf(45), {}); const teile = await page.evaluate(async i => { const w = window.__wfpdf, d = w.S.docs.find(x => x.id === i); return (await w.teileAnlegen(d, window.WFP.Uebersetzung.teilPlan(5e5, 45, 23))).map(t => [t.quelle, t.vonAussen]); }, i1);
   ok('I: ein Teil eines fremden Dokuments gilt als von außen', Array.isArray(teile) && teile.length > 1 && teile.every(t => t[0] === 'teil' && t[1] === true), teile);
 
-  ok('die neuen Sätze stehen in EN, RU und AR', await page.evaluate(() => ['en', 'ru', 'ar'].every(l => { const k = Object.keys(window.WFP.SPRACH_TEXTE[l]); return ['Dieses Dokument ist eine Übersetzung. Der Originaltext', '⚠️ Diese Dokumente sind beschädigt', 'Reparieren', 'PDF sichern', '„<n>{}</n>“ wird aus diesem', '✓ Dokument repariert', 'Das Dokument ließ sich nicht reparieren', 'Zu diesem Dokument liegt keine', 'Die Datei ist beschädigt'].every(s => k.some(x => x.startsWith(s))); })));
+  /* J */
+  const zwei = await pdf(2); await page.evaluate(async ([b, basis]) => { const D = window.WFP.DB; for (const [n, weg] of [['j1', ['fields']], ['j2', ['pages']], ['j3', ['fields', 'pages']]]) { const k = Object.assign({}, basis, { id: n, name: n }); for (const w of weg) delete k[w]; await D.putFile(n, new Uint8Array(b)); await D.put('docs', k); } }, [zwei, JSON.parse(Buffer.from(stand('j', zwei)).toString()).doc]); await neuLaden();
+  ok('J: Dokumente ohne Felder oder Seitenangaben sind nicht „beschädigt“, ihre Karten sind da', await page.evaluate(() => ['j1', 'j2', 'j3'].every(i => document.querySelector(`.dok[data-id="${i}"]`))) && (await namen()).join() === 'Leeres Feld', await namen());
+  await oeffne('j3').catch(() => {}); ok('J: … und lassen sich öffnen, mit den Seiten aus der PDF', await page.evaluate(() => document.querySelectorAll('.seite').length) === 2); await zu();
+  const roh = { briefkopf: { absender: 'Stadt Musterstadt' }, termine: { am: '03.09.2026' }, uebersetzung: 'von Hand' }, j4 = await herein('j4', gut, roh), dj = await dok(j4), dlgJ = await page.evaluate(() => (document.querySelector('.dlg') || {}).textContent || ''); await zu();
+  ok('J: unpassende Angaben zu Briefkopf, Terminen, Übersetzung bleiben am Dokument', dj && !!dj.beiseite && JSON.stringify(Object.entries(dj.beiseite).sort()) === JSON.stringify(Object.entries(roh).sort()) && !dj.termine && !dj.uebersetzung, dj);
+  ok('J: … es wird gesagt, mit dem Namen', /unbekannte Form/.test(dlgJ) && dlgJ.includes('Stand j4'), dlgJ);
+  const j5 = await herein('j5', gut, { termine: { notiz: BEFEHL } }); await zu(); await pruefe(j5); ok('J: … und die Prüfung liest es mit', arten(await befund(j5)).includes('KI-ANWEISUNG'), await befund(j5));
+  const gutAngaben = { termine: [{ datum: '2026-09-03', titel: 'Frist', zitat: 'bis' }], briefkopf: { thema: { wert: 'Wohnen' } } }, j6 = await herein('j6', gut, gutAngaben), d6 = await dok(j6);
+  ok('J: passende Angaben bleiben, wo sie sind, ohne Hinweis', !d6.beiseite && JSON.stringify(d6.termine) === JSON.stringify(gutAngaben.termine) && d6.briefkopf.thema.wert === 'Wohnen' && !(await page.$('.dlg')), d6);
+
+  ok('die neuen Sätze stehen in EN, RU und AR', await page.evaluate(() => ['en', 'ru', 'ar'].every(l => { const k = Object.keys(window.WFP.SPRACH_TEXTE[l]); return ['Dieses Dokument ist eine Übersetzung. Der Originaltext', '⚠️ Diese Dokumente sind beschädigt', 'Reparieren', 'PDF sichern', '„<n>{}</n>“ wird aus diesem', '✓ Dokument repariert', 'Das Dokument ließ sich nicht reparieren', 'Zu diesem Dokument liegt keine', 'Die Datei ist beschädigt', 'Eingelesen, mit', 'Angaben zu Briefkopf'].every(s => k.some(x => x.startsWith(s))); })));
   ok('keine Skriptfehler', !fehler.length, fehler);
 } catch (e) { ok('die Probe läuft durch', false, String(e).slice(0, 500)); }
 await browser.close(); srv.close();

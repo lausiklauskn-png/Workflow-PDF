@@ -486,7 +486,7 @@
     if (BED.eigenesModul) { const r = BED.rechenteil; BED.rechenteil = null; await skriptLaden(MODUL03); try { if (r) r.terminate(); } catch (_) {} }
     await modellInit(frist);
   }
-  /* Rechnen mit Wächter (1.2.20): Antwortet das Modell nicht oder wirft es, wird es EINMAL frisch geladen und dieselbe Arbeit wiederholt; erst dann ist es ein Fehler.
+  /* Rechnen mit Wächter (1.2.21): Antwortet das Modell nicht oder wirft es, wird es EINMAL frisch geladen und dieselbe Arbeit wiederholt; erst dann ist es ein Fehler.
      Wartet gleichzeitig anderes, geht es mit demselben Neustart weiter. Geladen wird dabei nur aus dem Vorrat des Geräts, nie ungefragt aus dem Netz. */
   const _wartende = new Set(); let _frisch = null;
   async function rechnen(fn, frist) {

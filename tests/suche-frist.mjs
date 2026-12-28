@@ -1,4 +1,4 @@
-/* Suche nach Bedeutung wartet nie endlos (1.2.20) — alle Dokumente, Namen und Sätze erfunden; Sprachmodell und Störungen sind gestellt, die Fristen verkürzt.
+/* Suche nach Bedeutung wartet nie endlos (1.2.21) — alle Dokumente, Namen und Sätze erfunden; Sprachmodell und Störungen sind gestellt, die Fristen verkürzt.
    Anlass: Der Rechenteil des Modells kann verstummen (Vermutung: nach dem Standby), Modul 03 meldet dann weiter „bereit“ und antwortet nie.
    A  Rechnung (assets/bedeutung.js): Fristen je Block, Wachzeit statt Uhrzeit, Kennung des Modells im Fingerabdruck
    B  Verstummt mitten im Einordnen: einmal frisch geladen, an derselben Stelle weiter, der alte Rechenteil ist beendet
@@ -6,7 +6,7 @@
    D  Wirft das Modell immer: nie „bereit“ · E  Scheitert nur ein Dokument, werden die anderen eingeordnet
    F  Verstummt es bei der Suche: Neustart, dann kommt das Ergebnis · G  Liegt das Modell nicht mehr auf dem Gerät, lädt nichts ungefragt
    H  Anderes Modell: alles einmal neu, mit Meldung; heutiger Bestand bleibt · I  Speicher voll oder hängt: Hinweis, gefunden wird trotzdem
-   J  „Bereit“ nie ohne Zahl · K  fehlende Felder oder Seiten sind kein Schaden, Unpassendes wird aufgehoben und gemeldet
+   J  „Bereit“ nie ohne Zahl
    L  Das echte Modul 03 mit seinem Rechenteil (Worker); gestellt ist nur die Bibliothek dahinter
    Gegenprobe: node tests/gegenprobe_suche-frist.mjs */
 import http from 'node:http';
@@ -20,8 +20,8 @@ let gruen = 0, rot = 0;
 const ok = (name, bed, info) => { if (bed) { gruen++; console.log('  ✓ ' + name); } else { rot++; console.log('  ✗ ROT: ' + name + (info !== undefined ? ' → ' + String(JSON.stringify(info)).slice(0, 700) : '')); } };
 const teil = async (n, f) => { if (process.env.NUR_TEIL && !process.env.NUR_TEIL.includes(n)) return; try { await f(); } catch (e) { ok(n + ': der Abschnitt läuft durch', false, String(e).slice(0, 400)); } };
 
-await import(path.join(WURZEL, 'assets/bedeutung.js')); await import(path.join(WURZEL, 'assets/stand.js'));
-const BD = globalThis.__WFP_BEDEUTUNG, ST = globalThis.WFP.Stand;
+await import(path.join(WURZEL, 'assets/bedeutung.js'));
+const BD = globalThis.__WFP_BEDEUTUNG;
 await teil('A', async () => {
   ok('A: Frist je Block: nie unter der Mindestzeit, das Zehnfache des Gemessenen, höchstens 20 s je Abschnitt', BD.blockFrist(16, 5) === 40000 && BD.blockFrist(16, 500) === 80000 && BD.blockFrist(16, 9000) === 320000 && BD.blockFrist(1, 0) === 40000, [5, 500, 9000].map(m => BD.blockFrist(16, m)));
   const st = [{ page: null, text: 'Antrag' }, { page: 0, text: 'Stadt Musterstadt' }];
@@ -158,20 +158,8 @@ await teil('I', async () => {
 await teil('J', async () => {
   const page = await seite(); await an(page); await zustand(page, 'bereit'); ok('J: leere Bibliothek: „noch kein Dokument eingeordnet“ statt einer Zusage', /noch kein Dokument eingeordnet/.test((await lage(page)).leiste) && !/\d+ Dokumente eingeordnet/.test((await lage(page)).leiste), await lage(page));
   await page.evaluate(() => { window.__wfpdf.EINST.bedAngehalten = true; }); await einlesen(page, 'Brief', [['Wir beenden den Vertrag.']]); await suchen(page, 'Garantie');
-  ok('J: ist noch nichts eingeordnet, sagt die Suche genau das, nicht „passt nichts“', await page.isVisible('#dokGitter [data-bed-leer]') && !(await page.$('#dokGitter [data-bed-nichts]')), await lage(page)); await schluss('J', page);
-});
-await teil('K', async () => {
-  const page = await seite(); const id = await einlesen(page, 'Brief', [['Wir beenden den Vertrag.'], ['Seite zwei']]);
-  await page.evaluate(async i => { const D = window.WFP.DB, d = await D.get('docs', i), b = await D.getFile(i); for (const [n, weg] of [['ohneFelder', ['fields']], ['ohneSeiten', ['pages']], ['ohneBeides', ['fields', 'pages']]]) { const k = Object.assign({}, d, { id: n, name: n }); for (const w of weg) delete k[w]; await D.putFile(n, b); await D.put('docs', k); } }, id); await page.reload(); await bereit(page); await page.waitForSelector('.dok');
-  const namen = await page.evaluate(() => [...document.querySelectorAll('.dok-name')].map(e => e.textContent).sort().join()); ok('K: Dokumente ohne Felder oder Seitenangaben sind nicht „beschädigt“, ihre Karten sind da', namen === 'Brief,ohneBeides,ohneFelder,ohneSeiten' && !(await page.$('#dokKaputt')), namen);
-  await page.evaluate(() => window.__wfpdf.oeffneDok('ohneBeides')); await page.waitForSelector('#sc-ed.on', { timeout: 8000 }).catch(() => {}); ok('K: … und lassen sich öffnen, mit den Seiten aus der PDF', await page.evaluate(() => document.querySelectorAll('.seite').length) === 2, await page.evaluate(() => document.querySelectorAll('.seite').length));
-  await page.click('#edZurueck'); await page.waitForTimeout(500);
-  const roh = { id: 'k9', name: 'Fremd', pages: [{ w: 595, h: 842, t: [1, 0, 0, -1, 0, 842] }], updatedAt: '2099-01-01T00:00:00.000Z', briefkopf: { absender: 'Stadt Musterstadt' }, termine: { am: '03.09.2026' }, uebersetzung: 'von Hand' };
-  const g = await page.evaluate(async ([i, d]) => { const b = await window.WFP.DB.getFile(i); let s = ''; for (const x of b) s += String.fromCharCode(x); await window.__wfpdf.importDateien([new File([JSON.stringify({ format: 'workfloh-pdf-arbeitsstand', version: 1, pdf: btoa(s), doc: d })], 'x.workfloh.json', { type: 'application/json' })], null, { still: true }); const e = await window.WFP.DB.get('docs', 'k9'); return e && { beiseite: e.beiseite, feld: [e.briefkopf, e.termine, e.uebersetzung].filter(Boolean).length, texte: window.WFP.Stand.texte(e).zeilen.join('|'), dlg: (document.querySelector('.dlg') || {}).textContent || '' }; }, [id, roh]);
-  ok('K: unpassende Angaben zu Briefkopf, Terminen, Übersetzung bleiben am Dokument', g && JSON.stringify(g.beiseite) === JSON.stringify({ briefkopf: roh.briefkopf, uebersetzung: roh.uebersetzung, termine: roh.termine }) && !g.feld, g);
-  ok('K: … es wird gesagt, und die Prüfung liest sie mit', g && /unbekannte Form/.test(g.dlg) && /Fremd/.test(g.dlg) && ['Stadt Musterstadt', '03.09.2026', 'von Hand'].every(t => g.texte.includes(t)), g);
-  ok('K: passende Angaben bleiben, wo sie sind', (() => { const d = { id: 'a', name: 'x', updatedAt: '2026-01-01T00:00:00Z', createdAt: '2026-01-01T00:00:00Z', fields: [], pages: [], termine: [{ datum: '2026-09-03', titel: 'Frist', zitat: 'bis' }], briefkopf: { thema: { wert: 'Wohnen' } } }, r = ST.ordnen(d, { typen: ['text'], uid: () => 'n', jetzt: () => 'j' }); return !r.beiseite.length && JSON.stringify(r.d.termine) === JSON.stringify(d.termine) && !!r.d.briefkopf; })());
-  ok('K: die neuen Sätze stehen in EN, RU und AR', await page.evaluate(() => ['en', 'ru', 'ar'].every(l => { const k = Object.keys(window.WFP.SPRACH_TEXTE[l]); return ['Das Sprachmodell antwortet nicht. Es wird', '⚠️ Das Sprachmodell antwortet nicht, auch', '⚠️ Das Sprachmodell antwortet nicht und', '↻ Erneut versuchen', '🧠 Suche nach Bedeutung an · noch kein', 'Das Sprachmodell ist ein anderes', 'Bei {} davon', 'Das Einordnen ließ sich nicht', '🧠 Nach Bedeutung noch nichts', 'an, noch nichts', 'Eingelesen, mit', 'Angaben zu Briefkopf'].every(s => k.some(x => x.startsWith(s))); }))); await schluss('K', page);
+  ok('J: ist noch nichts eingeordnet, sagt die Suche genau das, nicht „passt nichts“', await page.isVisible('#dokGitter [data-bed-leer]') && !(await page.$('#dokGitter [data-bed-nichts]')), await lage(page));
+  ok('J: die neuen Sätze stehen in EN, RU und AR', await page.evaluate(() => ['en', 'ru', 'ar'].every(l => { const k = Object.keys(window.WFP.SPRACH_TEXTE[l]); return ['Das Sprachmodell antwortet nicht. Es wird', '⚠️ Das Sprachmodell antwortet nicht, auch', '⚠️ Das Sprachmodell antwortet nicht und', '↻ Erneut versuchen', '🧠 Suche nach Bedeutung an · noch kein', 'Das Sprachmodell ist ein anderes', 'Bei {} davon', 'Das Einordnen ließ sich nicht', '🧠 Nach Bedeutung noch nichts', 'an, noch nichts'].every(s => k.some(x => x.startsWith(s))); }))); await schluss('J', page);
 });
 await teil('L', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 }, serviceWorkers: 'block' });

@@ -98,7 +98,7 @@
     return out;
   }
 
-  /* Womit wurde eingeordnet? Vektoren verschiedener Modelle sind nicht vergleichbar. Die Kennung steht hinten im Fingerabdruck. Das Modell von vor 1.2.20 trägt
+  /* Womit wurde eingeordnet? Vektoren verschiedener Modelle sind nicht vergleichbar. Die Kennung steht hinten im Fingerabdruck. Das Modell von vor 1.2.21 trägt
      keine: so gelten alle schon gespeicherten Vektoren weiter, und nichts wird dafür neu gerechnet. */
   const MODELL_ALT = 'Xenova/multilingual-e5-small@384';
   const kennung = modul => { const m = modul && modul._meta; return m && m.model ? m.model + '@' + (m.dim || '') : MODELL_ALT; };
@@ -111,7 +111,7 @@
     return st.length + '-' + h.toString(36) + (modell && modell !== MODELL_ALT ? '@' + modell : '');
   }
 
-  /* Fristen (1.2.20). Der Rechenteil des Modells kann verstummen, etwa nach dem Standby: dann kommt nie eine Antwort und auch kein Fehler. In Millisekunden, gewählt:
+  /* Fristen (1.2.21). Der Rechenteil des Modells kann verstummen, etwa nach dem Standby: dann kommt nie eine Antwort und auch kein Fehler. In Millisekunden, gewählt:
      eintrag   höchstens je Abschnitt eines Blocks · mindest  so lange wartet jeder Block mindestens · frage  je Suche
      laden     so lange darf beim Laden des Modells gar nichts vorangehen (jede Meldung zählt neu; der Download selbst hat keine Grenze)
      neustart  dasselbe beim Neustart aus dem Vorrat des Geräts */

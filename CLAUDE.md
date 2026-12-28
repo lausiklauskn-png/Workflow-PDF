@@ -22,7 +22,7 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
-## ⏱ Suche nach Bedeutung wartet nie endlos (1.2.20, 2026-12-26)
+## ⏱ Suche nach Bedeutung wartet nie endlos (1.2.21, wartet auf die Bauregel)
 
 Modul 03 hat keine Frist: Verstummt sein Rechenteil (Worker, vermutlich nach dem Standby), meldet es weiter „bereit“ und antwortet nie. Einordnen und Suche standen dann für immer.
 - **Wächter** (`rechnen`, `BD.wachFrist`, Werte in `BD.FRIST`): je Block mindestens 40 s, sonst das Zehnfache des auf dem Gerät Gemessenen, höchstens 20 s je Abschnitt; je Suche 30 s, dazu die Frist eines gerade laufenden Blocks. Gezählt
@@ -32,14 +32,20 @@ Modul 03 hat keine Frist: Verstummt sein Rechenteil (Worker, vermutlich nach dem
   Neu gestartet wird nur aus dem Vorrat des Geräts, nie ungefragt aus dem Netz.
 - **Danach** (`modellTot`): Zustand `fehler`, Satz mit „↻ Erneut versuchen“ in der Leiste und unter den Worttreffern. Nie „bereit“. Rechnet das Modell sonst noch, wird nur das eine Dokument ausgelassen (`BED.gescheitert`, gezählt in der Leiste).
 - **„Bereit“ nur mit Zahl:** ist nichts eingeordnet, sagen Leiste und Suche genau das (`[data-bed-leer]`).
-- **Kennung des Modells** hinten im Fingerabdruck (`signatur(st, modell)`, `n-hash@modell@384`). ⚠ Das Modell von vor 1.2.20 (`MODELL_ALT`) trägt **keine**: der heutige Bestand gilt weiter. Anderes Modell → alles einmal neu, mit Satz in der
+- **Kennung des Modells** hinten im Fingerabdruck (`signatur(st, modell)`, `n-hash@modell@384`). ⚠ Das Modell von vor 1.2.21 (`MODELL_ALT`) trägt **keine**: der heutige Bestand gilt weiter. Anderes Modell → alles einmal neu, mit Satz in der
   Leiste. `netz.js` nimmt nur Vektoren des geladenen Modells.
 - **Speicher voll oder hängt** (`vekSichern`, `BED.speicherVoll`): Hinweis, weiter im Arbeitsspeicher, bis zum nächsten eigenen Tipp kein weiteres Schreiben. Hängt schon das Lesen, wird nichts überschrieben. Auch Seitentext, der sich nicht
   speichern lässt, zählt für die Suche.
-- **stand.js:** fehlende `fields`/`pages` sind kein Schaden (`ohneLuecken`, Seiten beim Öffnen aus der PDF). Unpassender `briefkopf`, `termine`, `uebersetzung` liegt unter `d.beiseite`, wird beim Einlesen gesagt und mitgeprüft.
+- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `sprache-texte.js?v=70` (10 neue Sätze je EN/RU/AR). Probe `tests/suche-frist.mjs` (in `npm test`, 54 grün; L mit dem echten Modul 03) ·
+  Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (29 Fälle). ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+
+## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
+
+- **stand.js:** Fehlende `fields`/`pages` sind kein Schaden (`ohneLuecken` in app.js: keine Felder, die Seiten nimmt das Öffnen aus der PDF). `briefkopf`, `termine`, `uebersetzung` in unbekannter Form fallen nicht mehr still weg: sie liegen
+  unter `d.beiseite`, werden beim Einlesen genannt und von der Prüfung mitgelesen. Der Briefkopf wird aus dem Seitentext neu gelesen.
 - **Haftung:** `impressum.html` `#haftung` beginnt mit einem Absatz zur privaten und geschäftlichen Nutzung (`#haftung-nutzung`, dazu EN/RU/AR, nicht von Muttersprachlern geprüft).
-- Version **1.2.20**, Cache **v137**, `app.js?v=98`, `bedeutung.js?v=3`, `netz.js?v=3`, `stand.js?v=2`, `sprache-texte.js?v=69` (12 neue Sätze je EN/RU/AR). Probe `tests/suche-frist.mjs` (in `npm test`, 61 grün; L mit dem echten Modul 03) ·
-  Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (33 Fälle). ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+- Version **1.2.20**, Cache **v137**, `app.js?v=98`, `stand.js?v=2`, `sprache-texte.js?v=69` (2 neue Sätze je EN/RU/AR). Probe `tests/arbeitsstand-pruefung.mjs` Teil J (jetzt 66 grün) und `tests/schieber.mjs`, je mit Gegenprobe.
+  ⚠ Am Tablet nicht gemessen.
 
 ## 🛡 Arbeitsstände von außen werden ganz geprüft (1.2.19, 2026-12-26)
 

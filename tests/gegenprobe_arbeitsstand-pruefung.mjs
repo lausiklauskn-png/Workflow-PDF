@@ -43,6 +43,10 @@ const FAELLE = [
   { name: 'die alte unbrauchbare Kennung bleibt', datei: A, a: "if (n.id !== d.id) { await DB.del('docs', d.id); await DB.del('files', d.id); }", e: '', trifft: /H: .*(unbrauchbarer Kennung|holt alle zurück)/ },
   { name: 'die HTML-Ausgabe glaubt der Lage', datei: 'assets/html-export.js', a: 'const z = v => Number(v) || 0,', e: 'const z = v => v,', trifft: /HTML-Ausgabe/ },
   { name: 'die HTML-Ausgabe glaubt der Unterschrift', datei: 'assets/html-export.js', a: 'base64,[A-Za-z0-9+/=]+$/', e: 'base64,/', trifft: /HTML-Ausgabe/ },
+  { name: 'fehlende Listen gelten als Schaden', datei: D, a: '[d.pages, d.fields].some(l => l != null && !(', e: '[d.pages, d.fields].some(l => !(', trifft: /J: Dokumente ohne/ },
+  { name: 'fehlende Seiten bleiben leer', datei: A, a: 'ohneLuecken(d, info);\n    const seiten', e: 'ohneLuecken(d);\n    const seiten', auch: [['if (d) ohneLuecken(d, info);', 'if (d) ohneLuecken(d);']], trifft: /J: … und lassen sich öffnen/ },
+  { name: 'Unpassendes verschwindet wieder', datei: D, a: 'd.beiseite = Object.assign(', e: 'Object.assign(', trifft: /J: unpassende/ },
+  { name: 'das Beiseitelegen wird nicht gesagt', datei: A, a: 'if (beiseite.length) _beiseite.add(d);', e: '', trifft: /J: … es wird gesagt/ },
   { name: 'ein Teil verliert die Herkunft', datei: A, a: 'if (kamVonAussen(d)) nd.vonAussen = true;', e: '', trifft: /I: / },
 ];
 const paare = f => [[f.a, f.e], ...(f.auch || [])];
