@@ -24,7 +24,7 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 
 ## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)
 
-⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`** (main `35486fbb`; dieselbe in Mein-Rezeptbuch `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`). Anlass: Verstummte der Rechenteil des Sprachmodells (Worker), warteten Einordnen und Suche für immer, und
+⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`** (main `35486fbb`, Prüfablauf (a)–(f) in § 7; dieselbe in Mein-Rezeptbuch `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`). Anlass: Verstummte der Rechenteil des Sprachmodells (Worker), warteten Einordnen und Suche für immer, und
 die App zeigte weiter „bereit“.
 - **Modul 03** byte-gleich aus Sage, mit eigenen Fristen in Wachzeit, `reload()`, `getModelInfo()` und Fehler-Codes. ⚠ **Die App startet nie selbst einen Rechenteil**: sie stellt die Fristen ein (`fristen`, `BD.FRIST`: 20 s je Abschnitt; ist das Gerät
   gemessen, das Zehnfache davon; mindestens 20 s je Aufruf, dann 5 s Nachfrage). Das Modul beendet den stummen und lädt beim nächsten Aufruf frisch, nur vom Gerät.
@@ -39,8 +39,8 @@ die App zeigte weiter „bereit“.
 - **Scheitert nur ein Dokument**, wird es ausgelassen und gezählt (`BED.gescheitert`), mit „Erneut versuchen“. **Speicher voll oder hängt** (`vekSichern`): Hinweis, weiter im Arbeitsspeicher. Auch Seitentext, der sich nicht speichern lässt, zählt.
 - **Abweichung von der Regel, benannt:** Der Fingerabdruck bleibt der bisherige (FNV-1a je Dokument, nicht SHA-256 je Eintrag), sonst würde der ganze Bestand neu gerechnet. Kein Riegel für eine fremd angelegte Datenbank ohne Tabelle: unsere
   Vektoren liegen in der Datenbank der App selbst.
-- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`. Probe `tests/suche-frist.mjs` (in `npm test`, 81 grün; echtes Modul 03, gestellt ist die Bibliothek
-  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (41 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`. Probe `tests/suche-frist.mjs` (in `npm test`, 82 grün; echtes Modul 03, gestellt ist die Bibliothek
+  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (42 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
 
 ## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
 
@@ -478,7 +478,7 @@ Ordner **„Eingang“**) oder Tipp auf den Ordner „Eingang“. Keine Dauerauf
   Seite sofort gemerkt → Fortsetzen an der letzten Stelle). Original bleibt; Teile tragen `d.stapelVon`, das Original `d.stapel.teile`
   („↩ Zurückholen“ an der Karte). Ein Stapel = ein Brief → das Dokument selbst wird eingeordnet (`d.stapelGeprueft`). Termine:
   Workflow PDF hat **keinen Kalender** → `d.termine`, sichtbar im Einordnen, im Ergebnis und an der Karte. Lesbare Kopie ab Werk aus,
-  `showDirectoryPicker`, ohne (Android) eine ZIP; Hinweis „nicht verschlüsselt“. Briefkopf am Teil mit `hand: true`.
+  `showDirectoryPicker`, ohne (Android) eine ZIP; Hinweis „gewöhnliche PDF-Dateien, jeder mit Zugriff auf den Ordner kann sie lesen“ (seit 1.2.21, vorher „nicht verschlüsselt“). Briefkopf am Teil mit `hand: true`.
 - Version **1.2.0**, Cache **v117**, `app.js?v=80`, `sprache-texte.js?v=54`. Proben: `tests/herkunft.mjs` (vorn in `npm test`),
   `tests/lesekern.mjs`, `tests/stapel.mjs` (B Ablauf, C Masse 120 Seiten + 31 PDFs; `NUR_TEIL=B|C`) · `node tests/gegenprobe_stapel.mjs`
   (17 Fälle, `NUR_ANKER=1`, `NUR_FALL`).
@@ -895,7 +895,7 @@ fotografieren" (an ein Dokument anhängen). Der alte Aufnahme-Dialog ist weg.
   die Erkennung gewartet und das Fehlende gemeldet; beide Fälle nachgefahren: gefangen.
   **Nach „Text mit ChatGPT“ (2026-09-27):** `scan.mjs` 94 grün (A2: Auftrag, Antwort lesen, Abgleich;
   D: Knopf, Dialog, Übernehmen mit echter Erkennung, Textmaske) · 10 neue Fälle (`KI:`) 10 gefangen.
-  **Nach „Ein Knopf zu ChatGPT“ (2026-09-27, Textlisten-Weg entfernt):** `scan.mjs` 81 grün · Gegenprobe
+  **Nach „Ein Knopf zu ChatGPT“ (2026-09-27, Textlisten-Weg entfernt):** `scan.mjs` 82 grün · Gegenprobe
   `BILD:` erst **6 gefangen · 1 durchgerutscht** — „Ergebnis landet am Ende statt dahinter“ war blind, weil es
   nur EINE Seite gab (Ende = dahinter). Jetzt steht eine zweite Seite dahinter; danach **7 gefangen · 0 durch**.
 - ⚠ **Nicht gemessen:** echte Handy-Kamera, Modell auf dem Tablet (Zeit, Speicher),

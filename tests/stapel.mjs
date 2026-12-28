@@ -198,7 +198,9 @@ try {
     await page.check('[data-stapel-kopie]');
     await page.click('[data-stapel-kopie-ordner]');
     await page.waitForSelector('[data-stapel-kopie-ordnername]');
-    ok('Hinweis „nicht verschlüsselt“ steht bei der Kopie', await page.evaluate(() => /nicht verschlüsselt/.test(document.querySelector('[data-stapel-kopie-hinweis]').textContent)));
+    const hinweis = await page.evaluate(() => document.querySelector('[data-stapel-kopie-hinweis]').textContent.trim());
+    ok('bei der Kopie steht: gewöhnliche PDF-Dateien, lesbar für jeden mit Zugriff auf den Ordner', /gewöhnliche PDF-Dateien\. Jeder mit Zugriff auf den Ordner kann sie lesen/.test(hinweis) && !/verschlüsselt/.test(hinweis), hinweis);
+    ok('dieser Hinweis ist in allen drei Sprachen übersetzt', fs.readFileSync(path.join(WURZEL, 'assets/sprache-texte.js'), 'utf8').split(JSON.stringify(hinweis) + ': "').length === 4);
     await page.selectOption('[data-feld="ordner"][data-i="0"]', { label: 'Eingang' }).catch(() => {});
     for (const i of [1, 2, 3, 4, 5]) await page.click(`[data-brief-stimmt="${i}"]`);
     ok('„Ablegen (5)“ nach fünf „Stimmt“', await page.evaluate(() => /Ablegen \(5\)/.test(document.querySelector('[data-stapel-ablegen]').textContent) && !document.querySelector('[data-stapel-ablegen]').disabled));

@@ -33,6 +33,7 @@ const FAELLE = [
   { name: 'die Suche sagt nach der Frist nichts', teil: 'F', datei: A, a: 'BED.ergebnis = { frage: q, dauert: true };', e: '', trifft: /spätestens nach der Suchfrist|langsam/ },
   { name: 'das späte Ergebnis ersetzt die Meldung nicht', teil: 'F', datei: A, a: "await lauf; da = true; if (String(S.suche || '').trim() !== q) return; BED.ergebnis = e;", e: "await lauf; da = true; if (String(S.suche || '').trim() !== q) return; if (!BED.ergebnis || !BED.ergebnis.dauert) BED.ergebnis = e;", trifft: /langsam/ },
   { name: 'das Modell wird ungefragt geladen', teil: 'G', datei: A, a: "      if (!await modellDa()) throw modellFehlt();\n      BED.modellLaedt", e: '      BED.modellLaedt', trifft: /G: / },
+  { name: 'die Kopie des eigenen Servers auf dem Gerät wird übergangen', teil: 'G', datei: 'vendor/sbkim/03_embedding.js', a: ' || await completeCopy(roots[i])', e: '', trifft: /Kopie auf dem Gerät genommen/ },
   { name: 'nach „Nicht laden“ wird trotzdem geladen', teil: 'G', datei: A, a: 'if (!ja && !da) return; ', e: '', trifft: /nichts geht hinaus/ },
   { name: 'Vektoren eines anderen Modells zählen weiter', teil: 'H', datei: A, a: 'if (k.sig && BD.modellVon(k.sig) !== BED.modell) { BED.neuesModell = true; continue; }', e: '', auch: [['BD.signatur(st, BED.modell)', 'BD.signatur(st)']], trifft: /H: andere Prüfsumme/ },
   { name: 'der Modellwechsel wird verschwiegen', teil: 'H', datei: A, a: '(offen && BED.neuesModell ?', e: '(false ?', trifft: /H: andere Prüfsumme/ },
