@@ -527,7 +527,8 @@
      soll nichts laden. Alles Weitere kann Modul 03 (Sage 13f6fa28) selbst: Es sucht jede Kopie auf dem Gerät, und wer während eines bestätigten Downloads kommt, wartet darauf. */
   function modellSchuetzen(E) {
     if (!E || E.__wfpNurGeraet) return; const init = E.init, reload = E.reload; let nur = null;   // null: noch niemand hat etwas gesagt
-    E.init = o => { if (!o || typeof o.nurVomGeraet !== 'boolean') o = Object.assign({}, o, { nurVomGeraet: true }); nur = o.nurVomGeraet; return init.call(E, o); };
+    E.init = o => { if (!o || typeof o.nurVomGeraet !== 'boolean') o = Object.assign({}, o, { nurVomGeraet: true }); nur = o.nurVomGeraet; const p = init.call(E, o);
+      if (nur === false) Promise.resolve(p).catch(() => { if (nur === false) nur = null; }); return p; };   // Scheitert das bestätigte Laden, ist das Ja verbraucht: reload() holt nichts mehr
     if (reload) E.reload = () => (nur === null ? E.init() : reload.call(E));
     for (const n of ['embedQuery', 'embedPassage', 'embedQueryBatch', 'embedPassageBatch', 'embedContentVector', 'embedSnippets']) { const f = E[n]; if (typeof f === 'function') E[n] = async (...a) => { if (nur !== true) await E.init(); return f.apply(E, a); }; }
     E.__wfpNurGeraet = true;
@@ -548,10 +549,11 @@
   const verstummt = e => !!e && (e.stumm || e.code === 'zeitueberschreitung' || e.code === 'rechenteil_ausgefallen');
   // Beim Öffnen lädt nur, was gespeichert ist (Bauregel § 5); das Modell erst, wenn gerechnet wird. Nie ungefragt aus dem Netz.
   const netzAn = () => { try { return !!JSON.parse(localStorage.getItem('wfpdf_netz_v1') || '{}').an; } catch (_) { return false; } };   // „Im Netz antworten“ vergleicht jederzeit: dann lädt es wie bisher beim Öffnen
-  let _modellLauf = null;
+  let _modellLauf = null, _mitJa = null;   // _mitJa: läuft gerade ein Download, dem der Nutzer zugestimmt hat? Wer rechnen will, wartet darauf, statt „liegt nicht auf dem Gerät“ zu melden
   function modellBereit() {
     if (window.SbkimEmbedding.isReady()) return Promise.resolve();
     return _modellLauf || (_modellLauf = (async () => {
+      if (_mitJa) { await _mitJa.catch(() => {}); if (window.SbkimEmbedding.isReady()) return; }
       await quelleSetzen(false);
       BED.modellLaedt = true; bedeutungZeichnen(); await modellInit();
     })().finally(() => { _modellLauf = null; BED.modellLaedt = false; bedeutungZeichnen(); }));
@@ -725,11 +727,12 @@
       window.addEventListener('sbkim:embedding-progress', _bedFort);
     }
     const lauf = BED._lauf = (async () => {
-      const neu = BED.modellTot; await modulLaden();
+      const neu = BED.modellTot, laden = neu || einordnen || netzAn();
       /* Beim Öffnen reicht, was gespeichert ist; geladen wird das Modell beim ersten Rechnen (modellBereit). Den alten Rechenteil
          verwirft reload(): mit Zustimmung (nur so lädt Modul 03 nach einem Ausfall herunter) oder wenn er noch hängt. */
-      const laden = neu || einordnen || netzAn(); if (laden) await quelleSetzen(erlaubt);
-      if (laden) await modellInit(erlaubt, neu && (erlaubt || BED.haengt));
+      const holen = (async () => { await modulLaden(); if (!laden) return; await quelleSetzen(erlaubt); await modellInit(erlaubt, neu && (erlaubt || BED.haengt)); })();
+      if (laden && erlaubt) { _mitJa = holen; holen.catch(() => {}).then(() => { if (_mitJa === holen) _mitJa = null; }); }
+      await holen;
       if (BED._lauf !== lauf) return;
       if (!BED.msStueck && EINST.bedMsStueck) { BED.msStueck = EINST.bedMsStueck; BED.gemessen = 32; }
       BED.modellTot = false; BED.speicherVoll = false; BED.gescheitert.clear(); BED.modell = BD.kennung(window.SbkimEmbedding); BED.dim = BD.laenge(window.SbkimEmbedding);

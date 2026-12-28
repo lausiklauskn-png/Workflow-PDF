@@ -31,6 +31,8 @@ und Fortschritt, die in diesen Abläufen vorkommen; Mycel und Siegel nur per CSS
   hinausgeht, was ersetzt oder gelöscht wird, was etwas kostet.
 - ⚠ Einstellungen, Sicherung und Sprachwahl nicht auf `fenster` stellen: Die Pro-Hülle baut sie selbst um. Die übrigen Fenster (Teilen, Ausgeben, Prüfbericht …) sind noch die alten.
 - **Mycel und Siegel:** Die Module setzen dunkle Farben am Element. Das CSS stellt erst alles auf Tinte auf Weiß und gibt dann Meldungen ihre Farbe zurück. Neues aus Sage bleibt so lesbar; Lampen behalten ihre Farbe.
+- **Aus der Prüfung von 1.2.25:** Scheitert ein bestätigter Download, ist das Ja verbraucht (`modellSchuetzen`): Ein nacktes `reload()` holt nichts mehr. `WFP.modellBereit()` wartet auf einen laufenden
+  bestätigten Download (`_mitJa`), statt „liegt nicht auf dem Gerät“ zu melden; sonst blieb „Im Netz antworten“ aus.
 - Nebenbei: „· 1 S. ·“ in der Dokumentliste war auf EN/RU/AR nie übersetzt.
 - Version **1.2.26**, Cache **v143**, `app.js?v=104`, `style.css?v=55`, `sprache-texte.js?v=74` (2 neue Sätze je EN/RU/AR). Probe `tests/aussehen.mjs` (56, in `npm test`: 360 und 1333 px, vier Sprachen,
   Schrift 130 %, Kontrast, Tippflächen, nichts verdeckt) · Gegenprobe `node tests/gegenprobe_aussehen.mjs` (11 Fälle). ⚠ Am Tablet nicht gemessen; Mycel und Siegel sprechen nur DE und EN.
@@ -47,7 +49,7 @@ Byte-gleich übernommen: 01, 02, 03, 04, 15, 16b, 23, 23-UI; 05, 05b, 07, 16 war
 - **Kennung:** Eine gesunde bleibt Byte für Byte, geprüft gegen die Module aus 1.2.23 (`tests/stand-1.2.23/`, nie ändern). Passt die Visitenkarte nicht zum Schlüssel (alter Wettlauf zweier Fenster),
   unterschreibt Modul 02 sie neu; der Schlüssel bleibt. Dokumente liegen in einer anderen Datenbank und werden nicht berührt.
 - Version **1.2.25**, Cache **v142**, `app.js?v=103`, `netz.js?v=5`, `sbkim-init.js?v=7`, `03_embedding.js?v=6`, `04_match.js?v=4`, `sprache-texte.js?v=73` (2 neue Sätze je EN/RU/AR).
-  Proben `tests/kennung.mjs` (10, in `npm test`), `suche-frist.mjs` Teil O (51), `netz.mjs` A8 · Gegenproben `gegenprobe_kennung.mjs` (5), `gegenprobe_suche-frist.mjs` (74), `gegenprobe_netz.mjs` (27).
+  Proben `tests/kennung.mjs` (10, in `npm test`), `suche-frist.mjs` Teil O (55), `netz.mjs` A8 · Gegenproben `gegenprobe_kennung.mjs` (5), `gegenprobe_suche-frist.mjs` (76), `gegenprobe_netz.mjs` (27).
   ⚠ Echtes Relais, echtes Sprachmodell und Tablet nicht gemessen.
 
 ## 🧾 Eine Seite, die sich nicht zeichnen lässt (1.2.24, 2026-12-28)
