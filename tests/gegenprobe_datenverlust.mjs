@@ -58,7 +58,7 @@ const FAELLE = [
   { name: 'HINTERGRUND: die Erkennung schreibt ihren ganzen Stand zurück', datei: A, probe: DH, trifft: /aus der Bibliothek: Name und Eintrag/,
     ersetzen: [["if (S.doc !== d) await WFP.dokSetzen(S, DB, ids[k], erkanntesEintragen(vorher, d));", "if (S.doc !== d) await DB.put('docs', d);"]] },
   { name: 'HINTERGRUND: alte ungeprüfte Vorschläge bleiben stehen', datei: A, probe: DH, trifft: /alter ungeprüfter Vorschlag wird ersetzt/,
-    ersetzen: [['x.fields = x.fields.filter(f => f.geprueft || !alt.has(f.id) || stand.has(f.id));', '']] },
+    ersetzen: [['x.fields = (x.fields || []).filter(f => f.geprueft || !alt.has(f.id) || stand.has(f.id));', '']] },
   { name: 'HINTERGRUND: der Stapel schreibt den Brief mit altem Stand zurück', datei: ST, probe: DH, trifft: /Stapel, ein Brief/,
     ersetzen: [['d = await WFP.dokSetzen(N.S, N.DB, p.d.id, x => { Object.assign(x, { name: c.titel || x.name, folderId, briefkopf: bk, termine, stapelGeprueft: zeit, updatedAt: zeit }); });', "d = N.S.docs.find(x => x.id === p.d.id); Object.assign(d, { name: c.titel || d.name, folderId, briefkopf: bk, termine, stapelGeprueft: zeit, updatedAt: zeit }); await N.DB.put('docs', d);"]] },
   { name: 'HINTERGRUND: der Stapel schreibt das Original mit altem Stand zurück', datei: ST, probe: DH, trifft: /Stapel, mehrere Briefe/,

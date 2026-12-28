@@ -8,6 +8,8 @@
    G  Während der Prüfung kommt unter derselben Kennung ein anderes Dokument: der alte Befund trifft es nicht
    H  Beschädigte Angaben: Einlesen bringt sie in Form, ohne Text zu verlieren; ein schon gespeichertes beschädigtes Dokument nimmt die Bibliothek nicht mit und lässt sich reparieren
    I  Ein Teil eines fremden Dokuments gilt selbst als fremd (der Zuschnitt auch, hier nicht gemessen)
+   J  Fehlende Felder oder Seiten sind kein Schaden (1.2.20); was nicht passt (Briefkopf, Termine, Übersetzung), bleibt am Dokument und wird gesagt
+   K  Ein ungeöffnetes Dokument ohne Seiten oder Felder: keine Ausgabe verliert Einträge, „Felder erkennen“ geht; was nicht auszugeben ist, wird gesagt
    Gegenprobe: node tests/gegenprobe_arbeitsstand-pruefung.mjs */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -159,7 +161,47 @@ try {
   const i1 = await herein('i1', await pdf(45), {}); const teile = await page.evaluate(async i => { const w = window.__wfpdf, d = w.S.docs.find(x => x.id === i); return (await w.teileAnlegen(d, window.WFP.Uebersetzung.teilPlan(5e5, 45, 23))).map(t => [t.quelle, t.vonAussen]); }, i1);
   ok('I: ein Teil eines fremden Dokuments gilt als von außen', Array.isArray(teile) && teile.length > 1 && teile.every(t => t[0] === 'teil' && t[1] === true), teile);
 
-  ok('die neuen Sätze stehen in EN, RU und AR', await page.evaluate(() => ['en', 'ru', 'ar'].every(l => { const k = Object.keys(window.WFP.SPRACH_TEXTE[l]); return ['Dieses Dokument ist eine Übersetzung. Der Originaltext', '⚠️ Diese Dokumente sind beschädigt', 'Reparieren', 'PDF sichern', '„<n>{}</n>“ wird aus diesem', '✓ Dokument repariert', 'Das Dokument ließ sich nicht reparieren', 'Zu diesem Dokument liegt keine', 'Die Datei ist beschädigt'].every(s => k.some(x => x.startsWith(s))); })));
+  /* J */
+  const zwei = await pdf(2); await page.evaluate(async ([b, basis]) => { const D = window.WFP.DB; for (const [n, weg] of [['j1', ['fields']], ['j2', ['pages']], ['j3', ['fields', 'pages']]]) { const k = Object.assign({}, basis, { id: n, name: n }); for (const w of weg) delete k[w]; await D.putFile(n, new Uint8Array(b)); await D.put('docs', k); } }, [zwei, JSON.parse(Buffer.from(stand('j', zwei)).toString()).doc]); await neuLaden();
+  ok('J: Dokumente ohne Felder oder Seitenangaben sind nicht „beschädigt“, ihre Karten sind da', await page.evaluate(() => ['j1', 'j2', 'j3'].every(i => document.querySelector(`.dok[data-id="${i}"]`))) && (await namen()).join() === 'Leeres Feld', await namen());
+  /* der Zustand vor dem Nachtragen im Hintergrund: Seiten fehlen in der Datenbank und in der Liste */
+  const leer = id => page.evaluate(async i => { const D = window.WFP.DB, d = await D.get('docs', i); delete d.pages; await D.put('docs', d); window.__wfpdf.S.docs.find(x => x.id === i).pages = []; }, id);
+  await page.waitForTimeout(600); await leer('j3');
+  await oeffne('j3').catch(() => {}); ok('J: … und lassen sich öffnen, mit den Seiten aus der PDF', await page.evaluate(() => document.querySelectorAll('.seite').length) === 2); await zu();
+  const roh = { briefkopf: { absender: 'Stadt Musterstadt' }, termine: { am: '03.09.2026' }, uebersetzung: 'von Hand' }, j4 = await herein('j4', gut, roh), dj = await dok(j4), dlgJ = await page.evaluate(() => (document.querySelector('.dlg') || {}).textContent || ''); await zu();
+  ok('J: unpassende Angaben zu Briefkopf, Terminen, Übersetzung bleiben am Dokument', dj && !!dj.beiseite && JSON.stringify(Object.entries(dj.beiseite).sort()) === JSON.stringify(Object.entries(roh).sort()) && !dj.termine && !dj.uebersetzung, dj);
+  ok('J: … es wird gesagt, mit dem Namen', /unbekannte Form/.test(dlgJ) && dlgJ.includes('Stand j4'), dlgJ);
+  const j5 = await herein('j5', gut, { termine: { notiz: BEFEHL } }); await zu(); await pruefe(j5); ok('J: … und die Prüfung liest es mit', arten(await befund(j5)).includes('KI-ANWEISUNG'), await befund(j5));
+  const gutAngaben = { termine: [{ datum: '2026-09-03', titel: 'Frist', zitat: 'bis' }], briefkopf: { thema: { wert: 'Wohnen' } } }, j6 = await herein('j6', gut, gutAngaben), d6 = await dok(j6);
+  ok('J: passende Angaben bleiben, wo sie sind, ohne Hinweis', !d6.beiseite && JSON.stringify(d6.termine) === JSON.stringify(gutAngaben.termine) && d6.briefkopf.thema.wert === 'Wohnen' && !(await page.$('.dlg')), d6);
+
+  const j7 = await herein('j7', gut, { briefkopf: { absender: 'Neu' }, beiseite: { briefkopf: { absender: 'Alt' } } }), d7 = await dok(j7); await zu();
+  ok('J: kommt dieselbe Angabe ein zweites Mal unpassend, bleiben beide', d7.beiseite.briefkopf.absender === 'Alt' && d7.beiseite['briefkopf (2)'] && d7.beiseite['briefkopf (2)'].absender === 'Neu', d7.beiseite);
+  ok('J: … dasselbe noch einmal zählt nicht doppelt, und mehr als fünf werden es nicht', await page.evaluate(() => { const o = d => window.WFP.Stand.ordnen(d, { typen: ['text'], uid: () => 'x', jetzt: () => '2026-01-01T00:00:00Z' }).d; let d = { id: 'a', name: 'x', fields: [], pages: [] }; const gibt = v => { d = o(Object.assign(d, { termine: v })); }; gibt({ n: 1 }); gibt({ n: 1 }); if (Object.keys(d.beiseite).length !== 1) return false; for (let i = 2; i < 9; i++) gibt({ n: i }); return Object.keys(d.beiseite).length === 5 && d.beiseite.termine.n === 1 && d.beiseite['termine (5)'].n === 8; }));
+
+  /* K: das Dokument liegt so in der Datenbank wie von einer anderen Ablage; ohne = welche Angaben fehlen. */
+  const text = b => page.evaluate(async b => { const p = await pdfjsLib.getDocument({ data: new Uint8Array(b) }).promise; let t = ''; for (let i = 1; i <= p.numPages; i++) { t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(' ') + ' | '; for (const a of await (await p.getPage(i)).getAnnotations()) if (a.fieldValue) t += a.fieldValue + ' | '; } return t; }, b);
+  const ablegen = (id, bytes, mehr, ohne) => page.evaluate(async ([i, b, basis, ohne]) => { const D = window.WFP.DB, k = Object.assign({}, basis, { id: i, name: i }); for (const w of ohne) delete k[w]; await D.putFile(i, new Uint8Array(b)); await D.put('docs', k); }, [id, bytes, JSON.parse(Buffer.from(stand(id, bytes, mehr)).toString()).doc, ohne]);
+  const bisListe = async (id, feld, n) => { for (let i = 0; i < 80 && ((await dok(id))[feld] || []).length < n; i++) await page.waitForTimeout(100); };
+  await page.evaluate(() => window.WFP.DB.put('folders', { id: 'ko', name: 'Ordner K', createdAt: '2026-01-01T00:00:00Z' }));
+  const eintrag = { folderId: 'ko', fields: [feld('Name', 'Erfundener Eintrag'), Object.assign(feld('Ort', 'Musterstadt zwei'), { page: 1 })] };
+  await ablegen('k1o', zwei, eintrag, ['pages']); await neuLaden();
+  await bisListe('k1o', 'pages', 2); await page.waitForFunction(() => /2 Seiten/.test(document.querySelector('.dok[data-id="k1o"] .dok-meta').textContent), null, { timeout: 5000 }).catch(() => {});
+  ok('K: fehlende Seiten werden im Hintergrund nachgetragen, die Karte zeigt sie', ((await dok('k1o')).pages || []).length === 2 && /2 Seiten/.test(await page.evaluate(() => document.querySelector('.dok[data-id="k1o"] .dok-meta').textContent)), await dok('k1o'));
+  for (const m of ['fest', 'ausfuellbar']) { await leer('k1o'); const b = await page.evaluate(async m => { const w = window.__wfpdf, d = w.S.docs.find(x => x.id === 'k1o'); return Array.from((await window.WFP.ausgabeOhneOriginal(d, await window.WFP.DB.getFile('k1o'), m)).bytes); }, m), t = await text(b); ok('K: Ausgabe „' + m + '“ eines ungeöffneten Dokuments: alle Einträge stehen darin', t.includes('Erfundener Eintrag') && t.includes('Musterstadt zwei'), t); }
+  await leer('k1o'); await page.evaluate(() => window.__wfpdf.dlg.ordnerAusgabe({ id: 'ko', name: 'Ordner K' })); const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }).catch(() => null), page.click('.dlg [data-weg="eins"]')]); const to = dl ? await text(Array.from(fs.readFileSync(await dl.path()))) : 'kein Download';
+  ok('K: Ordner ausgeben, „Zu einem PDF“: alle Einträge stehen darin', to.includes('Erfundener Eintrag') && to.includes('Musterstadt zwei'), to); await zu();
+  await leer('k1o'); const tl = await page.evaluate(async () => { let f = null; navigator.canShare = () => true; navigator.share = async x => { f = x.files[0]; }; await window.__wfpdf.dlg.teilenDocs(['k1o']); for (let i = 0; i < 40 && !f; i++) { const b = document.querySelector('.dlg [data-jetzt], .dlg .knopf.rot, .dlg .knopf.primaer'); if (b) b.click(); await new Promise(r => setTimeout(r, 100)); } return f && Array.from(new Uint8Array(await f.arrayBuffer())); }), tt = tl ? await text(tl) : 'nichts geteilt';
+  ok('K: Teilen: alle Einträge stehen darin', tt.includes('Erfundener Eintrag') && tt.includes('Musterstadt zwei'), tt); await zu();
+  const kaputt = await page.evaluate(async () => { const m = {}, d = { id: 'kx', name: 'Unlesbar', pages: [], fields: [{ id: 'f', type: 'text', page: 0, x: 1, y: 1, w: 9, h: 3, label: '', value: 'Eintrag' }] }; try { await window.WFP.ausgabeOhneOriginal(d, new TextEncoder().encode('%PDF-1.4 kaputt'), 'fest'); m.ok = true; } catch (e) { m.fehler = e.message; } return m; });
+  ok('K: lassen sich die Seiten nicht lesen, bricht die Ausgabe mit klarer Meldung ab', /Die Seiten von „Unlesbar“ ließen sich nicht lesen/.test(kaputt.fehler || ''), kaputt);
+  const daneben = await page.evaluate(async b => (await window.WFP.Export.exportieren({ pages: [{ w: 595, h: 842, t: [1, 0, 0, -1, 0, 842] }], fields: [0, 7, 8].map((p, i) => ({ id: 'f' + i, type: 'text', page: p, x: 5, y: 5, w: 40, h: 3, label: '', value: i === 2 ? '' : 'Eintrag ' + i })) }, new Uint8Array(b), 'fest')).hinweise, gut);
+  ok('K: ein Eintrag auf einer Seite, die es nicht gibt, wird als fehlend gezählt', daneben.some(x => /1 Eintrag fehlt in der Ausgabe/.test(x)), daneben);
+  await ablegen('k2o', await page.evaluate(async () => { const L = PDFLib, d = await L.PDFDocument.create(), p = d.addPage([595, 842]), f = await d.embedFont(L.StandardFonts.Helvetica); p.drawText('Vorname:', { x: 60, y: 700, size: 12, font: f }); p.drawLine({ start: { x: 130, y: 698 }, end: { x: 400, y: 698 }, thickness: 1 }); return Array.from(await d.save()); }), {}, ['fields', 'pages']); await neuLaden();
+  await page.evaluate(async () => { const D = window.WFP.DB, d = await D.get('docs', 'k2o'); delete d.fields; delete d.pages; await D.put('docs', d); await window.__wfpdf.dlg.erkennenDialog(['k2o']); }); await page.click('.dlg [data-off]'); await bisListe('k2o', 'fields', 1); const k2 = await dok('k2o');
+  ok('K: „Felder erkennen“ an einem ungeöffneten Dokument ohne Felder und Seiten: Vorschläge sind gespeichert', (k2.fields || []).length > 0 && (k2.pages || []).length === 1 && !(await page.evaluate(() => /Hinweise zur Erkennung/.test((document.querySelector('.dlg') || {}).textContent || ''))), k2); await zu();
+
+  ok('die neuen Sätze stehen in EN, RU und AR', await page.evaluate(() => ['en', 'ru', 'ar'].every(l => { const k = Object.keys(window.WFP.SPRACH_TEXTE[l]); return ['Dieses Dokument ist eine Übersetzung. Der Originaltext', '⚠️ Diese Dokumente sind beschädigt', 'Reparieren', 'PDF sichern', '„<n>{}</n>“ wird aus diesem', '✓ Dokument repariert', 'Das Dokument ließ sich nicht reparieren', 'Zu diesem Dokument liegt keine', 'Die Datei ist beschädigt', 'Eingelesen, mit', 'Angaben zu Briefkopf'].every(s => k.some(x => x.startsWith(s))); })));
   ok('keine Skriptfehler', !fehler.length, fehler);
 } catch (e) { ok('die Probe läuft durch', false, String(e).slice(0, 500)); }
 await browser.close(); srv.close();
