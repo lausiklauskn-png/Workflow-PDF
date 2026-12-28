@@ -157,7 +157,7 @@ await teil('F', async () => {
 await teil('G', async () => {
   const page = await seite({ nichtImVorrat: true, immerStumm: true }); await einlesen(page, 'Brief', BRIEF); await an(page); const f = await zustand(page, 'fehler'), l = await lage(page);
   ok('G: liegt das Modell nicht auf dem Gerät, wird es nicht ungefragt geladen', f && l.laden === 1, l); ok('G: … die Meldung sagt es', /nicht mehr auf dem Gerät/.test(l.leiste), l.leiste);
-  await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); await page.click('.dlg button:text("Nicht laden")', { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(600); ok('G: … „Nicht laden“: nichts geht hinaus, die Meldung bleibt', z.laden === 1 && (await lage(page)).zustand === 'fehler', await lage(page));
+  const vorherZ = await page.evaluate(() => window.__zustaende.length); await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); await page.click('.dlg button:text("Nicht laden")', { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(600); ok('G: … „Nicht laden“: nichts geht hinaus, die Meldung bleibt durchgehend stehen', z.laden === 1 && await page.evaluate(() => window.__zustaende.length) === vorherZ && (await lage(page)).zustand === 'fehler', await lage(page));
   st = {}; await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); await page.click('.dlg button:text("Neu laden")', { timeout: 4000 }).catch(() => {}); ok('G: … „Neu laden“ lädt es', await allesDrin(page) && z.laden === 2, await lage(page));
   // Der Browser hat seinen Vorrat zwischen Öffnen und erster Suche geräumt
   await neuLaden(page); await zustand(page, 'bereit'); await page.evaluate(() => caches.delete('transformers-cache')); await suchen(page, 'Kündigung', '#dokGitter [data-bed-fehler]'); ok('G: verschwindet es nach dem Öffnen, lädt die erste Suche nichts nach, sondern sagt es', z.laden === 0 && /nicht mehr auf dem Gerät/.test(await textVon(page, '#dokGitter [data-bed-fehler]')), [z.laden, await lage(page)]);
@@ -265,7 +265,8 @@ const TRESOR = () => {
     const T = window.__tresor = { zu: localStorage.getItem('probe_zu') || '', auf: [], schreib: 0, sperreBei: null, sperren(a) { T.zu = a; }, entsperren() { T.zu = ''; for (const f of T.auf.splice(0)) f(); } };
     for (const m of ['all', 'keys', 'get', 'put', 'del', 'vektorenWeg', 'putFile', 'getFile']) { const g = D[m]; D[m] = async (...a) => {
       if (T.sperreBei && T.sperreBei(m, a)) { T.sperreBei = null; T.zu = 'wirft'; throw new Error('Datei nicht lesbar (Probe)'); }   // mitten in der Arbeit: zuerst irgendein Fehler
-      if (T.zu === 'wirft') throw new Error('VAULT_RECOVERY_REQUIRED'); while (T.zu) await new Promise(f => T.auf.push(f)); if (m === 'put' && a[0] === 'vektoren') T.schreib++; return g.apply(D, a); }; } }, 1);
+      const zu = () => T.zu && (!T.nur || T.nur === a[0]);
+      if (zu() && T.zu === 'wirft') throw new Error('VAULT_RECOVERY_REQUIRED'); while (zu()) await new Promise(f => T.auf.push(f)); if (m === 'put' && a[0] === 'vektoren') T.schreib++; return g.apply(D, a); }; } }, 1);
 };
 await teil('P', async () => {
   const VOLL = /nimmt das Eingeordnete nicht auf/, WART = /gerade nicht erreichbar/, wartet = page => page.waitForSelector('#bedeutungLeiste [data-bed-wartet]', { timeout: 6000 }).then(() => true, () => false);
@@ -286,9 +287,10 @@ await teil('P', async () => {
     // Seitentext
     await page.evaluate(async i => { await window.WFP.DB.del('texte', i); }, id); await page.evaluate(([a, i]) => { const b = window.__wfpdf.bedeutung.BED; b.vek.get(i).stand = 'alt'; const T = window.__tresor, D = window.WFP.DB, n = window.__gelesen = []; const g = D.getFile; D.getFile = (...x) => { n.push(x[0]); return g(...x); }; window.__wfpdf.suche.TEXTE.delete(i); T.sperren(a); window.__wfpdf.bedeutung.einordnenLauf(new Set([i])); }, [art, id]);
     await page.waitForTimeout(1500); const l5 = await lage(page); await page.evaluate(() => window.__tresor.entsperren()); const f5 = await allesDrin(page); ok('P: Sperre beim Seitentext (' + art + '): kein Fehler, danach gelesen und fertig', f5 && await page.evaluate(i => window.__gelesen.includes(i) && window.__wfpdf.suche.TEXTE.get(i).length > 0, id) && l5.zustand !== 'fehler' && !VOLL.test(l5.leiste), [l5, await lage(page)]);
-    // Während der Sperre abbrechen: hält an, nichts geht verloren
+    // Während der Sperre abbrechen: hält an, nichts geht verloren. Gesperrt ist nur das Fach mit den Vektoren, sonst hielte schon das Lesen des Seitentexts an
+    await page.evaluate(() => { window.__tresor.nur = 'vektoren'; });
     await page.evaluate(a => { const b = window.__wfpdf.bedeutung.BED; b.speicherGelesen = false; b.vek.clear(); window.__tresor.sperren(a); window.__wfpdf.bedeutung.einordnenLauf(null); }, art); await wartet(page); const t = await tippe(page, '#bedeutungLeiste [data-bed-stopp]'), h = await zustand(page, 'bereit', 5000), n = await page.evaluate(() => window.__tresor.schreib);
-    await page.evaluate(() => window.__tresor.entsperren()); await page.waitForTimeout(500); ok('P: „Abbrechen“ während der Sperre (' + art + '): hält an, der gespeicherte Bestand bleibt', t && h && await page.evaluate(() => window.__tresor.schreib) === n && (await page.evaluate(i => window.WFP.DB.get('vektoren', i + '#00000'), id)).st.length > 0, await lage2(page)); await schluss('P ' + art, page);
+    await page.evaluate(() => window.__tresor.entsperren()); await page.waitForTimeout(500); ok('P: „Abbrechen“ während der Sperre (' + art + '): hält an, der gespeicherte Bestand bleibt, und der Speicher gilt nicht als voll', t && h && !VOLL.test((await lage(page)).leiste) && await page.evaluate(() => window.__tresor.schreib) === n && (await page.evaluate(i => window.WFP.DB.get('vektoren', i + '#00000'), id)).st.length > 0, await lage2(page)); await schluss('P ' + art, page);
   }
   // Die Hülle sagt es selbst: dann zählt auch bei der eigenen Datenbank die Sperre
   const page = await seite(); await page.evaluate(() => { const D = window.WFP.DB, p = D.put; window.WFP.speicherFrist = 300; window.WFP.speicherGesperrt = () => !window.__frei; D.put = (f, x) => (f === 'vektoren' && !window.__frei ? new Promise(r => { window.__los = () => r(p.call(D, f, x)); }) : p.call(D, f, x)); });

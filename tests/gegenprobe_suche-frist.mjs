@@ -50,7 +50,7 @@ const FAELLE = [
   { name: 'SPERRE: der Hinweis bleibt stehen', teil: 'P', datei: A, a: '} finally { wartet(0); }', e: '} finally { }', trifft: /nach dem Entsperren von selbst/ },
   { name: 'SPERRE: der Hinweis fehlt', teil: 'P', datei: A, a: "if (BED.wartetAblage && z !== 'aus'", e: "if (false && z !== 'aus'", trifft: /P: Sperre beim/ },
   { name: 'SPERRE: „Abbrechen“ wirkt beim Warten nicht', teil: 'P', datei: A, a: "const bedHalt = () => BED.zustand === 'aus' || BED.stopp;", e: 'const bedHalt = () => false;', trifft: /„Abbrechen“ während der Sperre/ },
-  { name: 'SPERRE: abgebrochen beim Lesen wird trotzdem geschrieben', teil: 'P', datei: A, a: "if (e && e.angehalten) throw e; console.warn('Vektoren lesen', e);", e: "console.warn('Vektoren lesen', e);", trifft: /„Abbrechen“ während der Sperre/ },
+  { name: 'SPERRE: abgebrochen beim Lesen gilt als voller Speicher', teil: 'P', datei: A, a: "if (e && e.angehalten) throw e; console.warn('Vektoren lesen', e);", e: "console.warn('Vektoren lesen', e);", trifft: /„Abbrechen“ während der Sperre/ },
   { name: 'SPERRE: der Seitentext wartet nicht', teil: 'P', datei: A, a: 'await ablage(() => DB.getFile(d.id), 0, bedHaltText)', e: 'await DB.getFile(d.id)', auch: [["r = await ablage(() => DB.get('texte', d.id), 0, bedHaltText);", "r = await DB.get('texte', d.id);"]], trifft: /P: Sperre beim Seitentext \(wirft/ },
   { name: 'SPERRE: ein echter Fehler wird für eine Sperre gehalten', teil: 'P', datei: A, a: 'return !!e && ((!!e.stumm', e: 'return !!e && (fremdeAblage() || (!!e.stumm', trifft: /voller Speicher einer fremden/ },
   { name: 'nach „Nicht laden“ wird trotzdem geladen', teil: 'G', datei: A, a: 'if (!ja && !da) return; ', e: '', trifft: /nichts geht hinaus/ },
