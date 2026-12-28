@@ -8,6 +8,8 @@
    H  (e) Anderes Modell: alles einmal neu, mit Meldung · I  Speicher voll oder hängt · J  „bereit“ nie ohne Zahl
    K  (c) Öffnen mit gespeicherten Vektoren: nichts gerechnet, kein Modell geladen · (d) geändert, neu, gelöscht: genau 1, 1, 0
    L  kaputte Vektoren werden verworfen · M  2800 Dokumente: Abgleich beim Öffnen unter 1 s · N  Vektoren stehen nicht in der Sicherung
+   O  Quelle des Modells: Kopie vom eigenen Server oder von Hugging Face, Server da oder weg, Neustart: nie ungefragt neu geladen, auch nicht nach „Nicht laden“
+   P  Gesperrte Ablage (Tresor der Pro-App) ist kein Fehler: beim Lesen, Schreiben und beim Seitentext wird gewartet und danach weitergemacht
    Gegenprobe: node tests/gegenprobe_suche-frist.mjs */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -38,7 +40,7 @@ await teil('A', async () => {
 });
 
 /* Die gestellte Bibliothek fragt vor jeder Rechnung hier nach. st = Störung, z = was geschah; beides gilt über Neuladen und Neustart hinweg. */
-let st = {}, z; const neuZaehlen = () => { z = { laden: 0, passagen: [], fragen: 0, stumm: 0, netz: [] }; }; neuZaehlen();
+let st = {}, z; const neuZaehlen = () => { z = { laden: 0, passagen: [], fragen: 0, stumm: 0, netz: [], geholt: [] }; }; neuZaehlen();
 function antwort(texte) {
   const q = texte[0].startsWith('query: '), t = texte.map(x => x.replace(/^(query|passage): /, ''));
   let stumm = !!st.immerStumm;
@@ -50,7 +52,7 @@ function antwort(texte) {
 }
 const typ = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.pdf': 'application/pdf' };
 const srv = http.createServer((q, r) => {
-  if (q.url === '/__lib') { let s = ''; q.on('data', x => { s += x; }); q.on('end', () => { const a = JSON.parse(s); let o; if (a.laden) { z.laden++; o = { vorrat: !st.nichtImVorrat }; } else o = antwort(a.texte); r.writeHead(200); r.end(JSON.stringify(o)); }); return; }
+  if (q.url === '/__lib') { let s = ''; q.on('data', x => { s += x; }); q.on('end', () => { const a = JSON.parse(s); let o; if (a.geholt) { z.geholt.push(a.geholt); o = {}; } else if (a.laden) { z.laden++; o = { vorrat: !st.nichtImVorrat }; } else o = antwort(a.texte); r.writeHead(200); r.end(JSON.stringify(o)); }); return; }
   if (q.url === '/ordner/Xenova/multilingual-e5-small/config.json') { r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{}'); return; }
   let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(WURZEL, p); if (!f.startsWith(WURZEL) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
@@ -60,16 +62,18 @@ await new Promise(res => srv.listen(0, '127.0.0.1', res));
 const URL0 = `http://127.0.0.1:${srv.address().port}/`;
 let browser;
 try { const exe = [process.env.WFP_CHROMIUM || '', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find(fs.existsSync); browser = await chromium.launch(exe ? { executablePath: exe } : {}); } catch (e) { console.log('  ⊘ nicht lauffähig: kein Browser (' + e.message.split('\n')[0] + ')'); srv.close(); process.exit(0); }
-const ONNX = 'https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/onnx/model_quantized.onnx';
+const HF = 'https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/', EIGEN = 'https://family-projekt.de/models/Xenova/multilingual-e5-small/', DATEIEN = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'];
 const LIB = `const W = { kuendigung: 1, beenden: 1, vertrag: 1, rechnung: 2, betrag: 2, garantie: 4 }, D = 384, frag = async o => (await fetch('${URL0}__lib', { method: 'POST', body: JSON.stringify(o) })).json();
 const vek = t => { const v = new Float32Array(D); v[0] = 1; for (const w of t.toLowerCase().replace(/ü/g, 'ue').split(/[^a-z]+/)) if (W[w]) v[W[w]] = 1; const s = Math.hypot(...v); return v.map(x => x / s); };
-export const env = {}; export async function pipeline() { if ((await frag({ laden: 1 })).vorrat) await (await caches.open('transformers-cache')).put('${ONNX}', new Response('x'));
+export const env = {}; export async function pipeline(art, modell) { const vorrat = (await frag({ laden: 1 })).vorrat, c = await caches.open('transformers-cache');
+  // Jede Datei unter der Adresse der benutzten Quelle; fehlt sie dort im Vorrat, wird sie „geholt“ (die echte Bibliothek sähe auch unter der anderen Adresse nach, die Probe ist strenger)
+  for (const f of ${JSON.stringify(DATEIEN)}) { const u = env.allowLocalModels ? new URL(env.localModelPath + modell + '/' + f, '${URL0}').href : '${HF}' + f; if (await c.match(u)) continue; await frag({ geholt: u }); if (vorrat) await c.put(u, new Response('{}')); }
   return async function (ts) { const l = Array.isArray(ts) ? ts : [ts], a = await frag({ texte: l }); if (a.stumm) await new Promise(() => {}); if (a.wirft) throw new Error('Rechenfehler (Probe)'); if (a.takt) await new Promise(r => setTimeout(r, a.takt)); const o = new Float32Array(D * l.length); l.forEach((t, i) => o.set(vek(t), i * D)); return { data: o }; }; }`;
 const FRISTEN = { eintrag: 700, mindest: 700, nachfrage: 200, frage: 1600, laden: 4000 };
 const seite = async (stoer = {}, vorher, arg) => {
   st = stoer; neuZaehlen();
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 }, serviceWorkers: 'block' });
-  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const u = r.request().url(); if (/xenova\/transformers/.test(u)) return r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: LIB }); z.netz.push(u); return r.abort(); });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => { const u = r.request().url(); if (/xenova\/transformers/.test(u)) return r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: LIB }); if (st.serverDa && u === EIGEN + 'config.json') return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }); z.netz.push(u); return r.abort(); });
   await ctx.addInitScript(F => {
     /* Rechenteile zählen: neu angelegt, beendet, höchstens zugleich */
     const W = window.Worker, R = window.__rechen = { neu: 0, tot: 0, zugleich: 0 }, zaehl = () => { R.zugleich = Math.max(R.zugleich, R.neu - R.tot); }, t = W.prototype.terminate;
@@ -225,6 +229,74 @@ await teil('M', async () => {
 await teil('N', async () => {
   const page = await seite(); await einlesen(page, 'Brief', BRIEF); await an(page); await allesDrin(page); const r = await page.evaluate(async () => { const s = JSON.stringify(await window.WFP.Sicherung.inhaltBauen(window.WFP.DB)), d = JSON.stringify(await window.WFP.DB.all('docs')); return { brief: s.includes('"Brief"'), s: /vektor|"sig"|"st":/i.test(s), d: /vektor|"sig"/i.test(d) }; });
   ok('N: Vektoren stehen weder in der Sicherung noch am Dokument', r.brief && !r.s && !r.d, r); await schluss('N', page);
+});
+await teil('O', async () => {
+  const quelle = page => page.evaluate(() => window.SbkimEmbedding && window.SbkimEmbedding.getModelSource()), sagt = async page => [z.geholt, z.netz, await quelle(page), await lage(page)];
+  for (const erst of ['weg', 'da']) {
+    const name = erst === 'da' ? 'Kopie vom eigenen Server' : 'Kopie von Hugging Face', soll = erst === 'da' ? 'local' : 'remote', da = erst === 'da' ? { serverDa: true } : {};
+    const page = await seite(Object.assign({}, da)); await einlesen(page, 'Brief', BRIEF); await an(page); await allesDrin(page);
+    ok('O: ' + name + ': das erste Laden holt die vier Dateien', z.geholt.length === 4 && z.geholt.every(u => u.startsWith(erst === 'da' ? EIGEN : HF)) && await quelle(page) === soll, await sagt(page));
+    for (const jetzt of ['da', 'weg', 'da']) {
+      st = jetzt === 'da' ? { serverDa: true } : {}; await neuLaden(page); await zustand(page, 'bereit'); const s = await suchen(page, 'Kündigung');
+      ok('O: ' + name + ', Neustart, Server ' + jetzt + ': die erste Suche nimmt diese Kopie, geholt wird nichts, gefragt auch nicht', s.bed.join() === 'Brief' && !z.geholt.length && await quelle(page) === soll && !(await page.$('.dlg')), [s, await sagt(page)]);
+    }
+    // Verstummt und „Erneut versuchen“; beim eigenen Server kommt die Frage, „Nicht laden“ heißt: vom Gerät
+    await page.evaluate(() => { const E = window.SbkimEmbedding, r = E.reload; window.__reload = 0; E.reload = (...a) => { window.__reload++; return r.apply(E, a); }; });
+    st = { serverDa: true, immerStumm: true }; await page.fill('#bibSuche', ''); await einlesen(page, 'Zweiter Brief', BRIEF); await zustand(page, 'fehler'); await page.evaluate(() => { window.__reload = 0; }); st = { serverDa: true };
+    await tippe(page, '#bedeutungLeiste [data-bed-nochmal]'); const frage = await page.waitForSelector('.dlg', { timeout: 1200 }).then(() => true, () => false); if (frage) await page.click('.dlg button:text("Nicht laden")', { timeout: 4000 }).catch(() => {});
+    ok('O: ' + name + ', verstummt: ' + (erst === 'da' ? '„Nicht laden“' : '„Erneut versuchen“') + ' lädt vom Gerät, geholt wird nichts, und es geht weiter', frage === (erst === 'da') && await allesDrin(page) && !z.geholt.length && await quelle(page) === soll, [frage, await sagt(page)]);
+    ok('O: … dabei bleibt der Weg gesperrt, der herunterladen dürfte (reload)', await page.evaluate(() => window.__reload) === 0, await page.evaluate(() => window.__reload)); await schluss('O ' + erst, page);
+  }
+  // Unvollständige Kopie: eine Datei fehlt
+  const page = await seite({ serverDa: true }); await einlesen(page, 'Brief', BRIEF); await an(page); await allesDrin(page); await neuLaden(page); await zustand(page, 'bereit');
+  await page.evaluate(async u => (await caches.open('transformers-cache')).delete(u), EIGEN + 'tokenizer.json'); await suchen(page, 'Kündigung', '#dokGitter [data-bed-fehler]');
+  ok('O: fehlt eine der vier Dateien, wird nichts nachgeholt, sondern es wird gesagt', !z.laden && !z.geholt.length && /nicht mehr auf dem Gerät/.test(await textVon(page, '#dokGitter [data-bed-fehler]')), await sagt(page));
+  // „Im Netz antworten“ rechnet auch: ohne Modell auf dem Gerät lädt es nichts
+  const n = await page.evaluate(async () => { window.SbkimRendezvous = { _meta: { network: 'eigen' }, configure() {}, enableAnswering: async () => ({ ok: true }), disableAnswering() {}, connectAndAnnounce: async () => ({ ok: true }) }; window.SbkimMatch = window.SbkimMatch || { setLocalCorpus() {}, queryLocal: async () => [] }; const r = await window.WFPNetz.an({}); return [r.ok, r.grund]; });
+  ok('O: „Im Netz antworten“ holt das Modell auch nicht ungefragt', n[0] === false && /nicht auf dem Gerät/.test(n[1]) && !z.laden && !z.geholt.length, [n, await sagt(page)]); await schluss('O unvollständig', page);
+  // Der freigegebene Ordner einer Hülle ist weg
+  const o = await seite({}, () => { if (!window.SBKIM_MODEL_ROOT) window.SBKIM_MODEL_ROOT = localStorage.getItem('probe_ordner') || '/ordner/'; }); await einlesen(o, 'Brief', BRIEF); await an(o); await allesDrin(o); const zuerst = await quelle(o);
+  await suchen(o, 'Kündigung'); await o.evaluate(async () => { localStorage.setItem('probe_ordner', '/weg/'); await caches.delete('transformers-cache'); }); neuZaehlen(); await neuLaden(o); await o.waitForTimeout(900); const l = await lage(o);
+  ok('O: ist der Ordner der Hülle weg, wird beim Öffnen nichts geholt; die Suche steht als Angebot da', zuerst === 'local' && l.zustand === 'aus' && !z.laden && !z.geholt.length, [zuerst, l, z.geholt]); await schluss('O Ordner weg', o);
+});
+/* Die Ablage der Pro-App: neun Griffe, kein aendern, kein teile. Gesperrt bleiben Aufrufe offen („offen“) oder werfen („wirft“), wie native/vault-gate.js. */
+const TRESOR = () => {
+  const w = setInterval(() => { const D = window.WFP && window.WFP.DB; if (!D) return; clearInterval(w); window.WFP.speicherFrist = 300; delete D.aendern; delete D.teile;
+    const T = window.__tresor = { zu: localStorage.getItem('probe_zu') || '', auf: [], schreib: 0, sperreBei: null, sperren(a) { T.zu = a; }, entsperren() { T.zu = ''; for (const f of T.auf.splice(0)) f(); } };
+    for (const m of ['all', 'keys', 'get', 'put', 'del', 'vektorenWeg', 'putFile', 'getFile']) { const g = D[m]; D[m] = async (...a) => {
+      if (T.sperreBei && T.sperreBei(m, a)) { T.sperreBei = null; T.zu = 'wirft'; throw new Error('Datei nicht lesbar (Probe)'); }   // mitten in der Arbeit: zuerst irgendein Fehler
+      if (T.zu === 'wirft') throw new Error('VAULT_RECOVERY_REQUIRED'); while (T.zu) await new Promise(f => T.auf.push(f)); if (m === 'put' && a[0] === 'vektoren') T.schreib++; return g.apply(D, a); }; } }, 1);
+};
+await teil('P', async () => {
+  const VOLL = /nimmt das Eingeordnete nicht auf/, WART = /gerade nicht erreichbar/, wartet = page => page.waitForSelector('#bedeutungLeiste [data-bed-wartet]', { timeout: 6000 }).then(() => true, () => false);
+  const lage2 = async page => [await lage(page), await page.evaluate(() => window.__tresor.zu)];
+  for (const art of ['offen', 'wirft']) {
+    const page = await seite({}, TRESOR); const id = await einlesen(page, 'Brief', BRIEF); await an(page); await allesDrin(page);
+    // Schreiben: gesperrt, bevor das zweite Dokument gespeichert wird
+    st = { takt: 150 }; await page.evaluate(a => { const T = window.__tresor; if (a === 'wirft') T.sperreBei = (m, x) => m === 'put' && x[0] === 'vektoren' && x[1].id.includes('#'); else { const f = window.WFP.DB.put; window.WFP.DB.put = async (...x) => { if (x[0] === 'vektoren' && x[1].id.includes('#') && !window.__einmal) { window.__einmal = true; T.sperren('offen'); } return f(...x); }; } }, art);
+    const zwei = await einlesen(page, 'Rechnung', RECHNUNG); const w = await wartet(page); await page.waitForTimeout(700); const l = await lage(page);
+    ok('P: Sperre beim Speichern (' + art + '): kein „Speicher nimmt nicht auf“ und kein Fehler, es wird gewartet', w && WART.test(l.leiste) && !VOLL.test(l.leiste) && l.zustand === 'ordnet' && !l.texte.some(t => VOLL.test(t)), await lage2(page));
+    st = {}; await page.evaluate(() => window.__tresor.entsperren()); const f = await allesDrin(page), v = await vektoren(page, zwei), l2 = await lage(page);
+    ok('P: … nach dem Entsperren von selbst weiter, lückenlos gespeichert, der Hinweis ist weg', f && v.gespeichert === v.n && v.kopf === v.n && !WART.test(l2.leiste) && !VOLL.test(l2.leiste), [v, l2]);
+    // Lesen: beim Öffnen gesperrt
+    neuZaehlen(); await page.evaluate(() => { const b = window.__wfpdf.bedeutung.BED; b.speicherGelesen = false; b.vek.clear(); b.zustand = 'aus'; b._lauf = null; }); await page.evaluate(a => window.__tresor.sperren(a), art);
+    await page.evaluate(() => { window.__wfpdf.bedeutung.bedeutungStarten({ einordnen: false }); }); const w3 = await wartet(page); await page.waitForTimeout(1500); const l3 = await lage(page);
+    ok('P: Sperre beim Lesen (' + art + '): gewartet, nichts neu gerechnet, kein Fehler', w3 && !VOLL.test(l3.leiste) && l3.zustand !== 'fehler' && !z.passagen.length, l3);
+    await page.evaluate(() => window.__tresor.entsperren()); const f4 = await allesDrin(page); await page.waitForTimeout(400); ok('P: … danach ist der Bestand da, ohne neu zu rechnen', f4 && !z.passagen.length && (await vektoren(page, id)).da > 0, await lage(page));
+    // Seitentext
+    await page.evaluate(async i => { await window.WFP.DB.del('texte', i); }, id); await page.evaluate(([a, i]) => { const b = window.__wfpdf.bedeutung.BED; b.vek.get(i).stand = 'alt'; const T = window.__tresor, D = window.WFP.DB, n = window.__gelesen = []; const g = D.getFile; D.getFile = (...x) => { n.push(x[0]); return g(...x); }; window.__wfpdf.suche.TEXTE.delete(i); T.sperren(a); window.__wfpdf.bedeutung.einordnenLauf(new Set([i])); }, [art, id]);
+    await page.waitForTimeout(1500); const l5 = await lage(page); await page.evaluate(() => window.__tresor.entsperren()); const f5 = await allesDrin(page); ok('P: Sperre beim Seitentext (' + art + '): kein Fehler, danach gelesen und fertig', f5 && await page.evaluate(i => window.__gelesen.includes(i) && window.__wfpdf.suche.TEXTE.get(i).length > 0, id) && l5.zustand !== 'fehler' && !VOLL.test(l5.leiste), [l5, await lage(page)]);
+    // Während der Sperre abbrechen: hält an, nichts geht verloren
+    await page.evaluate(a => { const b = window.__wfpdf.bedeutung.BED; b.speicherGelesen = false; b.vek.clear(); window.__tresor.sperren(a); window.__wfpdf.bedeutung.einordnenLauf(null); }, art); await wartet(page); const t = await tippe(page, '#bedeutungLeiste [data-bed-stopp]'), h = await zustand(page, 'bereit', 5000), n = await page.evaluate(() => window.__tresor.schreib);
+    await page.evaluate(() => window.__tresor.entsperren()); await page.waitForTimeout(500); ok('P: „Abbrechen“ während der Sperre (' + art + '): hält an, der gespeicherte Bestand bleibt', t && h && await page.evaluate(() => window.__tresor.schreib) === n && (await page.evaluate(i => window.WFP.DB.get('vektoren', i + '#00000'), id)).st.length > 0, await lage2(page)); await schluss('P ' + art, page);
+  }
+  // Die Hülle sagt es selbst: dann zählt auch bei der eigenen Datenbank die Sperre
+  const page = await seite(); await page.evaluate(() => { const D = window.WFP.DB, p = D.put; window.WFP.speicherFrist = 300; window.WFP.speicherGesperrt = () => !window.__frei; D.put = (f, x) => (f === 'vektoren' && !window.__frei ? new Promise(r => { window.__los = () => r(p.call(D, f, x)); }) : p.call(D, f, x)); });
+  await einlesen(page, 'Brief', BRIEF); await an(page); const w = await wartet(page), l = await lage(page); await page.evaluate(() => { window.__frei = true; window.__los(); });
+  ok('P: WFP.speicherGesperrt() der Hülle gilt', w && !VOLL.test(l.leiste) && await allesDrin(page) && !VOLL.test((await lage(page)).leiste), [l, await lage(page)]);
+  // Ein echter Fehler der fremden Ablage bleibt einer
+  await page.evaluate(() => { const D = window.WFP.DB; delete D.aendern; window.WFP.speicherGesperrt = null; const p = D.put; D.put = (f, x) => (f === 'vektoren' ? Promise.reject(new DOMException('voll', 'QuotaExceededError')) : p.call(D, f, x)); }); await einlesen(page, 'Rechnung', RECHNUNG); await allesDrin(page);
+  ok('P: voller Speicher einer fremden Ablage wird weiter gemeldet', VOLL.test((await lage(page)).leiste), await lage(page)); await schluss('P Hülle', page);
 });
 await browser.close(); srv.close();
 console.log(`\n${gruen} grün · ${rot} ROT`);
