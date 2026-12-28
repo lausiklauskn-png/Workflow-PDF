@@ -38,7 +38,7 @@ const STUB = `(function(){
     window.SbkimEmbedding = {
       init: function(){
         if (bereit) return bereit;
-        window.__stub.init++; caches.open('transformers-cache').then(function(c){ return c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/onnx/model_quantized.onnx', new Response('x')); }).catch(function(){}); 
+        window.__stub.init++; caches.open('transformers-cache').then(function(c){ return Promise.all(['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'].map(function(f){ return c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/' + f, new Response('x')); })); }).catch(function(){}); 
         if (window.__stubFehler) return Promise.reject(new Error('Modell nicht erreichbar (Probe)'));
         var dateien = [['onnx/model_quantized.onnx', 30000000], ['tokenizer.json', 17000000]];
         bereit = new Promise(function(res){

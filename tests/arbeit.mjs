@@ -50,7 +50,7 @@ const STUB = `(function(){
   window.__stub = { passagen: 0, fragen: 0, init: 0 };
   var bereit = null;
   window.SbkimEmbedding = {
-    init: function(){ if (bereit) return bereit; window.__stub.init++; caches.open('transformers-cache').then(function(c){ return c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/onnx/model_quantized.onnx', new Response('x')); }).catch(function(){}); bereit = new Promise(function(r){ setTimeout(r, 80); }); return bereit; },
+    init: function(){ if (bereit) return bereit; window.__stub.init++; caches.open('transformers-cache').then(function(c){ return Promise.all(['config.json','tokenizer.json','tokenizer_config.json','onnx/model_quantized.onnx'].map(function(f){ return c.put('https://family-projekt.de/models/Xenova/multilingual-e5-small/' + f, new Response('x')); })); }).catch(function(){}); bereit = new Promise(function(r){ setTimeout(r, 80); }); return bereit; },
     isReady: function(){ return !!bereit; },
     embedQuery: function(t){ window.__stub.fragen++; return Promise.resolve(vek(t)); },
     embedPassage: function(t){ window.__stub.passagen++; return Promise.resolve(vek(t)); },

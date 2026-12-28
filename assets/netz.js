@@ -226,7 +226,7 @@
     const dieser = lauf = { an: false, beginnt: true, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
     try {
       riegeln();
-      if (typeof e.init === 'function') await e.init();
+      if (W.WFP && typeof W.WFP.modellBereit === 'function') await W.WFP.modellBereit(); else if (typeof e.init === 'function') await e.init();   // lädt nur vom Gerät
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
       if (!eigen()) { aus(); return { ok: false, grund: NUR_EIGEN }; }   // das Modell zu laden dauert: vor dem Anmelden noch einmal
       r.configure({ prepareCorpus: korpus, match: antwortFilter(m, { istEigen: eigen, texte: () => texteLive }) });

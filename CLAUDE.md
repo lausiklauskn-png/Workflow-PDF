@@ -28,11 +28,10 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 - **⚠ Tafel-Evolution:** Bis 1.2.21 antwortete die App bei eingeschaltetem „Im Netz antworten“ öffentlich mit dem Dateinamen. Jetzt antwortet sie nur, wenn Modul 23 `network === 'eigen'` meldet; ein offener Raum (`raum`) zählt nicht.
 - **Geprüft wird** in `assets/netz.js` beim Einschalten, nach dem Laden des Modells vor dem Anmelden, bei jeder Frage (`darfAntworten`, Filter, `korpus`) und direkt vor dem Senden. Wechselt das Netz oder beendet das Mycel-Fenster das
   Antworten, steht auch hier „aus“ (`nachsehen`). Gemerktes „an“ schaltet sich beim Öffnen nur im eigenen Netz wieder ein; öffentlich wird dafür nicht verbunden.
-- **Modul 05** byte-gleich aus Sage (sha256 `5a014bce…`): schweigt ohne Erlaubnis. ⚠ **Es bekommt mit Absicht keine**, auch im eigenen Netz nicht: Es verschickt Antworten unverschlüsselt und mit öffentlicher Marke (gemessen, Probe C).
+- **Modul 05 und 23** byte-gleich aus Sage main `7f84ad64` (sha256 `865cfd97…`, `abf84060…`). Modul 23 beantwortet eine Frage nur in dem Netz, in dem sie ankam, geprüft vor dem Verpacken und direkt vor dem Senden. Modul 05 schweigt ohne Erlaubnis. ⚠ **Es bekommt mit Absicht keine**, auch im eigenen Netz nicht: Es verschickt Antworten unverschlüsselt und mit öffentlicher Marke (gemessen, Probe C).
 - ⚠ **`SBKIM_SIEGEL_WIZ` nie `sampleContent` geben** (`siegel-inhalt.js`): Modul 16b rechnete den öffentlichen Vektor sonst aus Inhalten.
-- Offen in Modul 23 (Sage): Zwischen der letzten Abfrage von `canAnswer` und dem Absenden wird noch unterschrieben und verpackt. Wechselt das Netz genau dann, ginge die Antwort unverschlüsselt hinaus. Hier nicht zu schließen, die Datei ist gepinnt.
-- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `netz.js?v=4`, `sprache-texte.js?v=71`. Probe `tests/netz.mjs` (55 grün; Teil C mit den echten Modulen und einem
-  Relais im Speicher) · Gegenprobe `node tests/gegenprobe_netz.mjs` (22 Fälle). ⚠ Echtes Relais und Tablet nicht gemessen.
+- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `netz.js?v=4`, `sprache-texte.js?v=71`. Probe `tests/netz.mjs` (56 grün; Teil C mit den echten Modulen und einem
+  Relais im Speicher) · Gegenprobe `node tests/gegenprobe_netz.mjs` (23 Fälle). ⚠ Echtes Relais und Tablet nicht gemessen.
 
 ## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)
 
@@ -43,6 +42,11 @@ die App zeigte weiter „bereit“.
 - **`rechnen`** wiederholt dieselbe Arbeit EINMAL (eine abgebrochene Suche wiederholt das Modul nicht), dazu ein Rückhalt der App für Module ohne eigene Fristen. Danach `modellTot`: Zustand `fehler`, Meldung mit „↻ Erneut versuchen“ in der
   Leiste und unter den Worttreffern, nie „bereit“. Beim Einordnen mit Zahl („n von m Dokumenten konnten nicht eingeordnet werden“).
 - **Suche: 30 s Wachzeit**, dann steht eine Meldung da (`[data-bed-dauert]`); kommt das Ergebnis doch noch, ersetzt es sie. Das Einordnen insgesamt, das Lesen und der Download haben keine Grenze, nur ein Stillstand.
+- **Quelle des Modells** (`modellQuelle`, `quelleSetzen`): Es gibt zwei Kopien, vom eigenen Server und von Hugging Face. Modul 03 fragt immer zuerst die Wurzel in `SBKIM_MODEL_ROOT`. ⚠ **Vor jedem Laden wird sie auf die Quelle gesetzt, deren vier
+  Dateien vollständig auf dem Gerät liegen** (`''` = Hugging Face); sonst lüde es rund 135 MB neu, obwohl die andere Kopie da ist. Ohne Zustimmung geht es nur über `init`; `reload()` darf herunterladen und läuft nur mit Zustimmung oder wenn der alte Rechenteil
+  noch hängt. „Im Netz antworten“ geht über `WFP.modellBereit`. ⚠ Offen in Modul 03: Lässt sich eine vollständige Kopie vom eigenen Server nicht starten, weicht es von selbst auf Hugging Face aus und lädt; und vor dem Vorrat fragt es den Server nach `config.json`.
+- **Gesperrte Ablage ist kein Fehler** (`ablage`, `ablageGesperrt`): Der Tresor der Pro-App lässt Aufrufe während der Sperre offen oder wirft `VAULT_RECOVERY_REQUIRED`. Dann steht ein ruhiger Hinweis da, nach dem Entsperren geht es von selbst weiter, nichts wird neu gerechnet,
+  „Abbrechen“ wirkt. Eine Hülle kann es mit `WFP.speicherGesperrt()` (`true` = gesperrt) selbst sagen. Hängt eine fremde Ablage ohne diese Angabe wirklich, steht derselbe Hinweis da.
 - **Nie ungefragt aus dem Netz:** fehlt das Modell auf dem Gerät oder antwortet das aus dem Ordner (`getModelSource() === 'local'`) auch frisch geladen nicht, fragt „Erneut versuchen“ vor dem Download. Beim Öffnen kommt nie eine Frage.
 - **Öffnen lädt kein Modell**, wenn alles gespeichert ist: `modellBereit` lädt es beim ersten Rechnen. Ausnahme: „Im Netz antworten“ ist an (`netzAn`). ⚠ Bis dahin melden die Mycel-Fenster „Sprachmodell nicht geladen“.
 - **Kennung des Modells** hinten im Fingerabdruck, Aufbau wie im Küchen-Kern (`BD.kennung`). ⚠ Das heutige Modell (`MODELL_ALT`) trägt **keine**: der Bestand gilt weiter. Anderes Modell → alles einmal neu, mit Meldung. `netz.js` nimmt nur Vektoren des
@@ -51,8 +55,8 @@ die App zeigte weiter „bereit“.
 - **Scheitert nur ein Dokument**, wird es ausgelassen und gezählt (`BED.gescheitert`), mit „Erneut versuchen“. **Speicher voll oder hängt** (`vekSichern`): Hinweis, weiter im Arbeitsspeicher. Auch Seitentext, der sich nicht speichern lässt, zählt.
 - **Abweichung von der Regel, benannt:** Der Fingerabdruck bleibt der bisherige (FNV-1a je Dokument, nicht SHA-256 je Eintrag), sonst würde der ganze Bestand neu gerechnet. Kein Riegel für eine fremd angelegte Datenbank ohne Tabelle: unsere
   Vektoren liegen in der Datenbank der App selbst.
-- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`, `stapel.js?v=5`. Probe `tests/suche-frist.mjs` (in `npm test`, 82 grün; echtes Modul 03, gestellt ist die Bibliothek
-  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (42 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`, `stapel.js?v=5`. Probe `tests/suche-frist.mjs` (in `npm test`, 118 grün; echtes Modul 03, gestellt ist die Bibliothek
+  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (60 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
 
 ## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
 

@@ -950,6 +950,10 @@
   //   SbkimAnastomose.configure({ canAnswer: fn })   // fn → true | Promise<true>
   // Ohne Angabe wird geschwiegen. Nur ein echtes true zählt. Handschlag und
   // Lauschen bleiben davon unberührt.
+  //
+  // ⚠ Diese Antworten gehen UNVERSCHLÜSSELT mit öffentlicher Marke hinaus, auch
+  // wenn Modul 23 gerade im eigenen Netz ist. Erlaubnis hier NUR für öffentliche
+  // Inhalte; Persönliches beantwortet allein Modul 23 im eigenen Netz.
   var canAnswerFn = null;
   function configure(opts) {
     if (opts && opts.canAnswer !== undefined) canAnswerFn = typeof opts.canAnswer === "function" ? opts.canAnswer : null;

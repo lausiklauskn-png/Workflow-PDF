@@ -2079,6 +2079,10 @@
     var nbA = await netBereit();
     if (!nbA.ok) return { ok: false, reason: nbA.reason };
     var fragTagA = netFragen();
+    // Netz-Kennung dieses Antwort-Rechts: jeder Netzwechsel ersetzt `net`. Eine
+    // Frage, die in diesem Netz ankam, wird nur in genau diesem Netz beantwortet
+    // — nie unverschlüsselt in einem anderen (2026-12-28).
+    var netzBeimStart = net;
     var own = await getOwnLiveSpore();
     if (!own || !own.id) return { ok: false, reason: "Noch keine Identität — zuerst anmelden (announce)." };
     var ownId = own.id;
@@ -2115,6 +2119,7 @@
           // S1: erst die Frage prüfen, dann Rate-Limit, dann lokale Bedeutungs-
           // Suche (fail-soft) → Antwort-Zettel publizieren.
           (async function () {
+            if (net !== netzBeimStart) return;
             var stand = await zettelPruefen(q, null);
             if (stand === "falsch") {
               frageVerworfen++;
@@ -2154,15 +2159,19 @@
             try {
               // Noch einmal: während der Suche kann die App gesperrt worden sein.
               if (!(await darfGeradeAntworten())) { fragenBeiSperre++; return; }
+              var zettel = await zettelSignieren({
+                kind: RDV_QUERY_RES_KIND, qid: q.qid,
+                toNodeId: q.fromNodeId, fromNodeId: ownId,
+                fromName: cfg.nodeName, results: results, ts: nowSec(),
+              });
+              if (net !== netzBeimStart) return;          // vor dem Verpacken
+              var inhalt = await netPacke(zettel, fragTagA);
+              if (net !== netzBeimStart) return;          // unmittelbar vor dem Senden
               await relay.publish({
                 kind: NOSTR_KIND,
                 created_at: nowSec(),
                 tags: [["t", fragTagA]],
-                content: await netPacke(await zettelSignieren({
-                  kind: RDV_QUERY_RES_KIND, qid: q.qid,
-                  toNodeId: q.fromNodeId, fromNodeId: ownId,
-                  fromName: cfg.nodeName, results: results, ts: nowSec(),
-                }), fragTagA),
+                content: inhalt,
               });
               answeredCount++;
             } catch (_e) { /* fail-soft: Antwort verloren, kein Bruch */ }

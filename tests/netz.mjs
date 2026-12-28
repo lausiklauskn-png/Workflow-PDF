@@ -252,7 +252,10 @@ try {
     o.modul05 = await frage05('n1'); A.configure({ canAnswer: () => true }); o.kontrolle05 = await frage05('n2'); A.configure({ canAnswer: null });
     // zurück ins öffentliche Netz, dort anmelden und fragen
     const ab = draussen.length; await R.setNetwork(null); o.standDanach = N.stand().an; o.knopf = (await R.enableAnswering()).ok; o.karte = (await R.connectAndAnnounce({})).ok; o.karten = draussen.length - ab; o.vektorAus = typeof W.sampleContent;
-    const z = await R.askNode(ich, 'Mietvertrag Garage', { timeoutMs: 700 }); o.fremdOeffentlich = z.ok; o.verratenOeffentlich = verraten(ab); return o;
+    const z = await R.askNode(ich, 'Mietvertrag Garage', { timeoutMs: 700 }); o.fremdOeffentlich = z.ok; o.verratenOeffentlich = verraten(ab);
+    // Das Netz wechselt in dem Augenblick, in dem die letzte Erlaubnis schon erteilt ist und nur noch unterschrieben und verpackt wird
+    await R.setNetwork({ code: 'PROBEPROBE2345' }); o.wiederAn = (await N.an({})).ok; let n = 0; R.configure({ canAnswer: () => { if (++n === 2) Promise.resolve().then(() => Promise.resolve()).then(() => R.setNetwork(null)); return true; } });
+    const vor = draussen.length; await R.askNode(ich, 'Mietvertrag Garage', { timeoutMs: 900 }); o.gefragt = n; o.netzJetzt = R._meta.network; o.verratenImWechsel = verraten(vor); return o;
   }, STELLVERTRETER).catch(e => ({ wirft: String(e && e.message || e) }));
   const Csoll = (name, felder) => ok('C ' + name, Object.entries(felder).every(([k, v]) => v instanceof RegExp ? v.test(C[k]) : C[k] === v), JSON.stringify(C));
   Csoll('öffentlich: nicht einzuschalten, nichts geht ans Relais', { oeffentlichAn: false, oeffentlichRaus: 0 });
@@ -261,6 +264,7 @@ try {
   Csoll('Modul 05 schweigt auf eine Frage über das Relais (mit Erlaubnis gäbe es den Namen lesbar heraus)', { lauscht05: 1, modul05: '0,0', kontrolle05: /^1,1$/ });
   Csoll('zurück im öffentlichen Netz: aus, der Mycel-Knopf schaltet nichts ein, keine Antwort', { standDanach: false, knopf: false, fremdOeffentlich: false });
   Csoll('zurück im öffentlichen Netz: die Karte der App geht hinaus, kein Dateiname, ihr Vektor kommt nicht aus Inhalten', { karte: true, verratenOeffentlich: 0, vektorAus: 'undefined' });
+  Csoll('Netzwechsel nach der letzten Erlaubnis, vor dem Verpacken: nichts geht lesbar hinaus', { wiederAn: true, gefragt: 2, netzJetzt: 'oeffentlich', verratenImWechsel: 0 });
   ok('C: keine Seitenfehler', fehler4.length === 0, fehler4.join(' | '));
   await c4.close();
 } finally { await browser.close(); srv.close(); }
