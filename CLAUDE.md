@@ -22,6 +22,21 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧩 SBKIM-Module auf einem Stand, Sage main `13f6fa28` (1.2.25, 2026-12-28)
+
+Byte-gleich übernommen: 01, 02, 03, 04, 15, 16b, 23, 23-UI; 05, 05b, 07, 16 waren schon gleich. Prüfsummen in `tests/knoten.mjs`. ⚠ **01 und 02 nur zusammen** tauschen.
+- **Kein Download ohne Ja, jetzt im Modul:** Mycel-Fenster, Modul 04 und Modul 23 sehen still nach (`ladeVomGeraet()`) und sagen sonst `modell_nicht_auf_dem_geraet`. Das Siegel (16b) fragt mit Größe
+  (`ladeMitJa()`), erst dann lädt es. Das Ja gilt nur für dieses Laden. Ein bestätigter Download wird von niemandem verworfen, wer dazukommt, wartet.
+- **Weggefallen in app.js:** das eigene Warten auf die Zustimmung und die Quellenwahl für fremde Aufrufer, beides kann Modul 03. **Geblieben:** `modellSchuetzen` (dünn), denn `init()` ohne Angabe
+  und direktes Rechnen laden in Modul 03 weiter herunter; dazu die eigene Rückfrage der App (`modellInit(true)`) und `quelleSetzen` davor.
+- **Netz:** Modul 23 meldet beim Einschalten `ohneModell`; dann steht in ⚙️ „Ohne Sprachmodell geht keine Antwort hinaus, bis es geladen ist.“ (`stand().ohneModell`).
+- `siegel-inhalt.js` und `bedeutung.js` brauchten keine Änderung. ⚠ Weiter nie `sampleContent`.
+- **Kennung:** Eine gesunde bleibt Byte für Byte, geprüft gegen die Module aus 1.2.23 (`tests/stand-1.2.23/`, nie ändern). Passt die Visitenkarte nicht zum Schlüssel (alter Wettlauf zweier Fenster),
+  unterschreibt Modul 02 sie neu; der Schlüssel bleibt. Dokumente liegen in einer anderen Datenbank und werden nicht berührt.
+- Version **1.2.25**, Cache **v142**, `app.js?v=103`, `netz.js?v=5`, `sbkim-init.js?v=7`, `03_embedding.js?v=6`, `04_match.js?v=4`, `sprache-texte.js?v=73` (2 neue Sätze je EN/RU/AR).
+  Proben `tests/kennung.mjs` (10, in `npm test`), `suche-frist.mjs` Teil O (51), `netz.mjs` A8 · Gegenproben `gegenprobe_kennung.mjs` (5), `gegenprobe_suche-frist.mjs` (74), `gegenprobe_netz.mjs` (27).
+  ⚠ Echtes Relais, echtes Sprachmodell und Tablet nicht gemessen.
+
 ## 🧾 Eine Seite, die sich nicht zeichnen lässt (1.2.24, 2026-12-28)
 
 Fund der unabhängigen Prüfung von 1.2.23: Scheiterte eine Seite einmal (bei knappem Speicher liefert die Leinwand manchmal nichts), blieb sie weiß, auch nach Wegrollen und Zurück.
@@ -1582,7 +1597,7 @@ unter `sbkim_netz_workflowpdf`. **Der Netz-Code steht nie im Depot.**
 
 | | |
 |---|---|
-| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (`3dd85dd`, 23-UI seit 1.2.13, 04 seit 1.2.23), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=3` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
+| Module | 01 02 05 05b 07 15 16 16b 23 23-UI noble unter `sbkim/`, **byte-1:1 aus Sage** (main `13f6fa28`, seit 1.2.25), gepinnt in `tests/knoten.mjs`. 04 ist die **vorhandene** `vendor/sbkim/04_match.js?v=4` (dieselbe Adresse wie die Suche nach Bedeutung, keine zweite Kopie; schon geladen → nicht noch einmal). **Modul 03 steht NICHT in der Kette**: die Suche nach Bedeutung lädt es erst auf „Modell laden“ (`tests/bedeutung.mjs` bewacht das, der erste volle Lauf war daran 2× rot); das Siegel führt 03 als „lazy“ |
 | Schublade | `workflowpdf` — im `<head>` vor jedem Skript UND im Klebstoff. **Nie ändern.** (Die DB der App bleibt `WorkflohPDF1`.) |
 | Klebstoff | `assets/sbkim-init.js` (Kette nach `load` im Leerlauf, Lampen, Auf-/Zuklappen, Gerätename) · `assets/siegel-inhalt.js` (Identität, Beschreibung) |
 | Membran | `allowedOrigins: []` |

@@ -170,6 +170,16 @@ try {
     return o;
   });
   const A6soll = (name, felder) => ok('A6 ' + name, Object.entries(felder).every(([k, v]) => A6[k] === v), JSON.stringify(A6));
+  // A8 ohne Sprachmodell (Module 03 und 23 seit Sage 13f6fa28): still nachsehen, nichts laden, und es steht da
+  const A8 = await page.evaluate(async () => { const N = window.WFPNetz, R = window.SbkimRendezvous, E = window.SbkimEmbedding, echt = R.enableAnswering, o = {}; let init = 0, still = 0; const i0 = E.init, b0 = E.isReady; E.init = async () => { init++; };
+    E.ladeVomGeraet = async () => { still++; return false; }; const r = await N.an({ mitAusschnitt: false }); o.nein = r.ok; o.grund = r.grund; o.standNein = N.stand().an; o.laden = [init, still];
+    E.ladeVomGeraet = async () => { still++; return true; }; o.ja = (await N.an({ mitAusschnitt: false })).ok; o.fehltNicht = N.stand().ohneModell; o.initDanach = init; N.aus();
+    R.enableAnswering = async function () { const x = await echt.call(R); return x.ok ? { ok: true, ohneModell: true } : x; }; let da = false; E.isReady = () => da; const d = document.createElement('div'); d.innerHTML = N.abschnittHtml(); document.body.appendChild(d);
+    const s = await N.an({ mitAusschnitt: false }); o.ohne = s.ohneModell; N.binden(d); o.satz = d.querySelector('[data-netz-modell]').textContent; da = true; o.nachLaden = N.stand().ohneModell; N.aus(); o.nachAus = N.stand().ohneModell; d.remove();
+    R.enableAnswering = echt; E.init = i0; E.isReady = b0; delete E.ladeVomGeraet; return o; });
+  ok('A8 kein Modell auf dem Gerät: es bleibt aus, nennt den Grund und lädt nichts', A8.nein === false && /liegt nicht auf dem Gerät/.test(A8.grund) && !A8.standNein && A8.laden.join() === '0,1', JSON.stringify(A8));
+  ok('A8 Modell auf dem Gerät: es geht an, ohne init()', A8.ja === true && A8.fehltNicht === false && A8.initDanach === 0, JSON.stringify(A8));
+  ok('A8 Modul 23 meldet „ohne Modell“: der Satz steht in den Einstellungen, bis es geladen ist', A8.ohne === true && /geht keine Antwort hinaus/.test(A8.satz) && A8.nachLaden === false && A8.nachAus === false, JSON.stringify(A8));
   A6soll('ausgeschaltet: keine Antwort, auch der Knopf im Mycel-Fenster schaltet nichts ein', { aus: 'nichts', mycelKnopf: false });
   A6soll('eingeschaltet: Antwort wie bisher', { an: true, mitSchalter: 'Antwort' });
   A6soll('während der Suche ausgeschaltet: nichts geht hinaus', { ausWaehrend: 'nichts' });
