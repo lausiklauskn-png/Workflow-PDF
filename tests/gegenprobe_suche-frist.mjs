@@ -25,6 +25,7 @@ const FAELLE = [
   { name: 'ein Fehler beim Einordnen geht still unter', teil: 'D', datei: A, a: "console.warn('Einordnen', e); modellTot(e);", e: "console.warn('Einordnen', e);", trifft: /D: / },
   { name: 'unter den Worttreffern fehlt der Grund', teil: 'C', datei: A, a: "    if (BED.zustand === 'fehler') return { html:", e: "    if (false) return { html:", trifft: /C: die Treffer nach Wörtern/ },
   { name: '„Erneut versuchen“ in der Trefferliste tut nichts', teil: 'C', datei: A, a: 'if (er) er.onclick = bedErneut;', e: '', trifft: /C: „Erneut versuchen“/ },
+  { name: 'ein doppelter Tipp fragt zweimal', teil: 'C', datei: A, a: 'const bedErneut = () => _erneut || (', e: 'const bedErneut = () => (', trifft: /doppelter Tipp/ },
   { name: 'aus dem Ordner wird nicht gefragt', teil: 'C', datei: A, a: 'if (BED.modellTot && (!da || ausOrdner)) {', e: 'if (BED.modellTot && !da) {', trifft: /fragt vor dem Download/ },
   { name: '„Neu laden“ nimmt wieder den Ordner', teil: 'C', datei: A, a: 'if (ja && ausOrdner) BED.ohneOrdner = true;', e: '', trifft: /nicht mehr aus dem Ordner/ },
   { name: 'die Meldung fragt beim Öffnen', teil: 'C', datei: A, a: "BED._lauf = null; BED.modellTot = true; BED.fehlerZahl = null;", e: "BED._lauf = null; BED.modellTot = true; BED.fehlerZahl = null; setTimeout(() => frage('Neu laden?', ''), 0);", trifft: /beim Öffnen: Meldung/ },
