@@ -563,7 +563,7 @@
     return bedeutungStarten({ einordnen: !EINST.bedAngehalten, erlaubt });
   }
   const bedFehlerHtml = () => (BED.fehlerArt === 'angehalten' ? h('Angehalten: Das Eingeordnete ist noch nicht gelesen. Gesucht wird nur nach den Wörtern.') : BED.fehlerArt === 'stumm' ? h('Das Sprachmodell antwortet nicht, auch nach einem neuen Start. Gesucht wird nur nach den Wörtern.')
-    : BED.fehlerArt === 'fehlt' ? h('Das Sprachmodell antwortet nicht und liegt nicht mehr auf dem Gerät. „Erneut versuchen“ lädt es neu, rund 135 MB. Gesucht wird nur nach den Wörtern.')
+    : BED.fehlerArt === 'fehlt' ? h('Das Sprachmodell fehlt oder lässt sich nicht starten. „Erneut versuchen“ lädt es nach einer Rückfrage neu, rund 135 MB. Gesucht wird nur nach den Wörtern.')
       : BED.fehlerZahl ? h(BED.fehlerZahl[0] + ' von ' + BED.fehlerZahl[1] + ' Dokumenten konnten nicht eingeordnet werden:') + ` <span data-kein-ue>${h(BED.fehler)}</span>`
       : `Suche nach Bedeutung ging nicht: <span data-kein-ue>${h(BED.fehler)}</span>`);
   async function modulLaden() {

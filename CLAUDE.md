@@ -48,7 +48,8 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
 - ⚠ **`SBKIM_SIEGEL_WIZ` nie `sampleContent` geben** (`siegel-inhalt.js`): Modul 16b rechnete den öffentlichen Vektor sonst aus Inhalten.
 - **Schneller öffnen:** Die Karten suchten ihr Dokument je Karte in der ganzen Liste (`bildbeschreibung.js`, `stapel.js`), und sortiert wurde mit `localeCompare` je Paar. ⚠ Wer beim Kartenzeichnen etwas nachschlägt, geht die Liste einmal durch. 2800 Dokumente im
   Behälter rund 1,07 s → 0,72 s (drei Läufe je Stand). Anlass: `tests/suche-frist.mjs` M war auf dem GitHub-Rechner rot (1158 und 1198 ms, Grenze 1 s); die Grenze ist unverändert.
-- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `app.js?v=100`, `netz.js?v=4`, `sprache-texte.js?v=71`, `stapel.js?v=6`, `bildbeschreibung.js?v=6`, `03_embedding.js?v=5`. Probe `tests/netz.mjs` (57 grün; Teil C mit den echten Modulen und einem
+- **Eine eigene Frage im öffentlichen Mycel ist für alle lesbar.** Das steht in `impressum.html` 4f und unter dem Fragefeld (`frageHinweisEinhaengen` in `sbkim-init.js`, vier Sprachen; Modul 23 unverändert).
+- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `app.js?v=100`, `netz.js?v=4`, `sprache-texte.js?v=71`, `stapel.js?v=6`, `bildbeschreibung.js?v=6`, `03_embedding.js?v=5`, `sbkim-init.js?v=5`. Probe `tests/netz.mjs` (57 grün; Teil C mit den echten Modulen und einem
   Relais im Speicher) · Gegenprobe `node tests/gegenprobe_netz.mjs` (24 Fälle). ⚠ Echtes Relais und Tablet nicht gemessen.
 
 ## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)

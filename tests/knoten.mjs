@@ -186,9 +186,10 @@ else {
       await page.evaluate(() => { const b = document.querySelector('[data-sbkim-mycel-platz] button'); if (b) b.click(); });
       await page.waitForTimeout(300);
       const n = await page.evaluate(() => { const p = document.getElementById('sbkim-rdv-panel'), box = document.querySelector('[data-sbkim-netz-box]');
-        return { panel: !!p && p.checkVisibility(), box: !!box && box.checkVisibility(), inPanel: !!p && !!box && p.contains(box), gn: !!document.querySelector('#sbkim-rdv-panel [data-sbkim-geraetename]') }; });
+        return { panel: !!p && p.checkVisibility(), box: !!box && box.checkVisibility(), inPanel: !!p && !!box && p.contains(box), gn: !!document.querySelector('#sbkim-rdv-panel [data-sbkim-geraetename]'), frage: (e => (e && e.checkVisibility() ? e.textContent : ''))(document.querySelector('#sbkim-rdv-q') && document.getElementById(document.querySelector('#sbkim-rdv-q').getAttribute('aria-describedby'))) }; });
       ok(`${w} px: die Mycel-Blase öffnet ihr Fenster mit der Netz-Box`, n.panel && n.box && n.inPanel, n);
       ok(`${w} px: … und dem Feld für den Gerätenamen`, n.gn, n);
+      ok(`${w} px: … unter dem Fragefeld steht, dass eine Frage im öffentlichen Netz für alle lesbar ist`, /öffentlichen Netz ist deine Frage für alle lesbar/.test(n.frage), n);
       { const so = await alleSockets(); ok(`${w} px: auch nach dem Öffnen kein WebSocket (Verbinden braucht einen eigenen Klick)`, so.length === 0, so); }
       await ctx.close();
     }
