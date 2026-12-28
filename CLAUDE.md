@@ -37,6 +37,9 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
 - Wer die Seiten bei gleichem Maß neu bauen lässt, bekommt sie neu gezeichnet (`veraltet`): Die Hülle braucht das, wenn sie Markierungen ausblendet (Fund von WPP-B6).
 - **Mit behoben, Datenverlust in der Pro-App möglich:** Lief das Speichern des Editors in eine Ablage ohne `aendern` (Tresor) noch, konnte eine Änderung aus dem Hintergrund (`dbAendern`) den Stand davor lesen und danach zurückschreiben. ⚠ **Ganze Datensätze über
   vorhandene schreibt App-Code mit `WFP.dbSchreiben(DB, 'docs', d)`**, nicht mit `DB.put`: Das steht in derselben Reihe. Gefunden von `tests/datensatz-hintergrund.mjs` in der CI; dort jetzt mit erzwungener Reihenfolge.
+- **Modul 03 fragt auch für andere nichts ungefragt an** (`modellSchuetzen`, direkt nach `modulLaden`): das Mycel-Fenster („Antwort holen“) und das Siegel rufen Modul 03
+  selbst auf. Wer `nurVomGeraet` nicht ausdrücklich angibt, bekommt „nur vom Gerät“, ab dem ersten Aufruf; beim Öffnen lädt dafür nichts. Läuft gerade ein Download mit
+  Zustimmung, warten sie. ⚠ Wer herunterladen will, geht über `modellInit(true)`. Ein ausdrückliches `init({ nurVomGeraet: false })` aus einer Hülle gilt als deren eigene Zustimmung.
 - Version **1.2.23**, Cache **v140**, `app.js?v=101`, `style.css?v=53`, `db.js?v=12`. Probe `tests/blaetter.mjs` (in `npm test`, 41 grün; `NUR_TEIL=ABCDE`) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (18 Fälle). ⚠ Am Tablet und am großen Monitor nicht gemessen; große
   Scans auch nicht.
 

@@ -503,7 +503,22 @@
   }
   /* erlaubt: Der Nutzer hat dem Download gerade zugestimmt. Sonst (und nach jedem geglückten Laden wieder) gilt nurVomGeraet: Modul 03 lädt nur eine vollständige Kopie
      vom Gerät, fragt keinen Server, und auch reload() lädt nichts herunter. neu: den alten Rechenteil verwerfen. */
-  async function modellInit(erlaubt, neu) {
+  let _zustimmung = null;   // läuft gerade ein Laden, dem der Nutzer zugestimmt hat
+  function modellInit(erlaubt, neu) {
+    if (!erlaubt) return modellInitLauf(false, neu);
+    const p = _zustimmung = Promise.resolve().then(() => modellInitLauf(true, neu)); p.catch(() => {}).then(() => { if (_zustimmung === p) _zustimmung = null; }); return p;
+  }
+  /* Auch andere rechnen mit Modul 03, ohne die App zu fragen: das Mycel-Fenster („Antwort holen“), das Siegel beim Unterschreiben. Für jeden, der nichts sagt, gilt
+     „nur vom Gerät“, vom ersten Aufruf an. Festgelegt wird es erst dann: Schon das Festlegen lädt das Modell, und beim Öffnen soll nichts laden. */
+  function modellSchuetzen(E) {
+    if (!E || E.__wfpNurGeraet) return; const init = E.init, reload = E.reload; let fest = false;
+    const festlegen = async o => { if (_zustimmung) await _zustimmung.catch(() => {}); if (!fest) await quelleSetzen(false); await E.init(Object.assign({}, o, { nurVomGeraet: true })); };
+    E.init = o => { if (!o || typeof o.nurVomGeraet !== 'boolean') return festlegen(o); fest = o.nurVomGeraet; return init.call(E, o); };
+    if (reload) E.reload = () => (fest || _zustimmung ? reload.call(E) : festlegen());
+    for (const n of ['embedQuery', 'embedPassage', 'embedQueryBatch', 'embedPassageBatch', 'embedContentVector', 'embedSnippets']) { const f = E[n]; if (typeof f === 'function') E[n] = async (...a) => { if (!fest) await festlegen(); return f.apply(E, a); }; }
+    E.__wfpNurGeraet = true;
+  }
+  async function modellInitLauf(erlaubt, neu) {
     const E = window.SbkimEmbedding, o = Object.assign(fristen(), { nurVomGeraet: !erlaubt });
     try {
       await mitFortschritt(() => { const p = E.init(o); if (!neu || !E.reload) return p; p.catch(() => {}); return E.reload(); });
@@ -570,6 +585,7 @@
     // Sprachmodell vom eigenen Server (Klaus 2026-10-13), außer auf dem Gerät liegt schon eine vollständige Kopie der anderen Quelle
     const q = await modellQuelle(); window.SBKIM_MODEL_ROOT = q !== null ? q : BED.ohneOrdner ? '' : wurzel();   // Antwortet der eigene Server nicht, nimmt Modul 03 Hugging Face
     if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=5');
+    modellSchuetzen(window.SbkimEmbedding);
     if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=2');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
   }
