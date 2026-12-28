@@ -17,7 +17,7 @@ on:
         required: false
         type: string
       zurueck:
-        description: "ja = bewusst auf eine ältere Fassung der Browser-App"
+        description: "ja = bewusst eine ältere oder noch einmal dieselbe Fassung der Browser-App"
         type: choice
         options: [nein, ja]
         default: nein
@@ -68,6 +68,10 @@ jobs:
           ref: ${{ inputs.stand }}
           fetch-depth: 0
       - if: inputs.inhalt == 'browser-app'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - if: inputs.inhalt == 'browser-app'
         name: Stand von main und steigende Version verlangen
         env:
           ZURUECK: ${{ inputs.zurueck }}
@@ -76,17 +80,14 @@ jobs:
           fail() { echo "::error::$1"; exit 1; }
           git merge-base --is-ancestor HEAD origin/main || fail 'Der Stand liegt nicht auf main von Workflow-PDF-Pro.'
           test -f native/web/uebernahme.js || fail 'Dieser Stand kennt die Browser-App noch nicht.'
-          neu=$(jq -r .version package.json)
+          neu=$(node -e "import('./tools/native/prepare-pwa.mjs').then(m => console.log(m.ARTEN.browser.version))")
+          [[ "$neu" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'Die Nummer der Browser-App ließ sich nicht lesen.'
           da=$(curl -fsS "https://lausiklauskn-png.github.io/Workflow-PDF/version.json?t=$GITHUB_RUN_ID" 2>/dev/null | jq -r 'select(.app == "Workflow PDF") | .version' || true)
           echo "Ausgeliefert ist: ${da:-die alte App} · neu: $neu"
           if [[ -n "$da" && "$ZURUECK" != 'ja' ]]; then
-            [[ "$(printf '%s\n%s\n' "$da" "$neu" | sort -V | tail -1)" == "$neu" ]] || fail "Ausgeliefert ist schon $da."
+            [[ "$da" != "$neu" && "$(printf '%s\n%s\n' "$da" "$neu" | sort -V | tail -1)" == "$neu" ]] || fail "Ausgeliefert ist schon $da. Erst die Nummer der Browser-App erhöhen (ARTEN.browser.version in Workflow-PDF-Pro), sonst zeigt sich kein Fähnchen."
           fi
           echo "WPP_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - if: inputs.inhalt == 'browser-app'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
       - if: inputs.inhalt == 'browser-app'
         name: Bauen und prüfen (Dokumente der alten App, Wechsel, Rückweg, Name, Logo)
         run: |
