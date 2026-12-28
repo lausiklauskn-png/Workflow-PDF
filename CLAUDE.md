@@ -36,6 +36,7 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
   fertig da (vorher 0,99 · 1,14 · 1,90 s).
 - ⚠ **Ein Zeichenlauf je geöffnetem PDF** (`BLATT.lauf = { pdf }`); beim Schließen und beim Wechsel gilt der alte nicht mehr. Von der CI gefunden: Schloss man innerhalb von 150 ms nach dem Rollen,
   löschte das den Wecker, auf den der Lauf wartete. Er endete nie, und danach blieben alle Seiten weiß. Nie auf etwas warten, das beim Schließen wegfällt.
+  Eine Seite, die sich nicht zeichnen lässt, wird einmal gemeldet und erst nach dem nächsten Neubau (Zoom, Drehen, Öffnen) wieder versucht (`BLATT.kaputt`).
 - Wer die Seiten bei gleichem Maß neu bauen lässt, bekommt sie neu gezeichnet (`veraltet`): Die Hülle braucht das, wenn sie Markierungen ausblendet (Fund von WPP-B6).
 - **Mit behoben, Datenverlust in einer Ablage ohne `aendern`** (der Tresor der Pro-App kennt es laut WPP-B6 inzwischen): Lief das Speichern des Editors noch, konnte eine Änderung aus dem Hintergrund (`dbAendern`) den Stand davor lesen und danach zurückschreiben. ⚠ **Ganze Datensätze über
   vorhandene schreibt App-Code mit `WFP.dbSchreiben(DB, 'docs', d)`**, nicht mit `DB.put`: Das steht in derselben Reihe. Gefunden von `tests/datensatz-hintergrund.mjs` in der CI; dort jetzt mit erzwungener Reihenfolge.

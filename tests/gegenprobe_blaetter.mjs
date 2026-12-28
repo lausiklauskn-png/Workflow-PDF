@@ -24,10 +24,10 @@ const FAELLE = [
   { name: 'die Tastatur löst Neuzeichnen aus', teil: 'C', a: 'Math.max(innerHeight, (window.screen || {}).height || 0)', e: 'innerHeight', trifft: /Tastatur/ },
   { name: 'freigegeben wird die ganze Seite, nicht nur das Blatt', teil: 'D', a: '      c.replaceWith(k); c.width', e: "      el.querySelector('.lage').innerHTML = ''; c.replaceWith(k); c.width", trifft: /D: Eingabe/ },
   { name: 'nach dem Schließen bleiben die Blätter', teil: 'E', a: 'S.beob = null; }\n    blaetterFrei();', e: 'S.beob = null; }', trifft: /geschlossen: keine/ },
-  { name: 'eine kaputte Seite wird endlos versucht', teil: 'E', a: ' && !(y.fehler > 2)', e: '', trifft: /nicht endlos/ },
+  { name: 'eine kaputte Seite wird endlos versucht', teil: 'E', a: ' && !(y.fehler > 2) && !BLATT.kaputt.has(y.el)', e: '', trifft: /nicht endlos/ },
   { name: 'nach dem Schließen sperrt der alte Lauf den neuen', teil: 'E', a: 'BLATT.lauf = null; BLATT.soll', e: 'BLATT.soll', auch: [["await new Promise(ok => setTimeout(ok, r)); continue;", "await new Promise(ok => { BLATT.wecker = setTimeout(ok, r); }); continue;"], ['function blaetterFrei() { ', 'function blaetterFrei() { clearTimeout(BLATT.wecker); '], ['if (!BLATT.lauf || BLATT.lauf.pdf !== S.pdf)', 'if (!BLATT.lauf)']], trifft: /der Rand noch wartet/ },
   { name: 'der Lauf des bisherigen PDFs sperrt den neuen', teil: 'E', a: 'if (!BLATT.lauf || BLATT.lauf.pdf !== S.pdf)', e: 'if (!BLATT.lauf)', trifft: /liefert eine Seite nie mehr/ },
-  { name: 'ein Fehler beim Zeichnen wird verschwiegen', teil: 'E', a: 'x.fehler = 9; console.error(e);', e: 'x.fehler = 9;', trifft: /gemeldet/ }
+  { name: 'ein Fehler beim Zeichnen wird verschwiegen', teil: 'E', a: 'BLATT.kaputt.add(el); console.error(e);', e: 'BLATT.kaputt.add(el);', trifft: /gemeldet/ }
 ];
 let gefangen = 0, durch = 0, falsch = 0, tot = 0; const paare = f => [[f.a, f.e], ...(f.auch || [])];
 const quelle = fs.readFileSync(path.join(WURZEL, A), 'utf8'), lebt = f => paare(f).every(([a]) => quelle.split(a).length === 2);

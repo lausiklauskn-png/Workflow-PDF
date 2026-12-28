@@ -2381,7 +2381,7 @@
      ⚠ Gezeichnet wird immer auf eine Leinwand, die in #seiten hängt: Daran erkennt die Pro-Hülle das Seitenblatt. Die erste Leinwand einer .seite ist die sichtbare. */
   const BLATT_RAND = 2, BLATT_MINI = 140, BLATT_MINI_WEIT = 40, BLATT_KANTE = 8192;
   if (!(window.WFP.blattSpeicher > 0)) window.WFP.blattSpeicher = 96e6;   // gewählt: zwei bis fünf Blätter am großen Monitor
-  const BLATT = { von: new WeakMap(), breite: 0, soll: [], lauf: null, dran: null, bewegt: 0 };   // von: nie Map, sie hielte jede ersetzte Seite samt Blatt fest
+  const BLATT = { von: new WeakMap(), breite: 0, soll: [], lauf: null, dran: null, bewegt: 0, kaputt: new WeakSet() };   // von: nie Map, sie hielte jede ersetzte Seite samt Blatt fest
   const blattFlaeche = c => c.width * c.height * 4;
   /* Maß des Blatts in Punkten. Damit alle sichtbaren Seiten in den Speicher passen, wird es bei hohem Zoom gröber; gerechnet mit der Höhe des
      Bildschirms, nicht des Fensters: Öffnet sich die Tastatur, wird nichts neu gezeichnet. */
@@ -2436,7 +2436,7 @@
   async function blaetterZeichnen(lauf) {
     for (;;) {
       await Promise.resolve(); if (BLATT.lauf !== lauf) return;
-      const x = BLATT.soll.find(y => y.el.isConnected && !blattGilt(y.el, y.m) && !(y.fehler > 2)); if (!x || !S.pdf) return;
+      const x = BLATT.soll.find(y => y.el.isConnected && !blattGilt(y.el, y.m) && !(y.fehler > 2) && !BLATT.kaputt.has(y.el)); if (!x || !S.pdf) return;
       // Der Rand wartet, bis das Rollen oder Zoomen zur Ruhe kommt
       if (!x.sichtbar) { const r = 150 - (performance.now() - BLATT.bewegt); if (r > 0) { await new Promise(ok => setTimeout(ok, r)); continue; } }
       if (!await blattZeichnen(x)) await new Promise(ok => setTimeout(ok, 60));
@@ -2457,7 +2457,7 @@
     } catch (e) {
       // Bricht der Kern oder die Hülle ein Zeichnen ab (Weiterrollen, Heranzoomen), ist das gewollt. Wird das Dokument gewechselt, auch. Alles andere wird gemeldet.
       const gewollt = d.weg || pdf !== S.pdf || !el.isConnected; if (gewollt) return true;
-      x.fehler = (x.fehler || 0) + 1; if (!e || e.name !== 'RenderingCancelledException') { x.fehler = 9; console.error(e); } return false;
+      x.fehler = (x.fehler || 0) + 1; if (!e || e.name !== 'RenderingCancelledException') { BLATT.kaputt.add(el); console.error(e); } return false;
     } finally {
       if (!gut) { c.width = c.height = 0; if (da) c.remove(); }
       if (BLATT.dran === d) BLATT.dran = null;
