@@ -23,7 +23,7 @@ const FAELLE = [
   { name: 'eine Mitteilung für jedes neue Dokument', datei: A, anker: "BED.still ? null : await hgBeginnen('einordnen'", ersatz: "false ? null : await hgBeginnen('einordnen'", trifft: /B13/ },
   { name: '„Einordnen" mit Auswahl ordnet alle ein', datei: A, anker: '      return einordnenLauf(new Set(ids));', ersatz: '      return einordnenLauf(null);', trifft: /B16/ },
   { name: 'Abbrechen hält das Einordnen nicht an', datei: A, anker: "if (BED.zustand === 'aus' || BED.zustand === 'fehler' || BED.stopp) return;", ersatz: "if (BED.zustand === 'aus' || BED.zustand === 'fehler') return;", trifft: /B17/ },
-  { name: 'die Bibliothek liest beim Öffnen wieder den Seitentext', datei: A, anker: '    zeichneBibliothek();\n    /* Pro-Umbau 5', ersatz: '    zeichneBibliothek(); texteNachholen();\n    /* Pro-Umbau 5', trifft: /B11/ },
+  { name: 'die Bibliothek liest beim Öffnen wieder den Seitentext', datei: A, anker: '    zeichneBibliothek(); seitenNachtragen();\n    /* Pro-Umbau 5', ersatz: '    zeichneBibliothek(); texteNachholen();\n    /* Pro-Umbau 5', trifft: /B11/ },
   { name: 'Seitentext aus dem Speicher zeichnet die Liste nicht neu', datei: A, anker: '{ TEXTE.set(r.id, SU.vorbereiten(r.seiten)); neu = true; await pause(); }', ersatz: '{ TEXTE.set(r.id, SU.vorbereiten(r.seiten)); await pause(); }', trifft: /B12b/ },
   { name: 'Bildbeschreibung meldet keine Hintergrundaufgabe', datei: B, anker: 'try { B.hg = W.ProHintergrund &&', ersatz: 'try { B.hg = null &&', trifft: /B20/ },
   { name: 'strich.js wird nicht geladen', datei: 'index.html', anker: '<script defer src="assets/strich.js?v=2"></script>\n', ersatz: '', trifft: /A1|B21|B22/ },
