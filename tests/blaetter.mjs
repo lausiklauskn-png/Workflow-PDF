@@ -127,6 +127,13 @@ await teil('D', async () => {
   const e = await page.evaluate(async () => { const S = window.__wfpdf.S; await window.__wfpdf.erkenneDok(S.doc, S.bytes, false, () => {}).catch(e => String(e)); return S.doc.fields.filter(f => f.page === 16).length; }); ok('D: Felder erkennen findet die Linie auf einer freigegebenen Seite', e >= 1, e); await schluss('D', page);
 });
 
+// Reines A4 bei hohem Zoom: Zwei Seiten passen genau in den Speicher, das Runden darf keine gröbere Stufe auslösen. Sonst wird an jeder Seitengrenze neu gezeichnet
+await teil('A', async () => { const page = await oeffnen([1138, 711, 2.25]); while (await page.evaluate(() => window.__wfpdf.S.zoom) < 1.9) await page.click('#zPlus'); await ruhe(page);
+  const an = (i, anteil) => page.evaluate(([i, a]) => { const e = document.querySelector(`.seite[data-i="${i}"]`), f = document.getElementById('edFlaeche'); f.scrollTop += e.getBoundingClientRect().top - f.getBoundingClientRect().top + e.offsetHeight * a; }, [i, anteil]), breite = i => page.evaluate(i => document.querySelector(`.seite[data-i="${i}"] canvas`).width, i);
+  await an(4, 0.2); await ruhe(page); await page.waitForTimeout(300); await ruhe(page); const eine = await breite(4); await an(4, 0.95); await page.waitForTimeout(300); await ruhe(page); const beide = await page.evaluate(() => { const f = document.getElementById('edFlaeche').getBoundingClientRect(), r = i => document.querySelector(`.seite[data-i="${i}"]`).getBoundingClientRect(); return r(4).bottom > f.top && r(5).top < f.bottom; }), zwei = [await breite(4), await breite(5)], n = await page.evaluate(() => window.__log.length);
+  for (let k = 0; k < 3; k++) { await an(4, 0.2); await page.waitForTimeout(300); await ruhe(page); await an(4, 0.95); await page.waitForTimeout(300); await ruhe(page); } const neu = await page.evaluate(n => window.__log.slice(n).filter(z => z.seite === 4 || z.seite === 5).length, n);
+  ok('A: reines A4 bei Zoom um 2: gleich breit mit einer und zwei sichtbaren Seiten, hin und her ohne Neuzeichnen', beide && eine > 2000 && zwei.every(b => b === eine) && neu === 0, { beide, eine, zwei, neu, zoom: await page.evaluate(() => window.__wfpdf.S.zoom) }); await schluss('A', page); });
+
 await teil('E', async () => {
   const page = await oeffnen([1280, 800, 2]); for (let i = 0; i < 8; i++) { await zeige(page, i); await page.waitForTimeout(60); } await page.click('#edZurueck'); await page.waitForTimeout(400); ok('E: Dokument geschlossen: keine Leinwand hält noch Speicher', (await stand(page)).mb === 0, await stand(page));
   // Dasselbe Dokument, eine Seite lässt sich nicht zeichnen
