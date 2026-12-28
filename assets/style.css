@@ -96,6 +96,7 @@ button{cursor:pointer}
 .seite{position:relative;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.25);touch-action:pan-x pan-y}
 .seite canvas{display:block;width:100%;height:100%}
 .seite canvas.blatt-neu{position:absolute;inset:0;visibility:hidden}
+.blatt-hinweis{position:absolute;left:8%;right:8%;top:24px;padding:8px 10px;border:1px solid #c9c4b8;border-radius:6px;background:#fff;color:#333;font-size:.85rem;text-align:center;pointer-events:none}
 .seite-nr{position:absolute;right:-2px;top:-20px;font-size:.75rem;color:#4b5160}
 .lage{position:absolute;inset:0}
 .seite.platzieren .lage{cursor:crosshair;background:rgba(29,78,216,.04)}
