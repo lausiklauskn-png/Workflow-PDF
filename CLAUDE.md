@@ -22,22 +22,25 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
-## ⏱ Suche nach Bedeutung wartet nie endlos (1.2.21, wartet auf die Bauregel)
+## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)
 
-Modul 03 hat keine Frist: Verstummt sein Rechenteil (Worker, vermutlich nach dem Standby), meldet es weiter „bereit“ und antwortet nie. Einordnen und Suche standen dann für immer.
-- **Wächter** (`rechnen`, `BD.wachFrist`, Werte in `BD.FRIST`): je Block mindestens 40 s, sonst das Zehnfache des auf dem Gerät Gemessenen, höchstens 20 s je Abschnitt; je Suche 30 s, dazu die Frist eines gerade laufenden Blocks. Gezählt
-  wird **Wachzeit**: im Standby stehen Seite und Rechenteil still, das ist kein Schweigen. Das Einordnen insgesamt, das Lesen und der Download haben keine Grenze, nur ein Stillstand. ⚠ Werte gewählt, nicht am Tablet gemessen.
-- **Einmal frisch laden** (`modellFrisch`): kommt nichts oder ein Fehler, wird das Modell neu gestartet und **dieselbe** Arbeit wiederholt. Was sonst noch wartet, geht mit demselben Neustart weiter. ⚠ Modul 03 kann nicht zurück auf
-  Anfang: die Datei läuft noch einmal, der alte Rechenteil wird beendet (beim Anlegen gemerkt, `modellInit`). Bringt eine Hülle `SbkimEmbedding` selbst mit (`BED.eigenesModul` leer), bleibt es stehen und wird nur noch einmal gefragt.
-  Neu gestartet wird nur aus dem Vorrat des Geräts, nie ungefragt aus dem Netz.
-- **Danach** (`modellTot`): Zustand `fehler`, Satz mit „↻ Erneut versuchen“ in der Leiste und unter den Worttreffern. Nie „bereit“. Rechnet das Modell sonst noch, wird nur das eine Dokument ausgelassen (`BED.gescheitert`, gezählt in der Leiste).
-- **„Bereit“ nur mit Zahl:** ist nichts eingeordnet, sagen Leiste und Suche genau das (`[data-bed-leer]`).
-- **Kennung des Modells** hinten im Fingerabdruck (`signatur(st, modell)`, `n-hash@modell@384`). ⚠ Das Modell von vor 1.2.21 (`MODELL_ALT`) trägt **keine**: der heutige Bestand gilt weiter. Anderes Modell → alles einmal neu, mit Satz in der
-  Leiste. `netz.js` nimmt nur Vektoren des geladenen Modells.
-- **Speicher voll oder hängt** (`vekSichern`, `BED.speicherVoll`): Hinweis, weiter im Arbeitsspeicher, bis zum nächsten eigenen Tipp kein weiteres Schreiben. Hängt schon das Lesen, wird nichts überschrieben. Auch Seitentext, der sich nicht
-  speichern lässt, zählt für die Suche.
-- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `sprache-texte.js?v=70` (10 neue Sätze je EN/RU/AR). Probe `tests/suche-frist.mjs` (in `npm test`, 54 grün; L mit dem echten Modul 03) ·
-  Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (29 Fälle). ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
+⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`** (main `35486fbb`; dieselbe in Mein-Rezeptbuch `docs/BAUREGEL_VEKTOREN_NACHLESEN.md`). Anlass: Verstummte der Rechenteil des Sprachmodells (Worker), warteten Einordnen und Suche für immer, und
+die App zeigte weiter „bereit“.
+- **Modul 03** byte-gleich aus Sage, mit eigenen Fristen in Wachzeit, `reload()`, `getModelInfo()` und Fehler-Codes. ⚠ **Die App startet nie selbst einen Rechenteil**: sie stellt die Fristen ein (`fristen`, `BD.FRIST`: 20 s je Abschnitt; ist das Gerät
+  gemessen, das Zehnfache davon; mindestens 20 s je Aufruf, dann 5 s Nachfrage). Das Modul beendet den stummen und lädt beim nächsten Aufruf frisch, nur vom Gerät.
+- **`rechnen`** wiederholt dieselbe Arbeit EINMAL (eine abgebrochene Suche wiederholt das Modul nicht), dazu ein Rückhalt der App für Module ohne eigene Fristen. Danach `modellTot`: Zustand `fehler`, Meldung mit „↻ Erneut versuchen“ in der
+  Leiste und unter den Worttreffern, nie „bereit“. Beim Einordnen mit Zahl („n von m Dokumenten konnten nicht eingeordnet werden“).
+- **Suche: 30 s Wachzeit**, dann steht eine Meldung da (`[data-bed-dauert]`); kommt das Ergebnis doch noch, ersetzt es sie. Das Einordnen insgesamt, das Lesen und der Download haben keine Grenze, nur ein Stillstand.
+- **Nie ungefragt aus dem Netz:** fehlt das Modell auf dem Gerät oder antwortet das aus dem Ordner (`getModelSource() === 'local'`) auch frisch geladen nicht, fragt „Erneut versuchen“ vor dem Download. Beim Öffnen kommt nie eine Frage.
+- **Öffnen lädt kein Modell**, wenn alles gespeichert ist: `modellBereit` lädt es beim ersten Rechnen. Ausnahme: „Im Netz antworten“ ist an (`netzAn`). ⚠ Bis dahin melden die Mycel-Fenster „Sprachmodell nicht geladen“.
+- **Kennung des Modells** hinten im Fingerabdruck, Aufbau wie im Küchen-Kern (`BD.kennung`). ⚠ Das heutige Modell (`MODELL_ALT`) trägt **keine**: der Bestand gilt weiter. Anderes Modell → alles einmal neu, mit Meldung. `netz.js` nimmt nur Vektoren des
+  geladenen Modells. ⚠ Modul 03 nennt heute weder Revision noch Prüfsumme; eine ausgetauschte Datei unter demselben Namen fällt erst auf, wenn es das tut.
+- **Nur Heiles zählt** (`BD.vektorGut`: Länge, NaN, Typ); Vektoren ohne Dokument werden beim Öffnen geräumt. Gelesen wird in Stücken (`DB.teile`, neu in db.js); eine Ablage ohne das (Tresor der Pro-App) liest über `all`.
+- **Scheitert nur ein Dokument**, wird es ausgelassen und gezählt (`BED.gescheitert`), mit „Erneut versuchen“. **Speicher voll oder hängt** (`vekSichern`): Hinweis, weiter im Arbeitsspeicher. Auch Seitentext, der sich nicht speichern lässt, zählt.
+- **Abweichung von der Regel, benannt:** Der Fingerabdruck bleibt der bisherige (FNV-1a je Dokument, nicht SHA-256 je Eintrag), sonst würde der ganze Bestand neu gerechnet. Kein Riegel für eine fremd angelegte Datenbank ohne Tabelle: unsere
+  Vektoren liegen in der Datenbank der App selbst.
+- Version **1.2.21**, Cache **v138**, `app.js?v=99`, `bedeutung.js?v=3`, `netz.js?v=3`, `db.js?v=11`, `03_embedding.js?v=4`, `sprache-texte.js?v=70`. Probe `tests/suche-frist.mjs` (in `npm test`, 81 grün; echtes Modul 03, gestellt ist die Bibliothek
+  dahinter; `NUR_TEIL=BF`) · Gegenprobe `node tests/gegenprobe_suche-frist.mjs` (41 Fälle). Gemessen im Behälter: 2800 Dokumente öffnen in rund 0,85 s. ⚠ Echtes Sprachmodell, Standby und voller Speicher am Tablet nicht gemessen.
 
 ## 🧷 Lücken im Datensatz, Haftungshinweis (1.2.20, 2026-12-26)
 
