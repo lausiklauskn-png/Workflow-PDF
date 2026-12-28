@@ -2329,8 +2329,8 @@
     alle.forEach(el => {
       el.querySelectorAll('.feld').forEach(fe => { const f = S.doc.fields.find(x => x.id === fe.dataset.id), z = fe.querySelector('input,textarea,.wert'), a = fe.querySelector('.flink'); if (f && z) schriftAnpassen(f, z, fe); if (a && z) a.style.fontSize = z.style.fontSize; });
     });
-    for (const el of alle) { const z = BLATT.von.get(el); if (z) z.veraltet = true; }
-    BLATT.breite = bw; blaetterOrdnen();   // die alten Blätter bleiben gestreckt stehen, bis die neuen fertig sind
+    for (const el of alle) { const z = BLATT.von.get(el); if (z) z.veraltet = true; BLATT.kaputt.delete(el); }
+    BLATT.breite = bw; BLATT.stufe = 0; blaetterOrdnen();   // die alten Blätter bleiben gestreckt stehen, bis die neuen fertig sind
     t.el.scrollIntoView({ block: 'nearest' });
     return true;
   }
@@ -2353,7 +2353,7 @@
     if (S.beob) S.beob.disconnect();
     // Meldet, wenn eine Seite ins Bild kommt oder es verlässt: dann wird neu entschieden, welche Blätter gebraucht werden
     S.beob = new IntersectionObserver(() => blaetterOrdnen(), { root: $('edFlaeche') });
-    const bw = seitenBreite(); _rzBreite = BLATT.breite = bw;
+    const bw = seitenBreite(); _rzBreite = BLATT.breite = bw; BLATT.stufe = 0;
     S.doc.pages.forEach((p, i) => {
       const el = document.createElement('div'); el.className = 'seite'; el.dataset.i = i;
       el.style.width = bw + 'px'; el.style.height = Math.round(bw * p.h / p.w) + 'px';
@@ -2379,9 +2379,10 @@
      • Gezeichnet wird eins nach dem anderen, das nächste am Bild zuerst. Was nicht mehr gebraucht wird (weitergerollt, andere Breite), wird abgebrochen.
      ⚠ Wer den Inhalt einer Seite braucht (Drucken, Teilen, Erkennung, Vorschaubild), nimmt S.pdf oder S.bytes, nie die Leinwand: Sie kann leer oder die Vorschau sein.
      ⚠ Gezeichnet wird immer auf eine Leinwand, die in #seiten hängt: Daran erkennt die Pro-Hülle das Seitenblatt. Die erste Leinwand einer .seite ist die sichtbare. */
-  const BLATT_RAND = 2, BLATT_MINI = 140, BLATT_MINI_WEIT = 40, BLATT_KANTE = 8192;
+  const BLATT_RAND = 2, BLATT_VERSUCHE = 3, BLATT_MINI = 140, BLATT_MINI_WEIT = 40, BLATT_KANTE = 8192;
   if (!(window.WFP.blattSpeicher > 0)) window.WFP.blattSpeicher = 96e6;   // gewählt: zwei bis fünf Blätter am großen Monitor
-  const BLATT = { von: new WeakMap(), breite: 0, soll: [], lauf: null, dran: null, bewegt: 0, kaputt: new WeakSet() };   // von: nie Map, sie hielte jede ersetzte Seite samt Blatt fest
+  const BLATT = { von: new WeakMap(), breite: 0, soll: [], lauf: null, dran: null, bewegt: 0, stufe: 0, kaputt: new WeakMap() };   // kaputt: Seite → { n: Fehlschläge, zu: erst wieder, wenn sie neu ins Bild kommt }
+    // von: nie Map, sie hielte jede ersetzte Seite samt Blatt fest
   const blattFlaeche = c => c.width * c.height * 4;
   /* Maß des Blatts in Punkten. Damit alle sichtbaren Seiten in den Speicher passen, wird es bei hohem Zoom gröber; gerechnet mit der Höhe des
      Bildschirms, nicht des Fensters: Öffnet sich die Tastatur, wird nichts neu gezeichnet. */
@@ -2424,7 +2425,12 @@
     /* Was zu sehen ist, wird immer gezeichnet: Reicht der Speicher nicht für alle (hohe und flache Seiten gemischt), werden sie gröber, in festen Stufen,
        damit nicht jedes Stück Rollen neu zeichnet. Nur der Rand entfällt. */
     const massen = reihe.map(i => blattMass(S.doc.pages[i])), brauch = f => massen.slice(0, n).reduce((s, m) => s + m.b * m.h * f * f * 4, 0);
-    let grob = 1; while (grob > 0.1 && brauch(grob) > window.WFP.blattSpeicher * 1.001) grob *= 0.8;
+    let k0 = BLATT.stufe; const passt = (k, mehr) => brauch(0.8 ** k) + mehr * 0.64 ** k <= window.WFP.blattSpeicher * 1.001;
+    // Feiner erst, wenn auch die nächste Seite davor oder dahinter noch hineinpasst: sonst zeichnete jedes Hin und Her an der Grenze neu
+    const dazu = i => { if (!els[i]) return 0; const m = blattMass(S.doc.pages[i]); return m.b * m.h * 4; }, naechste = k0 ? Math.max(dazu(a - 1), dazu(e + 1)) : 0;
+    while (k0 && passt(k0 - 1, naechste)) k0--;
+    while (k0 < 10 && !passt(k0, 0)) k0++;
+    const grob = 0.8 ** (BLATT.stufe = k0);
     if (grob < 1) for (const m of massen) { m.b = Math.max(1, Math.floor(m.b * grob)); m.h = Math.max(1, Math.floor(m.h * grob)); }
     let summe = 0; const soll = [];
     reihe.forEach((i, k) => { const m = massen[k], g = m.b * m.h * 4; if (k >= n && summe + g > window.WFP.blattSpeicher * 1.001) return; summe += g; soll.push({ i, el: els[i], m, sichtbar: k < n }); });
@@ -2432,16 +2438,24 @@
     // Schon Gezeichnetes eine Seite weiter draußen bleibt, solange Platz ist: sonst würde an der Grenze ständig neu gezeichnet
     for (const i of [e + BLATT_RAND + 1, a - BLATT_RAND - 1]) { const zu = els[i] && BLATT.von.get(els[i]); if (zu && !zu.mini && blattGilt(els[i], zu) && summe + blattFlaeche(zu.c) <= window.WFP.blattSpeicher) { summe += blattFlaeche(zu.c); da.add(i); } }
     for (let i = 0; i < els.length; i++) { const zu = BLATT.von.get(els[i]); if (!zu) continue; const weit = i < a - BLATT_MINI_WEIT || i > e + BLATT_MINI_WEIT; if (weit) blattFrei(els[i], true); else if (!da.has(i)) blattFrei(els[i]); }
+    for (let i = 0; i < els.length; i++) { const k = BLATT.kaputt.get(els[i]); if (k && (i < a || i > e)) k.zu = false; }   // aus dem Bild: beim nächsten Mal wieder versuchen
     BLATT.soll = soll; BLATT.bewegt = performance.now();
     const d = BLATT.dran, erste = soll.find(x => !blattGilt(x.el, x.m));
     if (d && !d.weg) { const s = soll.find(x => x.el === d.el); if (!s || s.m.b !== d.m.b || s.m.h !== d.m.h || d.pdf !== S.pdf || (erste && erste.sichtbar && !s.sichtbar)) blattAbbrechen(); }
     // Ein Lauf je geöffnetem PDF. Der alte kann noch auf etwas warten, das nach dem Schließen nie mehr kommt: Er darf den neuen nicht aufhalten
     if (!BLATT.lauf || BLATT.lauf.pdf !== S.pdf) { const lauf = BLATT.lauf = { pdf: S.pdf }; blaetterZeichnen(lauf).finally(() => { if (BLATT.lauf === lauf) BLATT.lauf = null; }); }
   }
+  /* Ließ sich eine Seite nicht zeichnen, kann es am knappen Speicher gelegen haben: höchstens BLATT_VERSUCHE, der nächste erst, wenn sie wieder ins Bild kommt.
+     Zoom, Drehen und Öffnen bauen die Seiten neu und fangen von vorn an. */
+  const blattDarf = y => { const k = BLATT.kaputt.get(y.el); return !k || (y.sichtbar && !k.zu && k.n < BLATT_VERSUCHE); };
+  function blattHinweis(el, da) {
+    const h = el.querySelector('.blatt-hinweis'); if (!da) { if (h) h.remove(); return; } if (h) return;
+    const n = document.createElement('div'); n.className = 'blatt-hinweis'; n.setAttribute('role', 'status'); n.textContent = 'Diese Seite lässt sich gerade nicht zeichnen. Größer oder kleiner stellen versucht es noch einmal.'; el.querySelector('.lage').before(n);   // unter den Feldern: Er darf keines verdecken
+  }
   async function blaetterZeichnen(lauf) {
     for (;;) {
       await Promise.resolve(); if (BLATT.lauf !== lauf) return;
-      const x = BLATT.soll.find(y => y.el.isConnected && !blattGilt(y.el, y.m) && !(y.fehler > 2) && !BLATT.kaputt.has(y.el)); if (!x || !S.pdf) return;
+      const x = BLATT.soll.find(y => y.el.isConnected && !blattGilt(y.el, y.m) && blattDarf(y)); if (!x || !S.pdf) return;
       // Der Rand wartet, bis das Rollen oder Zoomen zur Ruhe kommt
       if (!x.sichtbar) { const r = 150 - (performance.now() - BLATT.bewegt); if (r > 0) { await new Promise(ok => setTimeout(ok, r)); continue; } }
       if (!await blattZeichnen(x)) await new Promise(ok => setTimeout(ok, 60));
@@ -2458,11 +2472,12 @@
       d.auftrag = seite.render({ canvasContext: c.getContext('2d'), viewport: seite.getViewport({ scale: m.b / v1.width }) });
       await d.auftrag.promise; if (d.weg) return true;
       if (da) { alt.remove(); c.className = ''; alt.width = alt.height = 0; }
-      BLATT.von.set(el, { c, pdf, seite, b: m.b, h: m.h, breite: BLATT.breite }); gut = true; return true;
+      BLATT.von.set(el, { c, pdf, seite, b: m.b, h: m.h, breite: BLATT.breite }); BLATT.kaputt.delete(el); blattHinweis(el, false); gut = true; return true;
     } catch (e) {
       // Bricht der Kern oder die Hülle ein Zeichnen ab (Weiterrollen, Heranzoomen), ist das gewollt. Wird das Dokument gewechselt, auch. Alles andere wird gemeldet.
       const gewollt = d.weg || pdf !== S.pdf || !el.isConnected; if (gewollt) return true;
-      x.fehler = (x.fehler || 0) + 1; if (!e || e.name !== 'RenderingCancelledException') { BLATT.kaputt.add(el); console.error(e); } return false;
+      x.fehler = (x.fehler || 0) + 1; if (e && e.name === 'RenderingCancelledException' && x.fehler < 3) return false;
+      const k = BLATT.kaputt.get(el) || { n: 0 }; k.n++; k.zu = true; BLATT.kaputt.set(el, k); blattHinweis(el, true); console.error(e); return true;
     } finally {
       if (!gut) { c.width = c.height = 0; if (da) c.remove(); }
       if (BLATT.dran === d) BLATT.dran = null;

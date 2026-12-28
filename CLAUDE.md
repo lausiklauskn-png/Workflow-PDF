@@ -22,6 +22,16 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧾 Eine Seite, die sich nicht zeichnen lässt (1.2.24, 2026-12-28)
+
+Fund der unabhängigen Prüfung von 1.2.23: Scheiterte eine Seite einmal (bei knappem Speicher liefert die Leinwand manchmal nichts), blieb sie weiß, auch nach Wegrollen und Zurück.
+- **Bis zu `BLATT_VERSUCHE` 3 Versuche**, der nächste erst, wenn die Seite wieder ins Bild kommt (`blattDarf`, `BLATT.kaputt`). Zoom, Drehen und Öffnen fangen von vorn an.
+- Ab dem ersten Fehlschlag steht ein kurzer Hinweis auf der Seite (`.blatt-hinweis`, vier Sprachen); steht sie da, ist er weg. Er liegt unter den Feldern (vor `.lage`). Gibt die Leinwand stillschweigend ein leeres Bild, merkt das niemand.
+- **Gröber und wieder feiner** (`BLATT.stufe`, je Stufe 0,8): gröber, sobald das Sichtbare nicht passt; feiner erst, wenn auch die nächste Seite davor oder dahinter noch hineinpasst.
+  Sonst zeichnete jedes Hin und Her an der Grenze zweier Stufen neu. Neue Breite, Zoom und Öffnen beginnen wieder bei der feinsten Stufe.
+- **Nicht gebaut:** lange schmale Seiten (Kassenbon 1:7) sind bei großem Zoom weiter unscharf. Ein Blatt ist eine Leinwand, und eine so lange scharf zu halten sprengt den Speicher; das ginge nur in Kacheln.
+- Version **1.2.24**, Cache **v141**, `app.js?v=102`, `style.css?v=54`, `sprache-texte.js?v=72` (1 neuer Satz je EN/RU/AR). Probe `tests/blaetter.mjs` (53 grün, Teil E) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (31 Fälle).
+
 ## 🧾 Gezeichnete Seiten werden wieder freigegeben (1.2.23, 2026-12-28)
 
 Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichnete Blatt blieb liegen; 20 Seiten durchgeblättert hielten 206 bis 884 MB, Zoomen und Drehen wurden träge.
@@ -36,7 +46,6 @@ Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichn
   fertig da (vorher 0,99 · 1,14 · 1,90 s).
 - ⚠ **Ein Zeichenlauf je geöffnetem PDF** (`BLATT.lauf = { pdf }`); beim Schließen und beim Wechsel gilt der alte nicht mehr. Von der CI gefunden: Schloss man innerhalb von 150 ms nach dem Rollen,
   löschte das den Wecker, auf den der Lauf wartete. Er endete nie, und danach blieben alle Seiten weiß. Nie auf etwas warten, das beim Schließen wegfällt.
-  Eine Seite, die sich nicht zeichnen lässt, wird einmal gemeldet und erst nach dem nächsten Neubau (Zoom, Drehen, Öffnen) wieder versucht (`BLATT.kaputt`).
 - **Was zu sehen ist, bleibt nie weiß:** Reicht der Speicher nicht (hohe und flache Seiten gemischt), werden die Blätter in festen Stufen gröber; nur der Rand entfällt.
 - Wer die Seiten bei gleichem Maß neu bauen lässt, bekommt sie neu gezeichnet (`veraltet`): Die Hülle braucht das, wenn sie Markierungen ausblendet (Fund von WPP-B6).
 - **Mit behoben, Datenverlust in einer Ablage ohne `aendern`** (der Tresor der Pro-App kennt es laut WPP-B6 inzwischen): Lief das Speichern des Editors noch, konnte eine Änderung aus dem Hintergrund (`dbAendern`) den Stand davor lesen und danach zurückschreiben. ⚠ **Ganze Datensätze über

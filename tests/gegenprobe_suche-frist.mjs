@@ -39,7 +39,7 @@ const FAELLE = [
   { name: 'QUELLE: beim Festlegen wird schon geladen', teil: 'O', datei: A, a: '    E.__wfpNurGeraet = true;', e: '    E.__wfpNurGeraet = true; E.init({}).catch(() => {});', trifft: /das Öffnen selbst lädt nichts/ },
   { name: 'QUELLE: ein anderer Aufrufer bricht den Download ab', teil: 'O', datei: A, a: 'if (_zustimmung) await _zustimmung.catch(() => {}); ', e: '', trifft: /während eines Downloads mit Zustimmung/ },
   { name: 'QUELLE: Modul 03 bekommt nicht gesagt „nur vom Gerät“', teil: 'O', datei: A, a: 'nurVomGeraet: !erlaubt', e: 'nurVomGeraet: false', trifft: /O: / },
-  { name: 'QUELLE: nach dem Laden mit Zustimmung bleibt der Weg offen', teil: 'O', datei: A, a: 'if (erlaubt) await E.init(Object.assign(fristen(), { nurVomGeraet: true }));', e: '', trifft: /holt auch reload\(\) nichts mehr/ },
+  { name: 'QUELLE: nach dem Laden mit Zustimmung bleibt der Weg offen', teil: 'O', datei: A, a: 'if (erlaubt) await E.init(Object.assign(fristen(), { nurVomGeraet: true }));', e: '', auch: [['    modellSchuetzen(window.SbkimEmbedding);\n', '']], trifft: /holt auch reload\(\) nichts mehr/ },
   { name: 'QUELLE: eine kaputte Kopie gilt als gewöhnlicher Fehler', teil: 'O', datei: A, a: "throw modellFehlt();\n      throw e;", e: 'throw e;\n      throw e;', trifft: /kaputte Kopie|nur config/ },
   { name: 'QUELLE: bei kaputter Kopie wird nicht gefragt', teil: 'O', datei: A, a: " || BED.fehlerArt === 'fehlt')) {", e: ')) {', trifft: /„Nicht laden“: weiterhin|„Neu laden“ holt es/ },
   { name: 'QUELLE: irgendeine Kopie genügt, die Wurzel bleibt der eigene Server', teil: 'O', datei: A, a: "resolve/main/') ? '' : null;", e: "resolve/main/') ? w : null;", trifft: /Modul ohne „nurVomGeraet“/ },
@@ -48,7 +48,7 @@ const FAELLE = [
   { name: 'QUELLE: ein verschwundener Ordner gilt als vorhanden', teil: 'O', datei: A, a: "if (a.ok && (await a.text()).trim()[0] === '{') return w;", e: 'return w;', trifft: /Ordner der Hülle weg/ },
   { name: 'QUELLE: ohne Kopie wird ungefragt geholt', teil: 'O', datei: A, a: 'if (q === null && !erlaubt) throw modellFehlt();', e: '', trifft: /Modul ohne „nurVomGeraet“/ },
   { name: 'QUELLE: „Nicht laden“ geht über reload', teil: 'O', datei: A, a: '(erlaubt || BED.haengt)', e: 'true', trifft: /der herunterladen dürfte/ },
-  { name: 'QUELLE: „Im Netz antworten“ lädt selbst', teil: 'O', datei: 'assets/netz.js', a: "if (W.WFP && typeof W.WFP.modellBereit === 'function') await W.WFP.modellBereit(); else ", e: '', trifft: /„Im Netz antworten“ holt/ },
+  { name: 'QUELLE: „Im Netz antworten“ lädt selbst', teil: 'O', datei: 'assets/netz.js', a: "if (W.WFP && typeof W.WFP.modellBereit === 'function') await W.WFP.modellBereit(); else ", e: '', auch: [['    modellSchuetzen(window.SbkimEmbedding);\n', '', A]], trifft: /„Im Netz antworten“ holt/ },
   { name: 'SPERRE: eine gesperrte Ablage gilt als voll', teil: 'P', datei: A, a: 'if (!ablageGesperrt(e)) {', e: 'if (true) {', trifft: /P: Sperre beim (Speichern|Lesen)/ },
   { name: 'SPERRE: eine offene Antwort zählt nicht als Sperre', teil: 'P', datei: A, a: '(!!e.stumm && fremdeAblage()) || ', e: '', trifft: /P: Sperre beim (Speichern|Lesen) \(offen/ },
   { name: 'SPERRE: der erste Fehler mitten in der Arbeit gilt als echter', teil: 'P', datei: A, a: 'nochmal = fremdeAblage()', e: 'nochmal = false', trifft: /P: Sperre beim Speichern \(wirft/ },
@@ -83,7 +83,8 @@ const FAELLE = [
   { name: 'Vektoren landen in der Sicherung', teil: 'N', datei: 'assets/sicherung.js', a: 'return { art: ART, fassung: FASSUNG, erstellt: new Date().toISOString(), ordner,', e: "return { vektoren: await db.all('vektoren'), art: ART, fassung: FASSUNG, erstellt: new Date().toISOString(), ordner,", trifft: /N: / },
 ];
 const paare = f => [[f.a, f.e], ...(f.auch || [])];
-const lebt = f => { const t = fs.readFileSync(path.join(WURZEL, f.datei), 'utf8'); return paare(f).every(([a]) => t.split(a).length === 2); };
+const dateien = f => [...new Set([f.datei, ...(f.auch || []).map(x => x[2] || f.datei)])], fuer = (f, d) => paare(f).filter(x => (x[2] || f.datei) === d);   // auch: [Anker, Ersatz, andere Datei]
+const lebt = f => dateien(f).every(d => { const t = fs.readFileSync(path.join(WURZEL, d), 'utf8'); return fuer(f, d).every(([a]) => t.split(a).length === 2); });
 let gefangen = 0, durch = 0, falsch = 0, tot = 0;
 if (process.env.NUR_ANKER) {
   for (const f of FAELLE) if (!lebt(f)) { tot++; console.log('  ☠ TOTER ANKER: ' + f.name); }
@@ -102,8 +103,8 @@ await Promise.all(Array.from({ length: Math.max(1, +(process.env.PARALLEL || 3))
   const k = kopieAnlegen();
   try { while (rest.length) {
     const f = rest.shift(); if (!lebt(f)) { tot++; console.log('  ☠ TOTER ANKER: ' + f.name); continue; }
-    const z = path.join(k, f.datei), heil = fs.readFileSync(z, 'utf8'); fs.writeFileSync(z, paare(f).reduce((t, [a, e]) => t.replace(a, () => e), heil));
-    const rote = (await lauf(k, f.teil)).aus.split('\n').filter(l => l.includes('✗ ROT')); fs.writeFileSync(z, heil);
+    const heil = dateien(f).map(d => [path.join(k, d), fs.readFileSync(path.join(k, d), 'utf8'), d]); for (const [z, t0, d] of heil) fs.writeFileSync(z, fuer(f, d).reduce((t, [a, e]) => t.replace(a, () => e), t0));
+    const rote = (await lauf(k, f.teil)).aus.split('\n').filter(l => l.includes('✗ ROT')); for (const [z, t0] of heil) fs.writeFileSync(z, t0);
     if (!rote.length) { durch++; console.log('  ✗ DURCHGERUTSCHT: ' + f.name); }
     else if (!rote.some(l => f.trifft.test(l))) { falsch++; console.log('  ⚠ AUS FALSCHEM GRUND: ' + f.name + '\n      ' + rote.join('\n      ').slice(0, 600)); }
     else { gefangen++; console.log('  ✓ gefangen: ' + f.name + '  (' + rote.length + ' rot)'); }
