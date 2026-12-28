@@ -2224,6 +2224,7 @@
     $('sc-ed').classList.remove('on'); $('sc-bib').classList.add('on');
     $('kopfSub').removeAttribute('data-kein-ue'); $('kopfSub').textContent = 'Formulare einlesen · Felder setzen · übersetzen · PDF ausgeben';
     if (S.beob) { S.beob.disconnect(); S.beob = null; }
+    blaetterFrei();
     S.doc = null; S.sel = null; S.funde = []; S.fundIdx = -1; $('edSuche').value = '';
     if (!ohneHistory && location.hash === '#dok') history.back();
     ladeBibliothek();
@@ -2312,24 +2313,36 @@
     alle.forEach((el, i) => { const p = S.doc.pages[i]; el.style.width = bw + 'px'; el.style.height = Math.round(bw * p.h / p.w) + 'px'; });
     alle.forEach(el => {
       el.querySelectorAll('.feld').forEach(fe => { const f = S.doc.fields.find(x => x.id === fe.dataset.id), z = fe.querySelector('input,textarea,.wert'), a = fe.querySelector('.flink'); if (f && z) schriftAnpassen(f, z, fe); if (a && z) a.style.fontSize = z.style.fontSize; });
-      _gerendert.delete(el); el._neuesBlatt = true; S.beob.unobserve(el); S.beob.observe(el);   // meldet sichtbare Seiten noch einmal: sie werden neu gezeichnet
     });
+    BLATT.breite = bw; blaetterOrdnen();   // die alten Blätter bleiben gestreckt stehen, bis die neuen fertig sind
     t.el.scrollIntoView({ block: 'nearest' });
     return true;
   }
   let _rzBreite = 0;   // Breite beim letzten Zeichnen (siehe resize)
   function seitenBreite() { const fl = $('edFlaeche'); return Math.round(Math.min(fl.clientWidth - 24, 920) * S.zoom); }
+  /* Die Stelle, an der man liest: Seite und Anteil am oberen Rand der Fläche */
+  function leseStelle() {
+    const fl = $('edFlaeche'), oben = fl.getBoundingClientRect().top; if (!fl.clientHeight || fl.scrollTop < 1) return null;
+    for (const el of $('seiten').children) { const r = el.getBoundingClientRect(); if (r.bottom > oben && r.height) return { i: +el.dataset.i, anteil: (oben - r.top) / r.height }; }
+    return null;
+  }
+  function leseStelleSetzen(s) {
+    const el = s && $('seiten').children[s.i]; if (!el) return;
+    const fl = $('edFlaeche'), r = el.getBoundingClientRect(); fl.scrollTop += r.top + s.anteil * r.height - fl.getBoundingClientRect().top;
+  }
   function zeichneSeiten(neu) {
     if (!neu && seitenAnpassen(seitenBreite())) { _rzBreite = seitenBreite(); return; }
-    const tipp = tippStelle(), rolle = $('edFlaeche').scrollTop;
+    const tipp = tippStelle(), stelle = neu ? null : leseStelle(), alteBlaetter = blaetterMitnehmen(neu);
     const box = $('seiten'); box.innerHTML = '';
     if (S.beob) S.beob.disconnect();
-    S.beob = new IntersectionObserver(eintraege => { for (const e of eintraege) if (e.isIntersecting) seiteRendern(+e.target.dataset.i); }, { root: $('edFlaeche'), rootMargin: '800px 0px' });
-    const bw = seitenBreite(); _rzBreite = bw;
+    // Meldet, wenn eine Seite ins Bild kommt oder es verlässt: dann wird neu entschieden, welche Blätter gebraucht werden
+    S.beob = new IntersectionObserver(() => blaetterOrdnen(), { root: $('edFlaeche') });
+    const bw = seitenBreite(); _rzBreite = BLATT.breite = bw;
     S.doc.pages.forEach((p, i) => {
       const el = document.createElement('div'); el.className = 'seite'; el.dataset.i = i;
       el.style.width = bw + 'px'; el.style.height = Math.round(bw * p.h / p.w) + 'px';
-      el.innerHTML = `<span class="seite-nr">Seite ${i + 1} / ${S.doc.pages.length}</span><canvas></canvas><div class="lage"></div>`;
+      el.innerHTML = `<span class="seite-nr">Seite ${i + 1} / ${S.doc.pages.length}</span><canvas width="0" height="0"></canvas><div class="lage"></div>`;
+      const alt = alteBlaetter.get(i); if (alt) { el.querySelector('canvas').replaceWith(alt.c); BLATT.von.set(el, alt); }
       const lage = el.querySelector('.lage');
       lage.addEventListener('pointerdown', e => {
         if (e.target !== lage) return;
@@ -2339,24 +2352,97 @@
       box.appendChild(el); S.beob.observe(el);
       zeichneFelder(i);
     });
-    if (tipp && !neu) { $('edFlaeche').scrollTop = rolle; tippZurueck(tipp); }
+    leseStelleSetzen(stelle);
+    if (tipp && !neu) tippZurueck(tipp);
   }
-  const _gerendert = new WeakMap();   // nie Map: sie hielte jede ersetzte Seite samt Blatt fest (viele MB je Zoomen oder Drehen)
-  async function seiteRendern(i) {
-    const el = document.querySelector(`.seite[data-i="${i}"]`); if (!el || !S.pdf) return;
-    const key = el.clientWidth + ':' + S.doc.id; if (_gerendert.get(el) === key) return; _gerendert.set(el, key);
+  /* Blätter (1.2.23). Ein Blatt ist die Leinwand einer Seite, am großen Monitor bis 40 MB und mehr. Bis 1.2.22 blieb jedes einmal gezeichnete Blatt liegen: 20 Seiten
+     durchgeblättert, 200 bis 880 MB. Jetzt:
+     • Gezeichnet gehalten werden die sichtbaren Seiten und bis zu BLATT_RAND davor und dahinter, zusammen nie mehr als WFP.blattSpeicher Bytes. Die Seite selbst
+       (.seite mit Feldern, Fundstellen, Markierungen der Hülle) bleibt immer stehen, in gleicher Größe: nichts springt, Eingabe und Auswahl bleiben.
+     • Ein freigegebenes Blatt hinterlässt eine winzige Vorschau (BLATT_MINI breit), die gestreckt dasteht, bis neu gezeichnet ist. So blitzt beim Zurückrollen nichts weiß.
+     • Gezeichnet wird eins nach dem anderen, das nächste am Bild zuerst. Was nicht mehr gebraucht wird (weitergerollt, andere Breite), wird abgebrochen.
+     ⚠ Wer den Inhalt einer Seite braucht (Drucken, Teilen, Erkennung, Vorschaubild), nimmt S.pdf oder S.bytes, nie die Leinwand: Sie kann leer oder die Vorschau sein.
+     ⚠ Gezeichnet wird immer auf eine Leinwand, die in #seiten hängt: Daran erkennt die Pro-Hülle das Seitenblatt. Die erste Leinwand einer .seite ist die sichtbare. */
+  const BLATT_RAND = 2, BLATT_MINI = 140, BLATT_MINI_WEIT = 40, BLATT_KANTE = 8192;
+  if (!(window.WFP.blattSpeicher > 0)) window.WFP.blattSpeicher = 96e6;   // gewählt: zwei bis fünf Blätter am großen Monitor
+  const BLATT = { von: new WeakMap(), breite: 0, soll: [], lauf: null, dran: null, wecker: 0, bewegt: 0 };   // von: nie Map, sie hielte jede ersetzte Seite samt Blatt fest
+  const blattFlaeche = c => c.width * c.height * 4;
+  /* Maß des Blatts in Punkten. Damit alle sichtbaren Seiten in den Speicher passen, wird es bei hohem Zoom gröber; gerechnet mit der Höhe des
+     Bildschirms, nicht des Fensters: Öffnet sich die Tastatur, wird nichts neu gezeichnet. */
+  function blattMass(p) {
+    const w = BLATT.breite, h = w * p.h / p.w, sichtbar = Math.ceil(Math.max(innerHeight, (window.screen || {}).height || 0) / Math.max(1, h)) + 1;
+    const f = Math.min(window.devicePixelRatio || 1, 2.5, Math.sqrt(window.WFP.blattSpeicher / sichtbar / 4 / (w * h)), BLATT_KANTE / w, BLATT_KANTE / h);
+    return { b: Math.max(1, Math.round(w * f)), h: Math.max(1, Math.round(h * f)) };
+  }
+  const blattGilt = (el, m) => { const z = BLATT.von.get(el); return !!z && z.pdf === S.pdf && z.b === m.b && z.h === m.h && z.breite === BLATT.breite; };
+  function blattFrei(el, ohneVorschau) {
+    const z = BLATT.von.get(el), c = z && z.c; if (!c || z.mini && !ohneVorschau) return;
+    if (ohneVorschau || !c.width) { c.width = c.height = 0; BLATT.von.delete(el); }
+    else {
+      const k = document.createElement('canvas'); k.width = BLATT_MINI; k.height = Math.max(1, Math.round(BLATT_MINI * c.height / c.width));
+      const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, k.width, k.height);
+      c.replaceWith(k); c.width = c.height = 0; BLATT.von.set(el, { c: k, pdf: z.pdf, mini: true });
+    }
+    // pdf.js hebt auch die gelesenen Bilder der Seite auf
+    if (z.seite && z.pdf === S.pdf) try { z.seite.cleanup(); } catch (_) {}
+  }
+  /* Vor dem Neubau: die gezeichneten Blätter desselben PDFs ziehen in die neuen Seiten um und stehen dort gestreckt, bis neu gezeichnet ist */
+  function blaetterMitnehmen(neu) {
+    const m = new Map(); blattAbbrechen();
+    for (const el of $('seiten').children) { const z = BLATT.von.get(el); if (!z) continue; if (!neu && z.pdf === S.pdf) m.set(+el.dataset.i, z); else blattFrei(el, true); }
+    return m;
+  }
+  function blattAbbrechen() { const d = BLATT.dran; if (d) { d.weg = true; if (d.auftrag) try { d.auftrag.cancel(); } catch (_) {} } }
+  function blaetterFrei() { blattAbbrechen(); clearTimeout(BLATT.wecker); BLATT.soll = []; for (const el of $('seiten').children) blattFrei(el, true); }
+  /* Entscheidet, welche Blätter gebraucht werden, gibt die anderen frei und stößt das Zeichnen an */
+  function blaetterOrdnen() {
+    if (!S.doc || !S.pdf || !BLATT.breite) return;
+    const els = $('seiten').children, fl = $('edFlaeche').getBoundingClientRect(); if (!els.length || !fl.height || els.length !== S.doc.pages.length) return;
+    // erste Seite, die unter den oberen Rand reicht (die Seiten stehen untereinander: halbieren statt alle messen)
+    let a = 0, z = els.length - 1; while (a < z) { const m = (a + z) >> 1; if (els[m].getBoundingClientRect().bottom <= fl.top) a = m + 1; else z = m; }
+    let e = a; while (e + 1 < els.length && els[e + 1].getBoundingClientRect().top < fl.bottom) e++;
+    const mitte = (fl.top + fl.bottom) / 2, fern = i => { const r = els[i].getBoundingClientRect(); return Math.max(r.top - mitte, mitte - r.bottom, 0); };
+    const reihe = []; for (let i = a; i <= e; i++) reihe.push(i); reihe.sort((x, y) => fern(x) - fern(y));
+    const n = reihe.length; for (let k = 1; k <= BLATT_RAND; k++) { if (e + k < els.length) reihe.push(e + k); if (a - k >= 0) reihe.push(a - k); }
+    let summe = 0; const soll = [];
+    reihe.forEach((i, k) => { const m = blattMass(S.doc.pages[i]), g = m.b * m.h * 4; if (summe + g > window.WFP.blattSpeicher * 1.001) return; summe += g; soll.push({ i, el: els[i], m, sichtbar: k < n }); });
+    const da = new Set(soll.map(x => x.i));
+    // Schon Gezeichnetes eine Seite weiter draußen bleibt, solange Platz ist: sonst würde an der Grenze ständig neu gezeichnet
+    for (const i of [e + BLATT_RAND + 1, a - BLATT_RAND - 1]) { const zu = els[i] && BLATT.von.get(els[i]); if (zu && !zu.mini && blattGilt(els[i], zu) && summe + blattFlaeche(zu.c) <= window.WFP.blattSpeicher) { summe += blattFlaeche(zu.c); da.add(i); } }
+    for (let i = 0; i < els.length; i++) { const zu = BLATT.von.get(els[i]); if (!zu) continue; const weit = i < a - BLATT_MINI_WEIT || i > e + BLATT_MINI_WEIT; if (weit) blattFrei(els[i], true); else if (!da.has(i)) blattFrei(els[i]); }
+    BLATT.soll = soll; BLATT.bewegt = performance.now();
+    const d = BLATT.dran, erste = soll.find(x => !blattGilt(x.el, x.m));
+    if (d && !d.weg) { const s = soll.find(x => x.el === d.el); if (!s || s.m.b !== d.m.b || s.m.h !== d.m.h || d.pdf !== S.pdf || (erste && erste.sichtbar && !s.sichtbar)) blattAbbrechen(); }
+    if (!BLATT.lauf) BLATT.lauf = blaetterZeichnen().finally(() => { BLATT.lauf = null; });
+  }
+  async function blaetterZeichnen() {
+    for (;;) {
+      await Promise.resolve();
+      const x = BLATT.soll.find(y => y.el.isConnected && !blattGilt(y.el, y.m) && !(y.fehler > 2)); if (!x || !S.pdf) return;
+      // Der Rand wartet, bis das Rollen oder Zoomen zur Ruhe kommt
+      if (!x.sichtbar) { const r = 150 - (performance.now() - BLATT.bewegt); if (r > 0) { await new Promise(ok => { BLATT.wecker = setTimeout(ok, r); }); continue; } }
+      if (!await blattZeichnen(x)) await new Promise(ok => setTimeout(ok, 60));
+    }
+  }
+  async function blattZeichnen(x) {
+    const { el, i, m } = x, pdf = S.pdf, d = BLATT.dran = { el, m, pdf, auftrag: null, weg: false }, alt = el.querySelector('canvas'), z = BLATT.von.get(el);
+    // Steht schon etwas da (Vorschau, altes Blatt), entsteht das neue verborgen daneben und löst es fertig ab; sonst sieht man beim Zeichnen zu
+    const da = !!z && alt.width > 0, c = da ? document.createElement('canvas') : alt; let gut = false, seite = null;
+    if (da) { c.className = 'blatt-neu'; alt.after(c); }
     try {
-      const p = await S.pdf.getPage(i + 1); const v1 = p.getViewport({ scale: 1 });
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-      const vp = p.getViewport({ scale: el.clientWidth / v1.width * dpr });
-      // Seite steht schon da (seitenAnpassen): das neue Blatt entsteht daneben und löst das alte erst fertig ab, sonst wird es kurz weiß
-      const alt = el.querySelector('canvas'), c = el._neuesBlatt ? document.createElement('canvas') : alt; c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-      await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-      if (c !== alt && _gerendert.get(el) === key) { const da = el.querySelector('canvas'); if (da) da.replaceWith(c); }
+      seite = await pdf.getPage(i + 1); if (d.weg) return true;
+      const v1 = seite.getViewport({ scale: 1 }); c.width = m.b; c.height = m.h;
+      d.auftrag = seite.render({ canvasContext: c.getContext('2d'), viewport: seite.getViewport({ scale: m.b / v1.width }) });
+      await d.auftrag.promise; if (d.weg) return true;
+      if (da) { alt.remove(); c.className = ''; alt.width = alt.height = 0; }
+      BLATT.von.set(el, { c, pdf, seite, b: m.b, h: m.h, breite: BLATT.breite }); gut = true; return true;
     } catch (e) {
-      _gerendert.delete(el);
-      // Wird schon neu gezeichnet (Heranzoomen), bricht die Hülle das alte Zeichnen ab: gewollt, kein Fehler. Alles andere wird gemeldet.
-      if (!e || e.name !== 'RenderingCancelledException') console.error(e);
+      // Bricht der Kern oder die Hülle ein Zeichnen ab (Weiterrollen, Heranzoomen), ist das gewollt. Wird das Dokument gewechselt, auch. Alles andere wird gemeldet.
+      const gewollt = d.weg || pdf !== S.pdf || !el.isConnected; if (gewollt) return true;
+      x.fehler = (x.fehler || 0) + 1; if (!e || e.name !== 'RenderingCancelledException') { x.fehler = 9; console.error(e); } return false;
+    } finally {
+      if (!gut) { c.width = c.height = 0; if (da) c.remove(); }
+      if (BLATT.dran === d) BLATT.dran = null;
     }
   }
   function zoom(f) { S.zoom = clamp(S.zoom * f, 0.5, 3); zeichneSeiten(); }
@@ -4506,6 +4592,7 @@
     // das Fenster nur niedriger — ein Neuzeichnen würde das Feld wegwerfen, in
     // das gerade getippt wird (Befund Klaus 2026-09-25 am Tablet).
     let _rz = null;
+    window.addEventListener('resize', () => requestAnimationFrame(blaetterOrdnen));   // anderer Bildschirm (Punktdichte), andere Höhe
     window.addEventListener('resize', () => {
       if (!S.doc) return; clearTimeout(_rz);
       _rz = setTimeout(() => { if (!S.doc) return; const b = seitenBreite(); if (b === _rzBreite) return; _rzBreite = b; zeichneSeiten(); }, 250);

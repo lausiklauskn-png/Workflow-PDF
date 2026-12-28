@@ -22,6 +22,21 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🧾 Gezeichnete Seiten werden wieder freigegeben (1.2.23, 2026-12-28)
+
+Befund (WPP-B6, Klaus' Tab S6 mit DeX am großen Monitor): Jedes einmal gezeichnete Blatt blieb liegen; 20 Seiten durchgeblättert hielten 206 bis 884 MB, Zoomen und Drehen wurden träge.
+- **Blatt = Leinwand einer Seite.** `blaetterOrdnen` hält nur die sichtbaren Seiten und je `BLATT_RAND` 2 davor und dahinter, zusammen höchstens `WFP.blattSpeicher` (96 MB, gewählt; eine Hülle kann es setzen). Die `.seite` mit Feldern, Fundstellen und Schichten
+  einer Hülle bleibt immer stehen, in gleicher Größe: nichts springt, Eingabe und Auswahl bleiben.
+- **Freigegeben** bleibt eine Vorschau von 140 Punkten Breite, gestreckt (40 Seiten weit, dahinter nichts). Das neue Blatt entsteht verborgen daneben (`canvas.blatt-neu`) und löst sie fertig ab: kein weißes Aufblitzen, auch nicht beim Zoomen und Drehen.
+- **Eins nach dem anderen**, das nächste am Bild zuerst; der Rand wartet 150 ms Ruhe ab. Überholtes (andere Größe, weitergerollt) wird abgebrochen. Bei hohem Zoom wird das Blatt gröber, damit alle sichtbaren Seiten in die Grenze passen (`blattMass`, gerechnet mit
+  der Höhe des Bildschirms: Die Tastatur löst nichts aus). Die Lesestelle bleibt beim Zoomen und Drehen (`leseStelle`).
+- ⚠ **Nie den Inhalt einer Seite von ihrer Leinwand lesen**, außer sie ist gerade sichtbar: Sie kann leer oder die Vorschau sein. Ausgabe, Erkennung, Vorschaubild und Suche gehen über `S.pdf` oder die Bytes. ⚠ Gezeichnet wird immer auf eine Leinwand in `#seiten`:
+  Daran erkennt „Markieren“ der Pro-Hülle das Seitenblatt. ⚠ `#seiten` wird bei Zoom und neuer Breite weiter geleert und neu gefüllt (die Hülle hängt daran); die Zeilen von `zoom()` und `resize` sind unverändert (deren Probe pinnt sie).
+- Gemessen im Behälter (20 Seiten; höchstens während des Blätterns): 1280×800 Dichte 2: 366 → 94 MB · 2000×1125 Dichte 1,5: 206 → 64 MB · dasselbe mit Zoom 1,95: 884 → 92 MB. Sechsfach gebremst steht die Seite nach dem Zoomen nach 0,83 · 0,45 · 1,27 s
+  fertig da (vorher 0,99 · 1,14 · 1,90 s).
+- Version **1.2.23**, Cache **v140**, `app.js?v=101`, `style.css?v=53`. Probe `tests/blaetter.mjs` (in `npm test`, 40 grün; `NUR_TEIL=ABCDE`) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (17 Fälle). ⚠ Am Tablet und am großen Monitor nicht gemessen; große
+  Scans auch nicht.
+
 ## 🔒 Netz: Inhalte nur im eigenen Netz (1.2.22, 2026-12-28)
 
 ⚠ **Regel für alle Apps: Sage `docs/BAUREGEL_NETZ_UND_INHALTE.md`** (main `4d506bfe`): Öffentlich steht nur die Beschreibung der App. Persönliche Inhalte, auch **Dateinamen**, und Vektoren daraus gehen nie ins öffentliche Netz.
