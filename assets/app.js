@@ -267,7 +267,8 @@
   const zeitraumLeer = () => S.von && S.bis ? (S.von === S.bis ? 'Kein Dokument wurde am ' + tagText(S.von) + ' erstellt.' : 'Kein Dokument wurde zwischen dem ' + tagText(S.von) + ' und dem ' + tagText(S.bis) + ' erstellt.')
     : S.von ? 'Kein Dokument wurde ab dem ' + tagText(S.von) + ' erstellt.' : 'Kein Dokument wurde bis zum ' + tagText(S.bis) + ' erstellt.';
   if (!SORTIERUNG[EINST.sortierung]) EINST.sortierung = 'name';
-  const namensVergleich = (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true, sensitivity: 'base' });
+  const NAMEN_FOLGE = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });   // einmal angelegt: bei Tausenden Dokumenten um ein Vielfaches schneller als localeCompare je Paar
+  const namensVergleich = (a, b) => NAMEN_FOLGE.compare(a.name, b.name);
   function sortiere(liste) {
     const art = EINST.sortierung;
     if (art === 'groesse') {
@@ -402,7 +403,8 @@
       g.dataset.kartenOffen = rest.length - i;
       await new Promise(r => setTimeout(r, 0));
       const marke = g.querySelector('[data-karten-rest]'); if (lauf !== _kartenLauf || !marke) return;   // inzwischen neu gezeichnet
-      const neu = document.createElement('div'); neu.innerHTML = rest.slice(i, i + KARTEN_STUECK).filter(d => S.docs.some(x => x.id === d.id)).map(d => karteSicher(d, FUND.get(d.id))).join('');
+      const stueck = rest.slice(i, i + KARTEN_STUECK), ids = new Set(stueck.map(d => d.id)), da = new Set(); for (const x of S.docs) if (ids.has(x.id)) da.add(x.id);
+      const neu = document.createElement('div'); neu.innerHTML = stueck.filter(d => da.has(d.id)).map(d => karteSicher(d, FUND.get(d.id))).join('');
       kartenBinden(neu, FUND); marke.before(...neu.children);
     }
     const marke = g.querySelector('[data-karten-rest]'); if (marke) marke.remove();
@@ -831,7 +833,7 @@
       else { const id = r.id.slice(0, i); if (!bloecke.has(id)) bloecke.set(id, new Map()); bloecke.get(id).set(+r.id.slice(i + 1), r.st || []); }
     }
     // Was zu keinem Dokument mehr gehört, geht (gelöscht wird es sonst mit der Datei)
-    if (!halb) { try { const da = new Set(await DB.keys('docs')); for (const id of new Set([...koepfe.keys(), ...bloecke.keys()])) if (!da.has(id)) { koepfe.delete(id); DB.vektorenWeg(id).catch(() => {}); } } catch (_) {} }
+    if (!halb) { try { const bekannt = new Set(S.docs.map(d => d.id)), fremd = [...new Set([...koepfe.keys(), ...bloecke.keys()])].filter(id => !bekannt.has(id)), da = fremd.length ? new Set(await DB.keys('docs')) : bekannt; for (const id of fremd) if (!da.has(id)) { koepfe.delete(id); DB.vektorenWeg(id).catch(() => {}); } } catch (_) {} }
     const pause = luft();
     for (const [id, k] of koepfe) {
       if (k.sig && BD.modellVon(k.sig) !== BED.modell) { BED.neuesModell = true; continue; }   // mit einem anderen Modell eingeordnet: nicht vergleichbar

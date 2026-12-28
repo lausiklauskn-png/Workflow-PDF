@@ -25,7 +25,7 @@ const FAELLE = [
   { name: 'neue Bytes behalten die alten Vektoren', datei: 'assets/db.js', anker: '.then(() => vektorenWeg(id))', ersatz: '', trifft: /alten Vektoren/ },
   { name: 'die Wahl wird nicht gemerkt', datei: 'assets/app.js', anker: 'zu(); EINST.bedeutung = true; einstSpeichern(); bedeutungStarten();', ersatz: 'zu(); bedeutungStarten();', trifft: /gemerkt/ },
   { name: 'Ausschalten lässt die Leiste an', datei: 'assets/app.js', anker: "    BED.zustand = 'aus'; BED.ergebnis = null;", ersatz: '    BED.ergebnis = null;', trifft: /^.*Aus: der Abschnitt/ },
-  { name: 'ein Fehler wird verschluckt (Leiste geht still auf „aus")', datei: 'assets/app.js', anker: "BED.zustand = 'fehler'; BED.fehlerArt =", ersatz: "BED.zustand = 'aus'; BED.fehlerArt =", trifft: /Fehler: wird gesagt/ },
+  { name: 'ein Fehler wird verschluckt (Leiste geht still auf „aus")', datei: 'assets/app.js', anker: "BED.zustand = 'fehler'; BED.fehlerArt = e &&", ersatz: "BED.zustand = 'aus'; BED.fehlerArt = e &&", trifft: /Fehler: wird gesagt/ },
   { name: '„Nochmal" tut nichts', datei: 'assets/app.js', anker: "b('[data-bed-nochmal]').onclick = bedErneut;", ersatz: "b('[data-bed-nochmal]').onclick = () => {};", trifft: /Nochmal/ },
   { name: 'aus der Bedeutung geöffnet wird nichts markiert', datei: 'assets/app.js', anker: 'S.funde = fundMarken(fund); S.fundIdx = S.funde.length ? 0 : -1;', ersatz: 'S.funde = []; S.fundIdx = -1;', trifft: /Editor/ },
   { name: 'die Grenze (Nähe, Höchstzahl, Rangfolge) steht nicht dabei', datei: 'assets/app.js', anker: "const grenze = `", ersatz: "const grenze = '', _grenze = `", trifft: /Grenze steht dabei/ },

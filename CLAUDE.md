@@ -31,7 +31,9 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 - **Modul 05 und 23** byte-gleich aus Sage main `7f84ad64` (sha256 `865cfd97…`, `abf84060…`). Modul 23 beantwortet eine Frage nur in dem Netz, in dem sie ankam, geprüft vor dem Verpacken und direkt vor dem Senden. Modul 05 schweigt ohne Erlaubnis. ⚠ **Es bekommt mit Absicht keine**, auch im eigenen Netz nicht: Es verschickt Antworten unverschlüsselt und mit öffentlicher Marke (gemessen, Probe C).
 - ⚠ **Den Bestand nie mit `setLocalCorpus` oder `prepareCorpus` anmelden.** Er läge sonst allgemein in Modul 04, und jedes Modul fände ihn. Er geht nur je Frage über `options.corpus` mit (`antwortFilter`). Selbst mit Erlaubnis fände Modul 05 nichts (Probe C).
 - ⚠ **`SBKIM_SIEGEL_WIZ` nie `sampleContent` geben** (`siegel-inhalt.js`): Modul 16b rechnete den öffentlichen Vektor sonst aus Inhalten.
-- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `netz.js?v=4`, `sprache-texte.js?v=71`. Probe `tests/netz.mjs` (57 grün; Teil C mit den echten Modulen und einem
+- **Schneller öffnen:** Die Karten suchten ihr Dokument je Karte in der ganzen Liste (`bildbeschreibung.js`, `stapel.js`), und sortiert wurde mit `localeCompare` je Paar. ⚠ Wer beim Kartenzeichnen etwas nachschlägt, geht die Liste einmal durch. 2800 Dokumente im
+  Behälter rund 1,07 s → 0,72 s (drei Läufe je Stand). Anlass: `tests/suche-frist.mjs` M war auf dem GitHub-Rechner rot (1158 und 1198 ms, Grenze 1 s); die Grenze ist unverändert.
+- Texte in den Einstellungen (vier Sprachen) und `impressum.html` 4f sagen genau das. Version **1.2.22**, Cache **v139**, `app.js?v=100`, `netz.js?v=4`, `sprache-texte.js?v=71`, `stapel.js?v=6`, `bildbeschreibung.js?v=6`. Probe `tests/netz.mjs` (57 grün; Teil C mit den echten Modulen und einem
   Relais im Speicher) · Gegenprobe `node tests/gegenprobe_netz.mjs` (24 Fälle). ⚠ Echtes Relais und Tablet nicht gemessen.
 
 ## ⏱ Suche nach Bedeutung nach der gemeinsamen Bauregel (1.2.21, 2026-12-28)
