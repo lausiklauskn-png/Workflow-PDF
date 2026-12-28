@@ -175,6 +175,18 @@
   // welcher Quelle. Keine Probe, kein Download, nichts wird gelöscht. Gilt bis
   // init({nurVomGeraet:false}); auch reload() lädt dann nicht herunter.
   var onlyDevice = false;
+  var deviceRun = false;      // ein einzelner Lauf „nur vom Gerät“ (ladeVomGeraet)
+  var cameFromDevice = false; // so geladen: auch später nur vom Gerät nachladen
+  // Bestätigtes Laden (2026-12-28): ein Ja in ladeMitJa(), init({nurVomGeraet:false})
+  // oder reload() ohne Sperre. Es wird nie von init({nurVomGeraet:true}) verworfen;
+  // wer währenddessen kommt, wartet darauf. Das Ja gilt für DIESES Laden: war
+  // „nur vom Gerät“ eingestellt, gilt das danach wieder.
+  var confirmed = null;       // Zusage des bestätigten Ladens
+  var mayLoad = false;        // es läuft gerade: herunterladen erlaubt
+  var runFromDevice = false;  // das laufende Laden (pipePromise) ist ein Geräte-Lauf
+  function deviceMode() { return !mayLoad && (onlyDevice || deviceRun); }
+  var LOAD_QUESTION = "Für die Bedeutungssuche wird einmal das Sprachmodell geladen (rund 135 MB). Jetzt laden?";
+  var LOAD_QUESTION_EN = "Meaning search needs the language model once (about 135 MB). Download it now?";
   var NO_LOCAL_PATH = "/models/__nur-vom-geraet__/"; // dort liegt nie etwas
   var HF_FILES = "https://huggingface.co/" + EMBEDDING_MODEL + "/resolve/main/";
   var SHIPPED = /^(file|capacitor):|^https?:\/\/(localhost|127\.0\.0\.1)(:|\/)/; // in der App ausgeliefert
@@ -415,7 +427,7 @@
 
   // Bei "remote" sieht transformers.js zuerst unter diesem Pfad im Zwischenspeicher
   // nach. Mit nurVomGeraet soll dort keine (kaputte) eigene Kopie vorgehen.
-  function pathBesideRemote() { return onlyDevice ? NO_LOCAL_PATH : LOCAL_MODEL_ROOT; }
+  function pathBesideRemote() { return deviceMode() ? NO_LOCAL_PATH : LOCAL_MODEL_ROOT; }
 
   // Was liegt vollständig hier? Nur Zwischenspeicher ansehen, keine Anfrage.
   // Zuletzt die mit der App ausgelieferten Dateien.
@@ -465,7 +477,7 @@
   function configureModelSource(env, source) {
     if (!env) return;
     if (skipBrowserCache) env.useBrowserCache = false;
-    if (onlyDevice) env.useBrowserCache = true;
+    if (deviceMode()) env.useBrowserCache = true;
     if (source === "local") {
       // Modell liegt im Repo (models/…): nur lokal laden, echtes Offline.
       env.allowLocalModels = true;
@@ -516,7 +528,7 @@
       source: modelSource, // "local" | "remote"
       localRoot: modelRoot,
       defaultRoot: pathBesideRemote(),
-      skipCache: skipBrowserCache && !onlyDevice,
+      skipCache: skipBrowserCache && !deviceMode(),
     };
   }
 
@@ -665,7 +677,32 @@
     rejectPending(err);
     outages = 0;
     mustBeLocal = false; // ausdrücklich verlangt: darf auch herunterladen
-    return ensureLoaded();
+    // Läuft ein bestätigtes Laden, gilt das Ja auch für den neuen Lauf.
+    if (confirmed) return startLoading();
+    return onlyDevice ? startLoading() : loadConfirmed();
+  }
+
+  // Ein bestätigtes Laden. Ein Geräte-Lauf, der gerade läuft, wird abgewartet:
+  // reicht die Kopie auf dem Gerät, wird nichts heruntergeladen.
+  function loadConfirmed() {
+    if (confirmed) return confirmed;
+    if (isReady() && pipePromise) return startLoading();
+    var mine = (async function () {
+      try {
+        if (pipePromise && runFromDevice) {
+          var there = await startLoading().then(function () { return true; }, function () { return false; });
+          if (there) return;
+        }
+        mayLoad = true;
+        deviceRun = false;
+        await startLoading();
+      } finally {
+        mayLoad = false;
+        if (confirmed === mine) confirmed = null;
+      }
+    })();
+    confirmed = mine;
+    return mine;
   }
 
   // Baut den Worker (einmalig). Gibt true zurück, wenn er nutzbar ist.
@@ -753,12 +790,12 @@
 
   // Ein nach Fristablauf noch laufendes Laden wird wiederverwendet, nie verdoppelt.
   function rawMainLoad(bump) {
-    var key = String(onlyDevice) + "|" + String(modelSource) + "|" + modelRoot;
+    var key = String(deviceMode()) + "|" + String(modelSource) + "|" + modelRoot;
     if (mainLoad && mainLoad.key === key) { mainLoad.bump = bump; return mainLoad.promise; }
     var entry = { key: key, bump: bump, promise: null };
-    var mayDownload = !onlyDevice;
+    var mayDownload = !deviceMode();
     function stillAllowed() {
-      if (mayDownload && onlyDevice) throw codedError("rechenteil_ausgefallen", "Während des Ladens verworfen.");
+      if (mayDownload && deviceMode()) throw codedError("rechenteil_ausgefallen", "Während des Ladens verworfen.");
     }
     entry.promise = (async function () {
       var transformers = await loadTransformers();
@@ -828,17 +865,16 @@
   function init(opts) {
     if (opts && opts.worker === false) USE_WORKER = false;
     if (outages >= MAX_OUTAGES) outages = 0;
-    var lifted = false;
     if (opts && typeof opts.nurVomGeraet === "boolean") {
-      // Ein noch laufendes Laden durfte herunterladen: verwerfen.
-      if (opts.nurVomGeraet && !onlyDevice && pipePromise && !isReady()) {
+      // Ein noch laufendes Laden durfte herunterladen, ohne dass jemand Ja gesagt
+      // hat: verwerfen. Ein bestätigtes läuft weiter.
+      if (opts.nurVomGeraet && !onlyDevice && !confirmed && pipePromise && !isReady()) {
         var err = codedError("rechenteil_ausgefallen", "Neu geladen.");
         resetLoaders();
         pipePromise = null;
         flushQueue(err);
         rejectPending(err);
       }
-      lifted = onlyDevice && !opts.nurVomGeraet;
       onlyDevice = opts.nurVomGeraet;
     }
     if (opts) {
@@ -848,17 +884,65 @@
       probeTimeoutMs = positive(opts.probeTimeoutMs, probeTimeoutMs);
       pingMs = positive(opts.pingMs, pingMs);
     }
-    // Läuft noch ein Laden „nur vom Gerät“, gilt dessen Fehler hier nicht.
-    if (lifted && pipePromise && !isReady()) return pipePromise.then(noop, function () { return ensureLoaded(); });
+    if (confirmed) {
+      var waiting = confirmed;
+      if (!(opts && opts.nurVomGeraet === true)) return waiting;
+      // „Nur vom Gerät“ wartet mit; scheitert das Laden, zählt, was hier liegt.
+      return waiting.then(noop, function () { return ensureLoaded(); });
+    }
+    if (opts && opts.nurVomGeraet === false) return loadConfirmed();
+    // Läuft noch ein Laden aus ladeVomGeraet(), gilt dessen Fehler hier nicht:
+    // init() darf herunterladen.
+    if (deviceRun && !onlyDevice && pipePromise && !isReady()) {
+      return pipePromise.then(noop, function () { deviceRun = false; return ensureLoaded(); });
+    }
     return ensureLoaded();
   }
 
-  function ensureLoaded() {
+  // true = Modell rechnet oder ließ sich ohne Download laden. Anders als
+  // init({nurVomGeraet:true}) merkt es sich nichts: init() darf danach laden.
+  function ladeVomGeraet() {
+    function yes() { return true; }
+    function no() { return false; }
+    if (isReady()) return Promise.resolve(true);
+    if (confirmed) return confirmed.then(yes, no);
+    if (pipePromise) return pipePromise.then(yes, no);
+    deviceRun = true;
+    return ensureLoaded().then(yes, no).then(function (there) { deviceRun = false; return there; });
+  }
+
+  // Wie ladeVomGeraet(); liegt nichts da, wird MIT GRÖSSE gefragt — auch nach
+  // init({nurVomGeraet:true}): das Ja hebt die Sperre für dieses Laden auf. Ohne
+  // Ja (oder ohne Möglichkeit zu fragen) wird nichts geladen: false.
+  var asking = null; // gleichzeitige Aufrufe teilen sich EINE Frage
+  function ladeMitJa(question) {
+    if (asking) return asking;
+    asking = ladeVomGeraet().then(function (there) {
+      if (there) return true;
+      var en = !!(global.document && /^en/i.test((global.document.documentElement || {}).lang || ""));
+      if (typeof global.confirm !== "function" ||
+          !global.confirm(question || (en ? LOAD_QUESTION_EN : LOAD_QUESTION))) return false;
+      // Das Ja erlaubt den Download, auch nach einem Ausfall.
+      outages = 0;
+      mustBeLocal = false;
+      return loadConfirmed().then(yes);
+    });
+    function yes() { return true; }
+    function done() { asking = null; }
+    asking.then(done, done);
+    return asking;
+  }
+
+  function ensureLoaded() { return confirmed || startLoading(); }
+
+  function startLoading() {
     if (pipePromise) return pipePromise.then(noop);
+    runFromDevice = deviceMode();
     var mine = generation;
     var run = (async function () {
-      if (onlyDevice) {
+      if (deviceMode()) {
         await loadFromDevice();
+        cameFromDevice = true;
       } else {
         await determineSource();
         if (mine !== generation) throw codedError("rechenteil_ausgefallen", "Während des Ladens verworfen.");
@@ -905,7 +989,7 @@
       // Inzwischen neu geladen? Dann gilt der neue Lauf.
       if (mine !== generation && pipePromise && pipePromise !== run) return pipePromise;
       // Reset so a retry can attempt again.
-      if (pipePromise === run) pipePromise = null;
+      if (pipePromise === run) { pipePromise = null; mayLoad = false; }
       if (err && err.code === "modell_nicht_auf_dem_geraet") throw err;
       var e = makeError(
         "ModelLoadError",
@@ -951,7 +1035,11 @@
         if (e && e.code) throw e; // Ausfall: ehrlich weitergeben, kein stiller Umweg
         failWorker(e); // Rechenfehler: ab jetzt Haupt-Faden; dieser Aufruf fällt durch
         // Vor dem zweiten Laden erneut prüfen, ob es ohne Download geht.
-        if ((onlyDevice || mustBeLocal) && !pipe) { pipePromise = null; await ensureLoaded(); }
+        if ((onlyDevice || cameFromDevice || mustBeLocal) && !pipe) {
+          pipePromise = null;
+          if (cameFromDevice && !onlyDevice) { if (!(await ladeVomGeraet())) throw notOnDevice(); }
+          else await ensureLoaded();
+        }
       }
     }
     await loadMainPipe();
@@ -1255,6 +1343,8 @@
 
   var SbkimEmbedding = {
     init: init,
+    ladeVomGeraet: ladeVomGeraet,
+    ladeMitJa: ladeMitJa,
     isReady: isReady,
     getModelSource: getModelSource,
     getModelRoot: getModelRoot,

@@ -39,6 +39,9 @@ const FAELLE = [
   { name: 'RIEGEL: er überschreibt die Hülle', datei: N, anker: 'fremderRiegel = o.canAnswer;', ersatz: '', trifft: /A6 die Hülle sperrt/ },
   { name: 'RIEGEL: eine falsche Angabe zählt als Ja', datei: N, anker: "if (typeof fremderRiegel !== 'function') return false;", ersatz: "if (typeof fremderRiegel !== 'function') return true;", trifft: /A6 eine falsche/ },
   { name: 'RIEGEL: beim Einschalten ausgeschaltet, trotzdem an', datei: N, anker: ' && lauf === dieser && dieser.beginnt && eigen();', ersatz: ';', trifft: /A6 noch beim Einschalten/ },
+  { name: 'MODELL: ohne Modell schaltet es trotzdem ein', datei: N, anker: 'if (!(await e.ladeVomGeraet())) {', ersatz: 'if (false) {', trifft: /A8 kein Modell/ },
+  { name: 'MODELL: statt still nachzusehen wird init gerufen', datei: N, anker: "else if (typeof e.ladeVomGeraet === 'function')", ersatz: 'else if (false)', trifft: /A8 / },
+  { name: 'MODELL: „ohne Modell“ von Modul 23 wird verschwiegen', datei: N, anker: 'dieser.ohneModell = !!res.ohneModell;', ersatz: '', trifft: /A8 Modul 23/ },
   { name: 'Abschnitt fehlt in den Einstellungen', datei: 'assets/app.js',
     anker: "      ${window.WFPNetz ? WFPNetz.abschnittHtml() : ''}\n", ersatz: '', trifft: /B Abschnitt/ }
 ];

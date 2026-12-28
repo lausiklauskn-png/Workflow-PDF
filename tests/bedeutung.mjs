@@ -29,7 +29,7 @@ await import(pathToFileURL(path.join(WURZEL, 'assets/bedeutung.js')).href);
 const BD = globalThis.__WFP_BEDEUTUNG;
 
 // Sage-Module sind byte-1:1 — dort pflegen, hier neu kopieren (Stand Sage 4fe124d)
-const PIN = { '03_embedding.js': 'f5d632a551c3563cad0422e11decc6a29de2de5d7df13d580f0519104fcccd84', '04_match.js': '8238b702d0a40755a7009f53589d2f4be611b12662d83770c24ae60743f6aea3' };
+const PIN = { '03_embedding.js': '378a9f044c465de7ddb8619b5e2a673fd5416beab82b0ca166ebbefa060358f3', '04_match.js': 'f841282ee86ec6081bc07236c5c4beca2ec9d649ed89c1a14e01b4925bd335fa' };
 for (const [f, sha] of Object.entries(PIN)) {
   const p = path.join(WURZEL, 'vendor/sbkim', f);
   const ist = fs.existsSync(p) ? crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex') : 'fehlt';

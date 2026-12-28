@@ -490,7 +490,7 @@
       document.head.appendChild(el);
     });
   }
-  /* Modul 03 (Sage a38e3f20) hat eigene Fristen in Wachzeit: Antwortet der Rechenteil nicht, fragt es einmal nach, beendet ihn und lädt beim nächsten Aufruf frisch,
+  /* Modul 03 (Sage 13f6fa28) hat eigene Fristen in Wachzeit: Antwortet der Rechenteil nicht, fragt es einmal nach, beendet ihn und lädt beim nächsten Aufruf frisch,
      aber nur, was schon auf dem Gerät liegt. Die App stellt die Fristen nur ein (Bauregel § 10: 20 s je Abschnitt; ist das Gerät gemessen, das Zehnfache davon) und
      startet nie selbst einen zweiten Rechenteil daneben. */
   const jeAbschnitt = () => Math.round(BD.jeAbschnitt(BED.msStueck));
@@ -503,22 +503,17 @@
   }
   /* erlaubt: Der Nutzer hat dem Download gerade zugestimmt. Sonst (und nach jedem geglückten Laden wieder) gilt nurVomGeraet: Modul 03 lädt nur eine vollständige Kopie
      vom Gerät, fragt keinen Server, und auch reload() lädt nichts herunter. neu: den alten Rechenteil verwerfen. */
-  let _zustimmung = null;   // läuft gerade ein Laden, dem der Nutzer zugestimmt hat
-  function modellInit(erlaubt, neu) {
-    if (!erlaubt) return modellInitLauf(false, neu);
-    const p = _zustimmung = Promise.resolve().then(() => modellInitLauf(true, neu)); p.catch(() => {}).then(() => { if (_zustimmung === p) _zustimmung = null; }); return p;
-  }
-  /* Auch andere rechnen mit Modul 03, ohne die App zu fragen: das Mycel-Fenster („Antwort holen“), das Siegel beim Unterschreiben. Für jeden, der nichts sagt, gilt
-     „nur vom Gerät“, vom ersten Aufruf an. Festgelegt wird es erst dann: Schon das Festlegen lädt das Modell, und beim Öffnen soll nichts laden. */
+  /* Auch andere rechnen mit Modul 03, ohne die App zu fragen (Mycel-Fenster, Siegel, eine Hülle). Wer dabei nichts sagt, bekommt „nur vom Gerät“, vom ersten Aufruf an: Modul 03
+     selbst lüde bei init() ohne Angabe und beim direkten Rechnen herunter. Festgelegt wird es erst beim ersten Aufruf, denn schon das Festlegen lädt das Modell, und beim Öffnen
+     soll nichts laden. Alles Weitere kann Modul 03 (Sage 13f6fa28) selbst: Es sucht jede Kopie auf dem Gerät, und wer während eines bestätigten Downloads kommt, wartet darauf. */
   function modellSchuetzen(E) {
-    if (!E || E.__wfpNurGeraet) return; const init = E.init, reload = E.reload; let fest = false;
-    const festlegen = async o => { if (_zustimmung) await _zustimmung.catch(() => {}); if (!fest) await quelleSetzen(false); await E.init(Object.assign({}, o, { nurVomGeraet: true })); };
-    E.init = o => { if (!o || typeof o.nurVomGeraet !== 'boolean') return festlegen(o); fest = o.nurVomGeraet; return init.call(E, o); };
-    if (reload) E.reload = () => (fest || _zustimmung ? reload.call(E) : festlegen());
-    for (const n of ['embedQuery', 'embedPassage', 'embedQueryBatch', 'embedPassageBatch', 'embedContentVector', 'embedSnippets']) { const f = E[n]; if (typeof f === 'function') E[n] = async (...a) => { if (!fest) await festlegen(); return f.apply(E, a); }; }
+    if (!E || E.__wfpNurGeraet) return; const init = E.init, reload = E.reload; let nur = null;   // null: noch niemand hat etwas gesagt
+    E.init = o => { if (!o || typeof o.nurVomGeraet !== 'boolean') o = Object.assign({}, o, { nurVomGeraet: true }); nur = o.nurVomGeraet; return init.call(E, o); };
+    if (reload) E.reload = () => (nur === null ? E.init() : reload.call(E));
+    for (const n of ['embedQuery', 'embedPassage', 'embedQueryBatch', 'embedPassageBatch', 'embedContentVector', 'embedSnippets']) { const f = E[n]; if (typeof f === 'function') E[n] = async (...a) => { if (nur !== true) await E.init(); return f.apply(E, a); }; }
     E.__wfpNurGeraet = true;
   }
-  async function modellInitLauf(erlaubt, neu) {
+  async function modellInit(erlaubt, neu) {
     const E = window.SbkimEmbedding, o = Object.assign(fristen(), { nurVomGeraet: !erlaubt });
     try {
       await mitFortschritt(() => { const p = E.init(o); if (!neu || !E.reload) return p; p.catch(() => {}); return E.reload(); });
@@ -584,9 +579,9 @@
   async function modulLaden() {
     // Sprachmodell vom eigenen Server (Klaus 2026-10-13), außer auf dem Gerät liegt schon eine vollständige Kopie der anderen Quelle
     const q = await modellQuelle(); window.SBKIM_MODEL_ROOT = q !== null ? q : BED.ohneOrdner ? '' : wurzel();   // Antwortet der eigene Server nicht, nimmt Modul 03 Hugging Face
-    if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=5');
+    if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=6');
     modellSchuetzen(window.SbkimEmbedding);
-    if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=3');
+    if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=4');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
   }
   // ⓘ-Hilfen: anfangs ZU (Klaus 2026-11-28), die Wahl wird je Stelle gemerkt. Eigener Schlüssel v2 — unter v1 war die Vorgabe „offen“.
