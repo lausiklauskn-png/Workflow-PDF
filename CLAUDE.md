@@ -27,8 +27,10 @@ Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 Fund der unabhängigen Prüfung von 1.2.23: Scheiterte eine Seite einmal (bei knappem Speicher liefert die Leinwand manchmal nichts), blieb sie weiß, auch nach Wegrollen und Zurück.
 - **Bis zu `BLATT_VERSUCHE` 3 Versuche**, der nächste erst, wenn die Seite wieder ins Bild kommt (`blattDarf`, `BLATT.kaputt`). Zoom, Drehen und Öffnen fangen von vorn an.
 - Ab dem ersten Fehlschlag steht ein kurzer Hinweis auf der Seite (`.blatt-hinweis`, vier Sprachen); steht sie da, ist er weg. Gibt die Leinwand stillschweigend ein leeres Bild, merkt das niemand.
+- **Gröber und wieder feiner** (`BLATT.stufe`, je Stufe 0,8): gröber, sobald das Sichtbare nicht passt; feiner erst, wenn auch die nächste Seite davor oder dahinter noch hineinpasst.
+  Sonst zeichnete jedes Hin und Her an der Grenze zweier Stufen neu. Neue Breite, Zoom und Öffnen beginnen wieder bei der feinsten Stufe.
 - **Nicht gebaut:** lange schmale Seiten (Kassenbon 1:7) sind bei großem Zoom weiter unscharf. Ein Blatt ist eine Leinwand, und eine so lange scharf zu halten sprengt den Speicher; das ginge nur in Kacheln.
-- Version **1.2.24**, Cache **v141**, `app.js?v=102`, `style.css?v=54`, `sprache-texte.js?v=72` (1 neuer Satz je EN/RU/AR). Probe `tests/blaetter.mjs` Teil E (48 grün) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (27 Fälle).
+- Version **1.2.24**, Cache **v141**, `app.js?v=102`, `style.css?v=54`, `sprache-texte.js?v=72` (1 neuer Satz je EN/RU/AR). Probe `tests/blaetter.mjs` (52 grün, Teil E) · Gegenprobe `node tests/gegenprobe_blaetter.mjs` (30 Fälle).
 
 ## 🧾 Gezeichnete Seiten werden wieder freigegeben (1.2.23, 2026-12-28)
 

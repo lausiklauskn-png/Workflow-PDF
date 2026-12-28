@@ -2330,7 +2330,7 @@
       el.querySelectorAll('.feld').forEach(fe => { const f = S.doc.fields.find(x => x.id === fe.dataset.id), z = fe.querySelector('input,textarea,.wert'), a = fe.querySelector('.flink'); if (f && z) schriftAnpassen(f, z, fe); if (a && z) a.style.fontSize = z.style.fontSize; });
     });
     for (const el of alle) { const z = BLATT.von.get(el); if (z) z.veraltet = true; BLATT.kaputt.delete(el); }
-    BLATT.breite = bw; blaetterOrdnen();   // die alten Blätter bleiben gestreckt stehen, bis die neuen fertig sind
+    BLATT.breite = bw; BLATT.stufe = 0; blaetterOrdnen();   // die alten Blätter bleiben gestreckt stehen, bis die neuen fertig sind
     t.el.scrollIntoView({ block: 'nearest' });
     return true;
   }
@@ -2353,7 +2353,7 @@
     if (S.beob) S.beob.disconnect();
     // Meldet, wenn eine Seite ins Bild kommt oder es verlässt: dann wird neu entschieden, welche Blätter gebraucht werden
     S.beob = new IntersectionObserver(() => blaetterOrdnen(), { root: $('edFlaeche') });
-    const bw = seitenBreite(); _rzBreite = BLATT.breite = bw;
+    const bw = seitenBreite(); _rzBreite = BLATT.breite = bw; BLATT.stufe = 0;
     S.doc.pages.forEach((p, i) => {
       const el = document.createElement('div'); el.className = 'seite'; el.dataset.i = i;
       el.style.width = bw + 'px'; el.style.height = Math.round(bw * p.h / p.w) + 'px';
@@ -2381,7 +2381,7 @@
      ⚠ Gezeichnet wird immer auf eine Leinwand, die in #seiten hängt: Daran erkennt die Pro-Hülle das Seitenblatt. Die erste Leinwand einer .seite ist die sichtbare. */
   const BLATT_RAND = 2, BLATT_VERSUCHE = 3, BLATT_MINI = 140, BLATT_MINI_WEIT = 40, BLATT_KANTE = 8192;
   if (!(window.WFP.blattSpeicher > 0)) window.WFP.blattSpeicher = 96e6;   // gewählt: zwei bis fünf Blätter am großen Monitor
-  const BLATT = { von: new WeakMap(), breite: 0, soll: [], lauf: null, dran: null, bewegt: 0, kaputt: new WeakMap() };   // kaputt: Seite → { n: Fehlschläge, zu: erst wieder, wenn sie neu ins Bild kommt }
+  const BLATT = { von: new WeakMap(), breite: 0, soll: [], lauf: null, dran: null, bewegt: 0, stufe: 0, kaputt: new WeakMap() };   // kaputt: Seite → { n: Fehlschläge, zu: erst wieder, wenn sie neu ins Bild kommt }
     // von: nie Map, sie hielte jede ersetzte Seite samt Blatt fest
   const blattFlaeche = c => c.width * c.height * 4;
   /* Maß des Blatts in Punkten. Damit alle sichtbaren Seiten in den Speicher passen, wird es bei hohem Zoom gröber; gerechnet mit der Höhe des
@@ -2425,7 +2425,12 @@
     /* Was zu sehen ist, wird immer gezeichnet: Reicht der Speicher nicht für alle (hohe und flache Seiten gemischt), werden sie gröber, in festen Stufen,
        damit nicht jedes Stück Rollen neu zeichnet. Nur der Rand entfällt. */
     const massen = reihe.map(i => blattMass(S.doc.pages[i])), brauch = f => massen.slice(0, n).reduce((s, m) => s + m.b * m.h * f * f * 4, 0);
-    let grob = 1; while (grob > 0.1 && brauch(grob) > window.WFP.blattSpeicher * 1.001) grob *= 0.8;
+    let k0 = BLATT.stufe; const passt = (k, mehr) => brauch(0.8 ** k) + mehr * 0.64 ** k <= window.WFP.blattSpeicher * 1.001;
+    // Feiner erst, wenn auch die nächste Seite davor oder dahinter noch hineinpasst: sonst zeichnete jedes Hin und Her an der Grenze neu
+    const dazu = i => { if (!els[i]) return 0; const m = blattMass(S.doc.pages[i]); return m.b * m.h * 4; }, naechste = k0 ? Math.max(dazu(a - 1), dazu(e + 1)) : 0;
+    while (k0 && passt(k0 - 1, naechste)) k0--;
+    while (k0 < 10 && !passt(k0, 0)) k0++;
+    const grob = 0.8 ** (BLATT.stufe = k0);
     if (grob < 1) for (const m of massen) { m.b = Math.max(1, Math.floor(m.b * grob)); m.h = Math.max(1, Math.floor(m.h * grob)); }
     let summe = 0; const soll = [];
     reihe.forEach((i, k) => { const m = massen[k], g = m.b * m.h * 4; if (k >= n && summe + g > window.WFP.blattSpeicher * 1.001) return; summe += g; soll.push({ i, el: els[i], m, sichtbar: k < n }); });
