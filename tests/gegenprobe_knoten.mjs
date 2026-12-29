@@ -21,12 +21,12 @@ const FAELLE = [
   { name: 'das Band im Wappen bleibt leer', datei: I, anker: 'ribbonText: "WORKFLOH PDF"', ersatz: 'ribbonText: ""', trifft: /Band im Wappen/ },
   { name: 'ein Modul landet im Installations-Vorrat', datei: 'sw.js', anker: "'./assets/siegel-inhalt.js?v=1',", ersatz: "'./assets/siegel-inhalt.js?v=1', './sbkim/23_rendezvous.js',", trifft: /Installations-Vorrat/ },
   { name: 'beim Laden geht ein WebSocket auf', datei: I, anker: 'window.WFP_KNOTEN_BEREIT = true;', ersatz: 'try { new WebSocket("wss://relay.family-projekt.de"); } catch (_e) {} window.WFP_KNOTEN_BEREIT = true;', trifft: /KEIN WebSocket/ },
-  { name: 'die Leiste bleibt am Handy in der Kopfzeile', datei: C, anker: '@media (max-width:600px){', ersatz: '@media (max-width:200px){', trifft: /Kopfzeile läuft nicht über/ },
+  { name: 'die Leiste bleibt am Handy in der Kopfzeile', datei: C, anker: '@media (max-width:600px){\n .netzleiste{', ersatz: '@media (max-width:200px){\n .netzleiste{', trifft: /Kopfzeile läuft nicht über/ },
   { name: 'ein Tipp daneben klappt nicht zu', datei: I, anker: '      setze(false);\n', ersatz: '', trifft: /Tipp daneben/ },
   { name: 'der Gerätename wird nicht eingehängt', datei: I, anker: '      geraetenameFeldEinhaengen();\n', ersatz: '', trifft: /Gerätenamen/ },
   { name: 'die LEBT-Lampe geht nie an', datei: I, anker: 'lampe("lamp-alive", "on")', ersatz: 'lampe("lamp-alive", "")', trifft: /LEBT-Lampe/ },
   { name: 'der Hinweis unter dem Fragefeld fehlt', datei: 'assets/sbkim-init.js', anker: '      frageHinweisEinhaengen(panel);\n', ersatz: '', trifft: /unter dem Fragefeld/ },
-  { name: 'Modul 03 lädt wieder von selbst', datei: I, anker: '    ["",       "vendor/sbkim/04_match.js?v=3"],', ersatz: '    ["",       "vendor/sbkim/03_embedding.js?v=2"],\n    ["",       "vendor/sbkim/04_match.js?v=3"],', trifft: /Modul 03/ },
+  { name: 'Modul 03 lädt wieder von selbst', datei: I, anker: '    ["",       "vendor/sbkim/04_match.js?v=4"],', ersatz: '    ["",       "vendor/sbkim/03_embedding.js?v=2"],\n    ["",       "vendor/sbkim/04_match.js?v=4"],', trifft: /Modul 03/ },
   { name: 'das Siegel hat keine Maße (0×0)', datei: C, anker: '#sbkim-siegel-badge{width:28px;height:28px;', ersatz: '#sbkim-siegel-badge{', trifft: /28×28/ }
 ];
 

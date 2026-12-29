@@ -913,6 +913,19 @@
   // Returns: leere Liste bei leerem Korpus oder allen Treffern unter
   // Schwelle (kein Throw — Aufrufer interpretiert leere Liste als
   // „keine lokalen Treffer").
+  // Kein Modell ohne Ja: liegt es nicht hier, wird nichts geladen und kein
+  // Korpus gebaut. Die App fragt (ladeMitJa) oder ruft init().
+  async function modellOhneDownload(embedding, wer) {
+    if (!embedding || typeof embedding.ladeVomGeraet !== "function") return;
+    if (await embedding.ladeVomGeraet()) return;
+    var missing = makeError(
+      "EmbeddingFailedError",
+      wer + ": Das Sprachmodell liegt nicht auf dem Gerät. Ohne Ja wird nichts heruntergeladen.",
+    );
+    missing.code = "modell_nicht_auf_dem_geraet";
+    throw missing;
+  }
+
   async function queryLocal(text, k, options) {
     // 1. Sync-Vor-Checks.
     if (typeof text !== "string" || text.length === 0) {
@@ -939,6 +952,8 @@
         "queryLocal: window.SbkimEmbedding.embedQuery fehlt — Modul 03 ist nicht geladen.",
       );
     }
+
+    await modellOhneDownload(embedding, "queryLocal");
 
     // 2. Korpus ermitteln (options.corpus hat Vorrang, dann Provider).
     var opts = options || {};
@@ -1157,6 +1172,7 @@
         "queryLocalMulti: 'k' muss Integer >= 1 sein, war: " + describe(k) + ".",
       );
     }
+    await modellOhneDownload(global.SbkimEmbedding, "queryLocalMulti"); // nicht still leer
     var opts = options || {};
     var perK = (typeof opts.perQueryK === "number" && opts.perQueryK >= 1)
       ? Math.floor(opts.perQueryK) : Math.max(effectiveK * 3, 10);
@@ -2209,6 +2225,8 @@
   // }
   async function queryLocalJudged(text, k, options) {
     var opts = options || {};
+
+    await modellOhneDownload(global.SbkimEmbedding, "queryLocalJudged");
 
     // Korpus identisch zu queryLocal auflösen (damit wir den Passage-Text
     // für den Richter kennen). Kein eigener Embedding-/Score-Pfad.

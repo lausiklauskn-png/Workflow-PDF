@@ -226,7 +226,9 @@
     const dieser = lauf = { an: false, beginnt: true, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
     try {
       riegeln();
-      if (W.WFP && typeof W.WFP.modellBereit === 'function') await W.WFP.modellBereit(); else if (typeof e.init === 'function') await e.init();   // lädt nur vom Gerät
+      if (W.WFP && typeof W.WFP.modellBereit === 'function') await W.WFP.modellBereit(); 
+      else if (typeof e.ladeVomGeraet === 'function') { if (!(await e.ladeVomGeraet())) { aus(); return { ok: false, grund: 'Das Sprachmodell liegt nicht auf dem Gerät. Bitte zuerst in der Bibliothek laden.' }; } }
+      else if (typeof e.init === 'function') await e.init();   // nie ungefragt aus dem Netz
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
       if (!eigen()) { aus(); return { ok: false, grund: NUR_EIGEN }; }   // das Modell zu laden dauert: vor dem Anmelden noch einmal
       r.configure({ match: antwortFilter(m, { istEigen: eigen, texte: () => texteLive, bestand: korpus }) });
@@ -235,17 +237,19 @@
       const res = await r.enableAnswering({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) }));
       dieser.an = !!(res && res.ok) && lauf === dieser && dieser.beginnt && eigen(); dieser.beginnt = false;   // währenddessen ausgeschaltet oder das Netz gewechselt: aus bleibt aus
       if (!dieser.an) { aus(); return { ok: false, grund: (res && res.reason) || 'Antworten ließ sich nicht einschalten.' }; }
-      return { ok: true, anzahl: lauf.anzahl, mitAusschnitt: lauf.mitAusschnitt };
+      dieser.ohneModell = !!res.ohneModell;   // Modul 23: Zuhören geht, aber Treffer gibt es erst mit Modell
+      return { ok: true, anzahl: lauf.anzahl, mitAusschnitt: lauf.mitAusschnitt, ohneModell: ohneModell() };
     } catch (x) { aus(); return { ok: false, grund: String((x && x.message) || x) }; }
   }
   function aus() {
     const r = rdv();
-    lauf.an = false; lauf.beginnt = false; lauf.mitAusschnitt = false; texteLive = new Map();
+    lauf.an = false; lauf.beginnt = false; lauf.ohneModell = false; lauf.mitAusschnitt = false; texteLive = new Map();
     try { if (r && typeof r.disableAnswering === 'function') r.disableAnswering(); } catch { /* fail-soft */ }
     try { if (r && typeof r.configure === 'function') r.configure({ match: null }); } catch { /* fail-soft */ }
     return { ok: true };
   }
-  const stand = () => ({ an: nachsehen(), mitAusschnitt: lauf.mitAusschnitt, anzahl: lauf.anzahl, eigen: eigen() });
+  const ohneModell = () => { const e = embed(); return !!lauf.ohneModell && !(e && typeof e.isReady === 'function' && e.isReady()); };
+  const stand = () => ({ an: nachsehen(), ohneModell: ohneModell(), mitAusschnitt: lauf.mitAusschnitt, anzahl: lauf.anzahl, eigen: eigen() });
 
   // ---------- Abschnitt in ⚙️ Einstellungen (app.js ruft abschnittHtml() und binden(dialog)) ----------
   const merken = v => { try { localStorage.setItem(SPEICHER, JSON.stringify(v)); } catch { /* fail-soft */ } };
@@ -257,6 +261,7 @@
       + '<p class="hinweis">Andere Arbeitsplätze in deinem eigenen Netz dürfen fragen. Workfloh PDF antwortet mit dem Dateinamen, auf Wunsch mit einem kurzen Ausschnitt aus dem Seitentext. Die Dateien selbst gehen nie hinaus. Im öffentlichen Netz antwortet Workfloh PDF nicht; dort steht nur die Beschreibung der App.</p>'
       + '<p class="hinweis" data-netz-stand></p>'
       + '<p class="hinweis" data-netz-lage></p>'
+      + '<p class="hinweis" data-netz-modell role="status"></p>'
       + '<label style="font-weight:400"><input type="checkbox" data-netz-an> Anderen antworten (nur im eigenen Netz)</label>'
       + '<label style="font-weight:400"><input type="checkbox" data-netz-ausschnitt> Mit Ausschnitt antworten</label>'
       + '<p class="hinweis" data-netz-meldung role="status"></p>'
@@ -271,6 +276,7 @@
       c1.checked = s.an; c2.checked = s.an && s.mitAusschnitt; c2.disabled = !s.eigen;
       q('[data-netz-stand]').textContent = s.an ? ('● Antwortet ' + (s.mitAusschnitt ? 'mit Ausschnitt' : 'mit Dateinamen') + ' · ' + s.anzahl + ' Dokument(e)') : '○ Antwortet nicht';
       q('[data-netz-lage]').textContent = (s.eigen ? 'Netz: eigenes Netz.' : 'Netz: öffentlich.') + (modellDa() ? '' : ' Braucht die Suche nach Bedeutung (Sprachmodell).');
+      q('[data-netz-modell]').textContent = s.an && s.ohneModell ? 'Ohne Sprachmodell geht keine Antwort hinaus, bis es geladen ist.' : '';
       box.dataset.netzZustand = s.an ? (s.mitAusschnitt ? 'ausschnitt' : 'namen') : 'aus';
     };
     const schalten = async () => {

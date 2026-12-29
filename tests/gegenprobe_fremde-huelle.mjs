@@ -8,10 +8,10 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), A = 'assets/app.js', P = 'assets/pdf-rein-anschluss.js';
-const STILL = "if (!e || e.name !== 'RenderingCancelledException') console.error(e);";
+const STILL = "if (e && e.name === 'RenderingCancelledException' && x.fehler < 3) return false;";
 const FAELLE = [
-  { name: 'A: der Abbruch steht wieder als Fehler da', datei: A, a: STILL, e: 'console.error(e);', trifft: /A: ein abgebrochenes Zeichnen/ },
-  { name: 'A: auch andere Fehler werden verschluckt', datei: A, a: STILL, e: '', trifft: /A: ein anderer Fehler/ },
+  { name: 'A: der Abbruch steht wieder als Fehler da', datei: A, a: STILL, e: '', trifft: /A: ein abgebrochenes Zeichnen/ },
+  { name: 'A: auch andere Fehler werden verschluckt', datei: A, a: STILL, e: 'return false;', trifft: /A: ein anderer Fehler/ },
   { name: 'B: der Anschluss hält das alte Objekt fest', datei: P, a: 'if (n && n !== R) {', e: 'if (false) {', trifft: /B: sauber Geschriebenes/ },
   { name: 'B: die ältere wird vergessen', datei: P, a: 'if (R) aeltere.unshift(R); R = n;', e: 'R = n;', trifft: /B: was die ältere schrieb/ },
   { name: 'B: das Original geht durch die ältere', datei: P, a: 'const r = await rein().bytes(', e: 'const r = await (aeltere[0] || R).bytes(', trifft: /B: ein unverändertes Original/ },

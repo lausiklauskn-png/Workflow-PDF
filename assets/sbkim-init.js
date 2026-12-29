@@ -20,8 +20,9 @@
  *
  * ⚠ BEIM LADEN GEHT NICHTS INS NETZ. `init()` der Module baut keine
  * Verbindung auf; „Mit dem Netz verbinden" braucht einen Klick in der
- * Mycel-Blase, das Sprachmodell (Modul 03) lädt erst beim Signieren im Siegel
- * oder beim Einschalten der Suche nach Bedeutung. tests/knoten.mjs misst es.
+ * Mycel-Blase. Das Sprachmodell (Modul 03) lädt nur nach einem Ja: beim Einschalten
+ * der Suche nach Bedeutung oder beim Signieren im Siegel (Modul 16b fragt mit Größe).
+ * Eine Frage im Mycel-Fenster lädt nichts herunter. tests/knoten.mjs misst es.
  *
  * Die Netz-Einstellung (öffentlich oder eigenes Netz) legt Modul 23 selbst ab,
  * unter `sbkim_netz_workflowpdf`. Ein Netz-Code steht nie im Depot.
@@ -122,7 +123,7 @@
     ["",       "sbkim/02_spore.js"],
     /* Modul 03 steht NICHT in der Kette: die Suche nach Bedeutung lädt es erst auf
        „Modell laden" (tests/bedeutung.mjs bewacht das). Das Siegel führt 03 als „lazy". */
-    ["",       "vendor/sbkim/04_match.js?v=3"],      // dieselbe Adresse wie die Suche nach Bedeutung
+    ["",       "vendor/sbkim/04_match.js?v=4"],      // dieselbe Adresse wie die Suche nach Bedeutung
     ["",       "assets/pruefer-mail.js?v=3"],   // Prüfliste für den KI-Richter (Sage 04.J): ohne sie läuft er nicht (dieselbe Adresse wie eingang.js)
     ["",       "sbkim/05_anastomose.js"],
     ["",       "sbkim/07_apoptose.js"],

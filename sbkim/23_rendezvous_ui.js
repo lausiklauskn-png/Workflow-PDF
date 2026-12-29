@@ -542,6 +542,10 @@
         "✗ Tidying up failed: ",
       "✗ Fächer lesen fehlgeschlagen: ":
         "✗ Reading the drawers failed: ",
+      "Sprachmodell nicht auf dem Gerät: Knoten nach Aktualität sortiert, ohne Download.":
+        "Language model not on this device: nodes sorted by recency, nothing downloaded.",
+      "💬 Antworten AN, aber ohne Sprachmodell: es gehen keine Treffer hinaus, bis es geladen ist.":
+        "💬 Answering is ON, but without the language model: no results are sent until it is loaded.",
       "✗ Raum-Lesen fehlgeschlagen: ":
         "✗ Reading the room failed: ",
       "✗ Sicherung fehlgeschlagen: ":
@@ -1845,7 +1849,7 @@
         var filled = Math.round(pct / 5);
         var bar = new Array(filled + 1).join("█") + new Array(20 - filled + 1).join("░");
         outEl.textContent = _progBase + T("\nSprach-Modell lädt  ") + bar + "  " + pct + " %" +
-          "\n(einmalig ~30 MB — kann am Tablet 1–2 Min dauern, bitte offen lassen)";
+          "\n(einmalig ~135 MB — kann am Tablet 1–2 Min dauern, bitte offen lassen)";
       } else if (dd.status === "done" || dd.status === "ready") {
         outEl.textContent = _progBase + T("\nSprach-Modell geladen ✓");
       }
@@ -2308,6 +2312,15 @@
     }
     var sv = r.saveNetwork(setting);
     if (!sv.ok) { netzMeldung("✗ " + sv.reason); return Promise.resolve(sv); }
+    if (sv.written) {
+      return sv.written.then(function (w) {
+        if (!w.ok) { netzMeldung("✗ " + w.reason); return w; }
+        return netzAnwenden(r, sv);
+      });
+    }
+    return netzAnwenden(r, sv);
+  }
+  function netzAnwenden(r, sv) {
     netGrund = null;
     netzMeldung(T("… Netz-Code wird gelesen"));
     return r.applyNetwork(sv.setting).then(function (res) {
@@ -2779,6 +2792,12 @@
     var ausLink = null;
     try { ausLink = netzAusLink(String(global.location.hash || "")); } catch (_e) {}
     try { if (String(global.location.hash || "").indexOf(NETZ_LINK_MARKE) === 0) netzAdressePutzen(); } catch (_e) {}
+    // Liegt der Code im Tresor der App, erst dort lesen (entsperrt).
+    var auf = typeof r.openNetworkStore === "function" ? r.openNetworkStore() : null;
+    if (auf) auf.then(function () { netzWeiter(r, ausLink); }, function () { netzZeigen(); });
+    else netzWeiter(r, ausLink);
+  }
+  function netzWeiter(r, ausLink) {
     var st = r.readNetwork();
     if (st.present && st.ok) netzFelderFuellen(st.setting);
     var weiter;
@@ -3398,8 +3417,16 @@
     setOut(T("🔎 Suche im Raum den Knoten, der am besten zu deiner Frage passt …"));
     startModelProgress(T("🔎 Suche den passenden Knoten …"));
     var emb = embedMod();
+    // Nie ein Download von hier aus: nur rechnen, wenn das Modell schon da ist.
+    var ohneModell = false;
     var qvP = (canRank && emb)
-      ? Promise.resolve().then(function () { return emb.embedQuery(text); }).catch(function () { return null; })
+      ? Promise.resolve().then(function () {
+          if (typeof emb.ladeVomGeraet === "function") return emb.ladeVomGeraet();
+          return typeof emb.isReady === "function" && emb.isReady();
+        }).then(function (da) {
+          if (!da) { ohneModell = true; return null; }
+          return emb.embedQuery(text);
+        }).catch(function () { return null; })
       : Promise.resolve(null);
     qvP.then(function (qv) {
       return r.discover().then(function (res) {
@@ -3408,7 +3435,7 @@
         var cards = Array.isArray(res.cards) ? res.cards : [];
         if (cards.length === 0) { renderCards(cards); return; }   // „niemand im Raum"-Notiz
         var ranked = canRank ? r.rankCardsByQuery(cards, qv) : cards;
-        renderCards(ranked, { queryRanked: canRank && !!qv });
+        renderCards(ranked, { queryRanked: canRank && !!qv, ohneModell: ohneModell });
         var best = ranked[0];
         // Ehrliche Grenze: sehr schwache Passung benennen (aber NICHT gaten).
         if (qv && typeof best.queryFit === "number" && best.queryFit < 0.15) {
@@ -3427,6 +3454,10 @@
     if (outEl) outEl.textContent = "";
     if (!cardsEl) return;
     clear(cardsEl);
+    if (o.ohneModell) {
+      cardsEl.appendChild(el("div", "opacity:.75;font-size:.9em;margin:0 0 6px",
+        T("Sprachmodell nicht auf dem Gerät: Knoten nach Aktualität sortiert, ohne Download.")));
+    }
     if (lastCards.length === 0) {
       if (outEl) outEl.textContent = T("Niemand (Fremdes) im Raum. Lass den Gegenknoten zuerst „🌐 Mit dem Knotennetz verbinden“ drücken — dann hier nochmal „👥 Wer ist im Raum?“.");
       return;
@@ -3986,6 +4017,10 @@
     r.enableAnswering().then(function (res) {
       if (res && res.ok) {
         if (answerBtn) answerBtn.textContent = T("💬 Antworten: an");
+        if (res.ohneModell) {
+          if (outEl) outEl.textContent = T("💬 Antworten AN, aber ohne Sprachmodell: es gehen keine Treffer hinaus, bis es geladen ist.");
+          return;
+        }
         if (outEl) outEl.textContent = T("💬 Antworten AN — dein Knoten beantwortet jetzt Fragen anderer Knoten mit den Top-Treffern seiner Bedeutungs-Suche (nur Titel). App-Seite offen lassen (Fenster darf zu).");
       } else {
         if (outEl) outEl.textContent = "✗ " + (res && res.reason ? res.reason : T("Antworten konnte nicht eingeschaltet werden."));

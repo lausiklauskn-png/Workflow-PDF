@@ -18,20 +18,20 @@ const ok = (name, bed, info) => { if (bed) { gruen++; console.log('  ✓ ' + nam
 const lies = (p) => fs.readFileSync(path.join(WURZEL, p), 'utf8');
 console.log('Workfloh PDF — SBKIM-Knoten');
 
-/* ---- 1 · Kanon: byte-1:1 aus Sage-Protokol (origin/main 49fb020, 2026-10-13) ---- */
+/* ---- 1 · Kanon: byte-1:1 aus Sage-Protokol (main 13f6fa28, 2026-12-28) ---- */
 const PIN = {
-  'sbkim/01_storage.js': '5a5a4bf64dfcc107da7ed70fb755d7db5cce7d80e963b3e2fbc2004537747820',
-  'sbkim/02_spore.js': '0cbf0664e2a79f1301c03e52f7ac0030d4b2961f03b97b38e8634827a52353c5',
-  'vendor/sbkim/03_embedding.js': 'f5d632a551c3563cad0422e11decc6a29de2de5d7df13d580f0519104fcccd84',
-  'vendor/sbkim/04_match.js': '8238b702d0a40755a7009f53589d2f4be611b12662d83770c24ae60743f6aea3',
+  'sbkim/01_storage.js': '3dc4f59dac4b5aaa30ae3ecec80f0ec8d8d0807426d733c5c43d32eb9dd42b8d',
+  'sbkim/02_spore.js': '97c079cf13ef6ffa0d1b3842c4ff42f735b95c58fc47834b22ee963d31a354c2',
+  'vendor/sbkim/03_embedding.js': '378a9f044c465de7ddb8619b5e2a673fd5416beab82b0ca166ebbefa060358f3',
+  'vendor/sbkim/04_match.js': 'f841282ee86ec6081bc07236c5c4beca2ec9d649ed89c1a14e01b4925bd335fa',
   'sbkim/05_anastomose.js': '865cfd97ce64ec40586fff8b1d6496d5f608a79b14650dc111c54ad1d28e44ca',
   'sbkim/05b_nostr_relay.js': '37eee5b196b3efad57131edd1cc3c0ee23acb97b5ca40740d6a0771db4b4a421',
   'sbkim/07_apoptose.js': '0acdd6ab2d95e131fa6953061cc0e95a2396e05fff091a7dc690b2668a4c035a',
-  'sbkim/15_membran.js': '829a5bc01976b59c5ce428125314b87b314b6212cd5a473634c2d22c02579397',
+  'sbkim/15_membran.js': '6e649fdbee9d7a01ab9411d14cb3c3aaf7a3bda9c081415447e657c689dd504c',
   'sbkim/16_siegel.js': 'd26a262f593a75c44d22377059d4d076e4455e9f6bcc68b0c2ea992cd3380d37',
-  'sbkim/16b_andock_wizard.js': 'c415eafdb1b660a5256e19957c667074b64b0c3990cc8acc4daeeef34a57e85d',
-  'sbkim/23_rendezvous.js': 'abf84060cfe2890824c6982041becb94dfe136851602ca48fb301a0170af3454',
-  'sbkim/23_rendezvous_ui.js': '4220e1650e1c5e710c4a1c017c7271be66f53159119b84ef5cd5c14c4d08907c',
+  'sbkim/16b_andock_wizard.js': '27f95d2fa932d326f7794ffb712df40f17ae5a1859e9f78b187343d7e80e799c',
+  'sbkim/23_rendezvous.js': '0c33eb50a1b5bb1b7f7279cd056265995c71f7c6cbbaeb13346a1f2c9654d0df',
+  'sbkim/23_rendezvous_ui.js': '088e9bda631ced56bcff795338be8f9fbcda7f6bbdfb425dcb40336f187bb4d7',
   'sbkim/noble-secp256k1.js': '8f3879ca422c4fdfe7ca0361688636fa7cc550a59bd94d512ed6ec79aa3d55d1',
 };
 for (const [f, sha] of Object.entries(PIN)) {
@@ -71,7 +71,7 @@ const zeilen = kette.split('\n').filter(l => /^\s*\[/.test(l));
 ok('… zwischen den Gliedern steht jedes Komma (sonst wird [..] [..] ein Index-Zugriff)', zeilen.length === SOLL.length && zeilen.slice(0, -1).every(l => /\]\s*,/.test(l)), zeilen);
 ok('… Modul 05b als ES-Modul (es holt noble-secp256k1.js selbst)', /\[\s*"module"\s*,\s*"sbkim\/05b_nostr_relay\.js"\s*\]/.test(kette));
 ok('… 04 aus vendor/sbkim mit DERSELBEN Adresse wie die Suche nach Bedeutung (keine zweite Kopie)',
-  kette.includes('"vendor/sbkim/04_match.js?v=3"') && lies('assets/app.js').includes("'vendor/sbkim/04_match.js?v=3'"));
+  kette.includes('"vendor/sbkim/04_match.js?v=4"') && lies('assets/app.js').includes("'vendor/sbkim/04_match.js?v=4'"));
 ok('… Modul 03 steht NICHT in der Kette (es lädt erst auf „Modell laden")', !/03_embedding/.test(kette.replace(/\/\*[\s\S]*?\*\//g, '')));
 ok('… und ein schon geladenes 04 wird nicht zweimal geholt', /window\.SbkimMatch\)/.test(init));
 ok('der Klebstoff nennt dieselbe Schublade', /dbSuffix:\s*"workflowpdf"/.test(init));

@@ -54,21 +54,48 @@
     clearTimeout(_tt); _tt = setTimeout(() => t.classList.remove('an'), aktion ? 7000 : 4200);
   }
   function hops() { const f = $('floh'); f.classList.remove('hopst'); void f.offsetWidth; f.classList.add('hopst'); }
-  function dialog(html, onMount) {
+  /* Neues Aussehen (1.2.26, Maßstab Workflow PDF Pro): Titel und ✕ stehen fest oben, die Knöpfe fest unten, dazwischen rollt der Inhalt. Erklärtexte in
+     [data-fe-info] liegen hinter ⓘ neben dem Titel. ✕ tut dasselbe wie der Knopf zum Schließen. Umgestellt werden nur Knoten, die schon da sind. */
+  let _feNr = 0;
+  function fensterBauen(d, zu, art) {
+    const teil = k => { const e = document.createElement('div'); e.className = k; return e; }, kopf = teil('fe-kopf'), rumpf = teil('fe-rumpf'), h2 = d.querySelector('h2');
+    if (!h2) return;   // „Stapel prüfen“ zeichnet Kopf und ✕ selbst
+    const ueber = h2.previousElementSibling, flach = art === 'flach'; if (ueber && ueber.matches('.pruef-titel')) { const b = teil('fe-titel'); b.append(ueber, h2); kopf.append(b); } else kopf.append(h2);
+    if (!flach) rumpf.append(...d.childNodes); h2.id = 'feTitel' + (++_feNr); d.setAttribute('aria-labelledby', h2.id); d.classList.add('fenster');
+    const info = rumpf.querySelector('[data-fe-info]'), knopf = (k, wort) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fe-rund ' + k; b.setAttribute('aria-label', wort); b.title = wort; kopf.append(b); return b; };
+    if (info) {
+      info.classList.add('fe-info'); info.hidden = true; info.id = 'feInfo' + _feNr; rumpf.prepend(info); const i = knopf('fe-i', 'Erklärung'); i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
+      i.setAttribute('aria-controls', info.id); i.setAttribute('aria-expanded', 'false'); i.onclick = () => { info.hidden = !info.hidden; i.setAttribute('aria-expanded', String(!info.hidden)); if (!info.hidden) rumpf.scrollTop = 0; };
+    }
+    const ende = (flach ? d : rumpf).querySelector('[data-x],[data-n],[data-abbruch],[data-hinok],[data-rest="nein"]');
+    if (art !== 'lauf') { const x = knopf('fe-zu', 'Schließen'); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'; x.onclick = () => { if (ende && ende.isConnected && !ende.disabled) ende.click(); else zu(); }; }
+    if (flach) { d.classList.add('flach'); d.prepend(kopf); } else d.append(kopf, rumpf);
+    let fuss = ende && ende.closest('.zeile,.knopfreihe');
+    if (fuss) { if (fuss !== (flach ? d : rumpf).lastElementChild) { fuss = teil('zeile'); fuss.append(ende); } fuss.classList.add('zeile', 'fe-fuss'); d.append(fuss); }
+  }
+  /* art: ohne Angabe = neues Aussehen · 'lauf' = dasselbe ohne ✕ (Fortschritt) · 'flach' = dasselbe, aber der Inhalt bleibt direkt im Fenster: Die Pro-App ersetzt in
+     „💾 Gespeichert“ die ersten beiden Sätze und sucht sie als „:scope > p“ · 'alt' = Einstellungen, Sicherung und Sprache, die baut die Pro-App selbst um */
+  function dialog(html, onMount, art) {
     const g = document.createElement('div'); g.className = 'dlg-grund';
     g.innerHTML = '<div class="dlg" role="dialog" aria-modal="true">' + html + '</div>';
-    g.addEventListener('click', e => { if (e.target === g) zu(); });
+    // Ein Tipp geht bei offenem Fenster durch die Kurzmeldung hindurch (style.css). Trifft er dahinter nur den Hintergrund, schließt er nichts
+    const aufMeldung = e => { const t = $('toast'), r = t.getBoundingClientRect(); return t.classList.contains('an') && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    g.addEventListener('click', e => { if (e.target === g && !aufMeldung(e)) zu(); });
     const zu = () => { g.remove(); document.removeEventListener('keydown', esc); };
     const esc = e => { if (e.key === 'Escape') zu(); };
     document.addEventListener('keydown', esc);
+    if (art !== 'alt') fensterBauen(g.firstElementChild, () => zu(), art);
     $('modals').appendChild(g);
     if (onMount) onMount(g.querySelector('.dlg'), zu);
     return zu;
   }
+  /* Wo etwas gelöscht oder verworfen wird, steht der Fokus auf „Abbrechen“: Enter löscht nicht. Erkannt am Wortlaut, denn scanner.js (gleich in den WorkFlohs) und
+     stapel.js rufen frage() ohne weitere Angabe. Trifft das Wort zufällig zu (ein Dateiname), ist „Abbrechen“ auch dann richtig. */
+  const nimmtWeg = t => /lösch|verwerf|verlor/i.test(t);
   function frage(titel, text, ja, nein) {
     return new Promise(res => {
       dialog(`<h2>${h(titel)}</h2><div>${text}</div><div class="zeile"><button class="knopf" data-n>${h(nein || 'Abbrechen')}</button><button class="knopf rot" data-j>${h(ja || 'OK')}</button></div>`,
-        (d, zu) => { d.querySelector('[data-j]').onclick = () => { zu(); res(true); }; d.querySelector('[data-n]').onclick = () => { zu(); res(false); }; d.querySelector('[data-j]').focus(); });
+        (d, zu) => { d.querySelector('[data-j]').onclick = () => { zu(); res(true); }; d.querySelector('[data-n]').onclick = () => { zu(); res(false); }; d.querySelector(nimmtWeg(titel + ' ' + text + ' ' + (ja || '')) ? '[data-n]' : '[data-j]').focus(); });
     });
   }
   /* Reinigung vor der KI (Klaus 2026-10-14, Vorbild Sende-Prüfer): was ein Mensch auf der Seite nicht
@@ -105,7 +132,7 @@
     dialog(`<h2 class="fb-kopf"><span class="dreher" aria-hidden="true"></span>${h(titel)}</h2><div class="fortschritt"><i></i></div><p class="hinweis" data-t>…</p>${abbrechen ? '<div class="zeile"><button class="knopf" data-abbruch>⏹ Abbrechen</button></div>' : ''}`, (d, zu) => {
       zuF = zu; el = d.querySelector('.fortschritt i'); tx = d.querySelector('[data-t]');
       const ab = d.querySelector('[data-abbruch]'); if (ab) ab.onclick = () => { ab.disabled = true; ab.textContent = 'Wird nach dieser Seite angehalten …'; abbrechen(); };
-    });
+    }, 'lauf');
     // Wartet die App auf etwas Langes (KI-Antwort), kriecht der Balken Richtung „bis",
     // läuft ein Streifen darüber und die Sekunden zählen mit — sonst sieht es aus wie stehengeblieben.
     let uhr = null;
@@ -490,7 +517,7 @@
       document.head.appendChild(el);
     });
   }
-  /* Modul 03 (Sage a38e3f20) hat eigene Fristen in Wachzeit: Antwortet der Rechenteil nicht, fragt es einmal nach, beendet ihn und lädt beim nächsten Aufruf frisch,
+  /* Modul 03 (Sage 13f6fa28) hat eigene Fristen in Wachzeit: Antwortet der Rechenteil nicht, fragt es einmal nach, beendet ihn und lädt beim nächsten Aufruf frisch,
      aber nur, was schon auf dem Gerät liegt. Die App stellt die Fristen nur ein (Bauregel § 10: 20 s je Abschnitt; ist das Gerät gemessen, das Zehnfache davon) und
      startet nie selbst einen zweiten Rechenteil daneben. */
   const jeAbschnitt = () => Math.round(BD.jeAbschnitt(BED.msStueck));
@@ -503,22 +530,18 @@
   }
   /* erlaubt: Der Nutzer hat dem Download gerade zugestimmt. Sonst (und nach jedem geglückten Laden wieder) gilt nurVomGeraet: Modul 03 lädt nur eine vollständige Kopie
      vom Gerät, fragt keinen Server, und auch reload() lädt nichts herunter. neu: den alten Rechenteil verwerfen. */
-  let _zustimmung = null;   // läuft gerade ein Laden, dem der Nutzer zugestimmt hat
-  function modellInit(erlaubt, neu) {
-    if (!erlaubt) return modellInitLauf(false, neu);
-    const p = _zustimmung = Promise.resolve().then(() => modellInitLauf(true, neu)); p.catch(() => {}).then(() => { if (_zustimmung === p) _zustimmung = null; }); return p;
-  }
-  /* Auch andere rechnen mit Modul 03, ohne die App zu fragen: das Mycel-Fenster („Antwort holen“), das Siegel beim Unterschreiben. Für jeden, der nichts sagt, gilt
-     „nur vom Gerät“, vom ersten Aufruf an. Festgelegt wird es erst dann: Schon das Festlegen lädt das Modell, und beim Öffnen soll nichts laden. */
+  /* Auch andere rechnen mit Modul 03, ohne die App zu fragen (Mycel-Fenster, Siegel, eine Hülle). Wer dabei nichts sagt, bekommt „nur vom Gerät“, vom ersten Aufruf an: Modul 03
+     selbst lüde bei init() ohne Angabe und beim direkten Rechnen herunter. Festgelegt wird es erst beim ersten Aufruf, denn schon das Festlegen lädt das Modell, und beim Öffnen
+     soll nichts laden. Alles Weitere kann Modul 03 (Sage 13f6fa28) selbst: Es sucht jede Kopie auf dem Gerät, und wer während eines bestätigten Downloads kommt, wartet darauf. */
   function modellSchuetzen(E) {
-    if (!E || E.__wfpNurGeraet) return; const init = E.init, reload = E.reload; let fest = false;
-    const festlegen = async o => { if (_zustimmung) await _zustimmung.catch(() => {}); if (!fest) await quelleSetzen(false); await E.init(Object.assign({}, o, { nurVomGeraet: true })); };
-    E.init = o => { if (!o || typeof o.nurVomGeraet !== 'boolean') return festlegen(o); fest = o.nurVomGeraet; return init.call(E, o); };
-    if (reload) E.reload = () => (fest || _zustimmung ? reload.call(E) : festlegen());
-    for (const n of ['embedQuery', 'embedPassage', 'embedQueryBatch', 'embedPassageBatch', 'embedContentVector', 'embedSnippets']) { const f = E[n]; if (typeof f === 'function') E[n] = async (...a) => { if (!fest) await festlegen(); return f.apply(E, a); }; }
+    if (!E || E.__wfpNurGeraet) return; const init = E.init, reload = E.reload; let nur = null;   // null: noch niemand hat etwas gesagt
+    E.init = o => { if (!o || typeof o.nurVomGeraet !== 'boolean') o = Object.assign({}, o, { nurVomGeraet: true }); nur = o.nurVomGeraet; const p = init.call(E, o);
+      if (nur === false) Promise.resolve(p).catch(() => { if (nur === false) nur = null; }); return p; };   // Scheitert das bestätigte Laden, ist das Ja verbraucht: reload() holt nichts mehr
+    if (reload) E.reload = () => (nur === null ? E.init() : reload.call(E));
+    for (const n of ['embedQuery', 'embedPassage', 'embedQueryBatch', 'embedPassageBatch', 'embedContentVector', 'embedSnippets']) { const f = E[n]; if (typeof f === 'function') E[n] = async (...a) => { if (nur !== true) await E.init(); return f.apply(E, a); }; }
     E.__wfpNurGeraet = true;
   }
-  async function modellInitLauf(erlaubt, neu) {
+  async function modellInit(erlaubt, neu) {
     const E = window.SbkimEmbedding, o = Object.assign(fristen(), { nurVomGeraet: !erlaubt });
     try {
       await mitFortschritt(() => { const p = E.init(o); if (!neu || !E.reload) return p; p.catch(() => {}); return E.reload(); });
@@ -534,10 +557,11 @@
   const verstummt = e => !!e && (e.stumm || e.code === 'zeitueberschreitung' || e.code === 'rechenteil_ausgefallen');
   // Beim Öffnen lädt nur, was gespeichert ist (Bauregel § 5); das Modell erst, wenn gerechnet wird. Nie ungefragt aus dem Netz.
   const netzAn = () => { try { return !!JSON.parse(localStorage.getItem('wfpdf_netz_v1') || '{}').an; } catch (_) { return false; } };   // „Im Netz antworten“ vergleicht jederzeit: dann lädt es wie bisher beim Öffnen
-  let _modellLauf = null;
+  let _modellLauf = null, _mitJa = null;   // _mitJa: läuft gerade ein Download, dem der Nutzer zugestimmt hat? Wer rechnen will, wartet darauf, statt „liegt nicht auf dem Gerät“ zu melden
   function modellBereit() {
     if (window.SbkimEmbedding.isReady()) return Promise.resolve();
     return _modellLauf || (_modellLauf = (async () => {
+      if (_mitJa) { await _mitJa.catch(() => {}); if (window.SbkimEmbedding.isReady()) return; }
       await quelleSetzen(false);
       BED.modellLaedt = true; bedeutungZeichnen(); await modellInit();
     })().finally(() => { _modellLauf = null; BED.modellLaedt = false; bedeutungZeichnen(); }));
@@ -584,9 +608,9 @@
   async function modulLaden() {
     // Sprachmodell vom eigenen Server (Klaus 2026-10-13), außer auf dem Gerät liegt schon eine vollständige Kopie der anderen Quelle
     const q = await modellQuelle(); window.SBKIM_MODEL_ROOT = q !== null ? q : BED.ohneOrdner ? '' : wurzel();   // Antwortet der eigene Server nicht, nimmt Modul 03 Hugging Face
-    if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=5');
+    if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=6');
     modellSchuetzen(window.SbkimEmbedding);
-    if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=3');
+    if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=4');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
   }
   // ⓘ-Hilfen: anfangs ZU (Klaus 2026-11-28), die Wahl wird je Stelle gemerkt. Eigener Schlüssel v2 — unter v1 war die Vorgabe „offen“.
@@ -711,11 +735,12 @@
       window.addEventListener('sbkim:embedding-progress', _bedFort);
     }
     const lauf = BED._lauf = (async () => {
-      const neu = BED.modellTot; await modulLaden();
+      const neu = BED.modellTot, laden = neu || einordnen || netzAn();
       /* Beim Öffnen reicht, was gespeichert ist; geladen wird das Modell beim ersten Rechnen (modellBereit). Den alten Rechenteil
          verwirft reload(): mit Zustimmung (nur so lädt Modul 03 nach einem Ausfall herunter) oder wenn er noch hängt. */
-      const laden = neu || einordnen || netzAn(); if (laden) await quelleSetzen(erlaubt);
-      if (laden) await modellInit(erlaubt, neu && (erlaubt || BED.haengt));
+      const holen = (async () => { await modulLaden(); if (!laden) return; await quelleSetzen(erlaubt); await modellInit(erlaubt, neu && (erlaubt || BED.haengt)); })();
+      if (laden && erlaubt) { _mitJa = holen; holen.catch(() => {}).then(() => { if (_mitJa === holen) _mitJa = null; }); }
+      await holen;
       if (BED._lauf !== lauf) return;
       if (!BED.msStueck && EINST.bedMsStueck) { BED.msStueck = EINST.bedMsStueck; BED.gemessen = 32; }
       BED.modellTot = false; BED.speicherVoll = false; BED.gescheitert.clear(); BED.modell = BD.kennung(window.SbkimEmbedding); BED.dim = BD.laenge(window.SbkimEmbedding);
@@ -1922,7 +1947,7 @@
         const b = d.querySelector('[data-dl]');
         b.onclick = () => { const f = standDatei(S.doc, S.bytes); laden(f.name, f, 'application/json'); toast('⬇ ' + f.name + ' gespeichert'); zu(); };
         if (navigator.canShare) { try { const f = standDatei(S.doc, S.bytes); if (navigator.canShare({ files: [f] })) { b.insertAdjacentHTML('beforebegin', '<button class="knopf" data-teilen>📤 Teilen …</button>'); d.querySelector('[data-teilen]').onclick = () => navigator.share({ files: [f], title: S.doc.name }).catch(() => {}); } } catch (_) {} }
-      });
+      }, 'flach');
   }
   const importDateien = (dateien, ordnerName, opt) => mitRuhe(() => importLauf(dateien, ordnerName, opt));
   async function importLauf(dateien, ordnerName, opt) {
@@ -2852,12 +2877,12 @@
       <div class="zeile"><button class="knopf" data-neu>Löschen</button><button class="knopf" data-x>Abbrechen</button><button class="knopf rot" data-ok>✓ Übernehmen</button></div>`,
       (d, zu) => {
         const c = d.querySelector('#usFlaeche'), dpr = Math.min(window.devicePixelRatio || 1, 3);
-        const breite = Math.min(d.clientWidth - 8, 720), hoehe = Math.round(breite / Math.max(2, Math.min(6, f.w / f.h * S.doc.pages[f.page].w / S.doc.pages[f.page].h)));
+        const br = c.parentElement, bs = getComputedStyle(br), breite = Math.min(br.clientWidth - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight) - 4, 720), hoehe = Math.round(breite / Math.max(2, Math.min(6, f.w / f.h * S.doc.pages[f.page].w / S.doc.pages[f.page].h)));
         c.style.width = breite + 'px'; c.style.height = Math.max(120, hoehe) + 'px';
         c.width = Math.round(breite * dpr); c.height = Math.round(Math.max(120, hoehe) * dpr);
         const x = c.getContext('2d'); x.scale(dpr, dpr); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#0b1a52';
         let zieht = false, letzte = null, striche = 0;
-        const pos = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+        const hoch = Math.max(120, hoehe), pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left - c.clientLeft) * breite / c.clientWidth, (e.clientY - r.top - c.clientTop) * hoch / c.clientHeight]; };   // auch wenn das Fenster inzwischen schmaler ist
         c.addEventListener('pointerdown', e => { e.preventDefault(); zieht = true; letzte = pos(e); try { c.setPointerCapture(e.pointerId); } catch (_) {} x.beginPath(); x.arc(letzte[0], letzte[1], 1.1, 0, 7); x.fillStyle = '#0b1a52'; x.fill(); striche++; });
         c.addEventListener('pointermove', e => {
           if (!zieht) return; e.preventDefault();
@@ -3584,10 +3609,10 @@
   function uebersetzenStart() {
     const quellen = S.ordner.filter(o => S.docs.some(d => d.folderId === o.id && !d.uebersetzung));
     dialog(`<h2>🌐 Übersetzen</h2>
-      <p>Ein eigener Bereich: die Originale kommen in einen eigenen, frei benannten Ordner (z. B. „Handbücher", „Verträge"), die Übersetzungen in eigene Ordner je Sprache. Nichts mischt sich mit deinen bearbeiteten Formularen, und das Original bleibt unberührt.</p>
+      <div data-fe-info><p>Ein eigener Bereich: die Originale kommen in einen eigenen, frei benannten Ordner (z. B. „Handbücher", „Verträge"), die Übersetzungen in eigene Ordner je Sprache. Nichts mischt sich mit deinen bearbeiteten Formularen, und das Original bleibt unberührt.</p></div>
       <button class="wahl" data-uo><b>🗂️ Ordner vom Gerät übersetzen</b><span>Alle PDFs eines Ordners, beliebig viele Seiten. Jede Seite wird einzeln übersetzt und sofort gespeichert.</span></button>
       <button class="wahl" data-ud><b>📄 Einzelne PDFs oder Bilder übersetzen</b><span>Eine oder mehrere PDF-Dateien oder Fotos (JPG, PNG) wählen. Bei Fotos wird das Blatt gesucht und auf A4 gerade gezogen.</span></button>
-      <button class="wahl" data-ubsp><b>📘 Beispiele zum Ausprobieren</b><span>Das Benutzerhandbuch dieser App (14 Seiten mit Bildern, Tabellen, Kästen, Querformat und einer gescannten Seite) und ein erfundenes Amtsformular. Übersetzen testen, ohne eigene Dokumente zu nehmen. Sie landen im Ordner „Beispiele".</span></button>
+      <button class="wahl" data-ubsp><b>📘 Beispiele zum Ausprobieren</b><span>Das Benutzerhandbuch dieser App (mit Bildern, Tabellen, Kästen, Querformat und einer gescannten Seite) und ein erfundenes Amtsformular. Übersetzen testen, ohne eigene Dokumente zu nehmen. Sie landen im Ordner „Beispiele".</span></button>
       <button class="wahl" data-uk><b>📷 Brief fotografieren</b><span>Papierbrief (z. B. vom Amt) Seite für Seite aufnehmen. Das Blatt wird auf A4 gerade gezogen — ausgedruckt wieder so groß wie das Papier. Die Texterkennung liest ihn auf dem Gerät.</span></button>
       ${quellen.length ? `<p style="margin-top:12px"><b>… oder einen Ordner, der schon hier liegt:</b></p>${quellen.map(o => `<button class="wahl" data-o="${o.id}"><b>${o.bereich === 'uebersetzung' ? '🌐 ' : '🗂️ '}${nm(o.name)}</b><span>${S.docs.filter(d => d.folderId === o.id && !d.uebersetzung).length} Dokumente</span></button>`).join('')}` : ''}
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (dl, zu) => {
@@ -3865,12 +3890,11 @@
     if (!docs.length) return toast('⚠️ „' + (ohneOriginal[0] ? ohneOriginal[0].name : '') + '" ist selbst eine Übersetzung, und ihr Original liegt nicht mehr hier. Eine Übersetzung noch einmal zu übersetzen mischt beide Sprachen — bitte das Original einlesen und das übersetzen.');
     const mehrere = docs.length > 1; const a = ER.ANBIETER[EINST.anbieter];
     dialog(`<h2>🌐 Übersetzen</h2>${opt.chromeTab && !wegAus('chrome') ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nachVorgabe] || '')}. Das Ergebnis wird ein PDF wie in der App und liegt in der Bibliothek.</p>` : ''}
-      <p class="hinweis">Jede Seite wird auf derselben Seite übersetzt: Bilder, Grafiken und Aufbau des Originals bleiben, nur der Text wird an seiner Stelle ersetzt — in der Farbe des Originals. Gescannte Seiten liest die Texterkennung (OCR) auf dem Gerät. Seitenumbrüche bleiben, das Original bleibt unberührt. Die Ergebnisse kommen in eigene Ordner je Sprache („… · RU"), getrennt von den Originalen; alle Ordner lassen sich umbenennen.</p>
+      <div data-fe-info><p class="hinweis">Jede Seite wird auf derselben Seite übersetzt: Bilder, Grafiken und Aufbau des Originals bleiben, nur der Text wird an seiner Stelle ersetzt — in der Farbe des Originals. Gescannte Seiten liest die Texterkennung (OCR) auf dem Gerät. Seitenumbrüche bleiben, das Original bleibt unberührt. Die Ergebnisse kommen in eigene Ordner je Sprache („… · RU"), getrennt von den Originalen; alle Ordner lassen sich umbenennen.</p><p class="hinweis">Formular zum Ausfüllen (z. B. vom Amt)? Die Rahmen zum Ausfüllen am besten <b>im Original</b> setzen („✏️ erst Felder setzen", oder „🔍 Felder erkennen") — dann kommen sie übersetzt an dieselbe Stelle mit. Nach dem Ausfüllen holt „⬇ PDF ausgeben → ↩ Einträge ins Original" die Einträge zurück.</p></div>
       ${ersetzt.length ? `<p class="hinweis" data-ersetzt style="background:#e8f0fe;padding:8px;border-radius:8px">${ersetzt.map(e => `„${nm(e.von)}" ist selbst eine Übersetzung — übersetzt wird ihr <b>Original</b> „${nm(e.nach)}" (${h(UE.SPRACHEN[e.sprache] || e.sprache)}). So entsteht sauberer Text statt zweier Sprachen übereinander.`).join('<br>')}</p>` : ''}
       ${ohneOriginal.length ? `<p class="hinweis" data-ohneoriginal>Weggelassen: ${ohneOriginal.map(d => '„' + nm(d.name) + '"').join(', ')} — selbst eine Übersetzung, das Original liegt nicht mehr hier.</p>` : ''}
       ${mehrere ? `<p><b>Welche Dokumente?</b> <button class="knopf klein" data-alle>Alle</button></p>` : ''}
       <div class="erk-liste">${docs.map((d, i) => `<label class="erk-dok"><input type="checkbox" data-dok="${h(d.id)}"${(opt.gewaehlt ? opt.gewaehlt.includes(d.id) : !mehrere || (alleGewaehlt && !d.uebersetzung)) ? ' checked' : ''}> ${nm(d.name)} <span class="hinweis">· ${d.pages.length} S.${d.uebersetzung ? ' · schon eine Übersetzung' : ''}${!d.uebersetzung ? ' · ' + (d.fields.filter(f => f.geprueft).length ? d.fields.filter(f => f.geprueft).length + ' Felder kommen übersetzt mit' : 'keine Felder') : ''}</span>${!d.uebersetzung && !d.fields.filter(f => f.geprueft).length ? ` <button class="knopf klein" data-feld="${h(d.id)}" title="Rahmen zum Ausfüllen (Text, Datum, Kästchen, Unterschrift) im Original setzen — sie kommen dann übersetzt mit">✏️ erst Felder setzen</button>` : ''}</label>`).join('')}</div>
-      <p class="hinweis">Formular zum Ausfüllen (z. B. vom Amt)? Die Rahmen zum Ausfüllen am besten <b>im Original</b> setzen („✏️ erst Felder setzen", oder „🔍 Felder erkennen") — dann kommen sie übersetzt an dieselbe Stelle mit. Nach dem Ausfüllen holt „⬇ PDF ausgeben → ↩ Einträge ins Original" die Einträge zurück.</p>
       <div class="ue-sprachen"><div><label>von</label>${sprachWahl('von', vonVorgabe)}</div><div class="ue-pfeil">→</div><div><label>nach</label>${sprachWahl('nach', nachVorgabe)}</div></div>
       ${opt.nach && !nachVon ? `<p class="hinweis" data-sprache-unbekannt>Nach „<span data-kein-ue>${h(String(opt.nach).slice(0, 40))}</span>“ kann die App nicht übersetzen. Bitte eine der drei Sprachen wählen.</p>` : ''}
       <label style="font-weight:400"><input type="checkbox" data-rueck${EINST.ueRueck !== false ? ' checked' : ''}> Gegenprobe: danach zurück in die Ausgangssprache übersetzen und daneben ablegen</label>
@@ -4206,7 +4230,7 @@
       });
       d.querySelector('[data-tipps]').onchange = e => SP.tippsSetzen(e.target.checked);
       d.querySelector('[data-x]').onclick = zu;
-    });
+    }, 'alt');
   }
   /* Spracheingabe fürs Suchfeld (Klaus 2026-09-26, Laufbalken 2026-09-27).
      Der Baustein steht in assets/sprechen.js (byte-1:1 auch in den WorkFlohs): Laufbalken mit
@@ -4332,7 +4356,7 @@
           await ladeBibliothek();
         } catch (err) { e.textContent = '⚠️ ' + (SICH_FEHLER[err && err.message] || 'Zurückholen ging nicht: ' + (err && err.message || err)); }
       };
-    });
+    }, 'alt');
   }
 
   function einstellungen() {
@@ -4387,7 +4411,7 @@
       }); else d.querySelector('#stSpeicher').textContent = 'Keine Angabe vom Browser.';
       d.querySelector('[data-x]').onclick = zu;
       d.querySelector('[data-ok]').onclick = () => { merke(); EINST.anbieter = anb.value; EINST.schluessel = tmp.schluessel; EINST.modell = tmp.modell; EINST.uebModell = tmp.uebModell; EINST.linien = d.querySelector('#stLin').checked; einstSpeichern(); zu(); toast('⚙️ gespeichert'); };
-    });
+    }, 'alt');
   }
   function installHinweis(fertig) {
     dialog(`<h2>📲 ${fertig ? 'Workfloh PDF ist installiert' : 'Als App installieren'}</h2>
@@ -4666,7 +4690,7 @@
     if (window.WFP.Alltag) (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { for (let i = 0; i < 3; i++) { SU.anfrage('Unterlagen suchen'); WFP.Alltag.papierArten('unterlagen'); } });
     window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, pruefungAlt, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, nachordnen, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, ladeBibliothek, teileAnlegen, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,
       // für tests/sprache.mjs: jeden Dialog einmal öffnen und seine Texte nachschlagen
-      dlg: { neuerOrdner, verschieben, teilenDocs, wahlEnde, WAHL, wahlUmschalten, loeschen, speichernDialog, scanStarten, seiteDialog, erkannterText, erkennenDialog, exportDialog, uebersetzenStart, uebersetzenDialog, rueckwegDialog, einstellungen, installHinweis, hilfe, erklaervideo, videoFuer, spracheWaehlen, unterschreiben, chromeHinweis, zurueckBand, toast, zeichneFuss, platzierenStart, ordnerAusgabe, bedeutungDialog, sicherungDialog, sicherungErinnerung } };   // für die Probe
+      dlg: { neuerOrdner, verschieben, teilenDocs, wahlEnde, WAHL, wahlUmschalten, loeschen, speichernDialog, scanStarten, seiteDialog, erkannterText, erkennenDialog, exportDialog, uebersetzenStart, uebersetzenDialog, rueckwegDialog, einstellungen, installHinweis, hilfe, erklaervideo, videoFuer, spracheWaehlen, unterschreiben, chromeHinweis, zurueckBand, toast, zeichneFuss, platzierenStart, ordnerAusgabe, bedeutungDialog, sicherungDialog, sicherungErinnerung, pruefDialog, vorlageMerken, frage } };   // für die Probe
   }
   /* ---------- Aus einer anderen App geteilt (Klaus 2026-10-06) ----------
      Android zeigt Workfloh PDF in der Teilen-Liste, sobald die App installiert ist (share_target

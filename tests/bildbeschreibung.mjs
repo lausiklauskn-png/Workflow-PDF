@@ -236,11 +236,12 @@ try {
   const wegwollen = async knopf => {
     await page.evaluate(async l => { const c = await caches.open('transformers-cache'); for (const u of l) await c.put(u, new Response('erfunden')); window.__wfpdf.EINST.bild = true; window.__wfpdf.bild.starten(); }, [...MEIN, FREMD]);
     await warteZustand(page, 'bereit', 30000); await page.click('#bildLeiste [data-bild-mehr]'); await page.waitForSelector('.dlg [data-bild-entfernen]'); await page.click('.dlg [data-bild-entfernen]');
-    const da = await page.waitForSelector('.dlg [data-bild-loeschfrage]', { timeout: 4000 }).then(() => true, () => false), text = da ? await page.textContent('.dlg [data-bild-loeschfrage]') : '', vorher = await vorrat(), lief = await zustand(page);
-    if (da) await page.click('.dlg ' + knopf); await page.waitForTimeout(400); return { da, text, vorher, lief, nachher: await vorrat(), jetzt: await zustand(page) };
+    const da = await page.waitForSelector('.dlg [data-bild-loeschfrage]', { timeout: 4000 }).then(() => true, () => false), text = da ? await page.textContent('.dlg [data-bild-loeschfrage]') : '', vorher = await vorrat(), lief = await zustand(page), fokus = await page.evaluate(() => document.activeElement && document.activeElement.matches('.dlg [data-x]'));
+    if (da) await page.click('.dlg ' + knopf); await page.waitForTimeout(400); return { da, text, vorher, lief, fokus, nachher: await vorrat(), jetzt: await zustand(page) };
   };
   const w1 = await wegwollen('[data-x]');
   ok('Entfernen mit Modell im Vorrat: erst die Frage, bis dahin ist nichts gelöscht und nichts ausgeschaltet', w1.da && w1.vorher.length === 3 && w1.lief === 'bereit' && /alle Apps dieser Adresse teilen/.test(w1.text) && /256 MB/.test(w1.text), w1);
+  ok('… der Fokus steht auf „Abbrechen“, Enter löscht nichts', w1.fokus === true, w1.fokus);
   ok('… „Abbrechen“ ändert nichts', w1.da && w1.nachher.length === 3 && w1.jetzt === 'bereit', w1);
   const w2 = await wegwollen('[data-nur-aus]'); ok('… „Nur ausschalten“ lässt das Modell liegen', w2.da && w2.nachher.length === 3 && w2.jetzt === 'aus', w2);
   const w3 = await wegwollen('[data-loeschen]'); ok('… „Löschen“ nimmt nur dieses Modell, das der Nachbar-App bleibt', w3.da && w3.jetzt === 'aus' && w3.nachher.length === 1 && /nachbarmodell/.test(w3.nachher[0]), w3);

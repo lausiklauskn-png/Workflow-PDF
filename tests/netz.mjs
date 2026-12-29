@@ -170,6 +170,16 @@ try {
     return o;
   });
   const A6soll = (name, felder) => ok('A6 ' + name, Object.entries(felder).every(([k, v]) => A6[k] === v), JSON.stringify(A6));
+  // A8 ohne Sprachmodell (Module 03 und 23 seit Sage 13f6fa28): still nachsehen, nichts laden, und es steht da
+  const A8 = await page.evaluate(async () => { const N = window.WFPNetz, R = window.SbkimRendezvous, E = window.SbkimEmbedding, echt = R.enableAnswering, o = {}; let init = 0, still = 0; const i0 = E.init, b0 = E.isReady; E.init = async () => { init++; };
+    E.ladeVomGeraet = async () => { still++; return false; }; const r = await N.an({ mitAusschnitt: false }); o.nein = r.ok; o.grund = r.grund; o.standNein = N.stand().an; o.laden = [init, still];
+    E.ladeVomGeraet = async () => { still++; return true; }; o.ja = (await N.an({ mitAusschnitt: false })).ok; o.fehltNicht = N.stand().ohneModell; o.initDanach = init; N.aus();
+    R.enableAnswering = async function () { const x = await echt.call(R); return x.ok ? { ok: true, ohneModell: true } : x; }; let da = false; E.isReady = () => da; const d = document.createElement('div'); d.innerHTML = N.abschnittHtml(); document.body.appendChild(d);
+    const s = await N.an({ mitAusschnitt: false }); o.ohne = s.ohneModell; N.binden(d); o.satz = d.querySelector('[data-netz-modell]').textContent; da = true; o.nachLaden = N.stand().ohneModell; N.aus(); o.nachAus = N.stand().ohneModell; d.remove();
+    R.enableAnswering = echt; E.init = i0; E.isReady = b0; delete E.ladeVomGeraet; return o; });
+  ok('A8 kein Modell auf dem Gerät: es bleibt aus, nennt den Grund und lädt nichts', A8.nein === false && /liegt nicht auf dem Gerät/.test(A8.grund) && !A8.standNein && A8.laden.join() === '0,1', JSON.stringify(A8));
+  ok('A8 Modell auf dem Gerät: es geht an, ohne init()', A8.ja === true && A8.fehltNicht === false && A8.initDanach === 0, JSON.stringify(A8));
+  ok('A8 Modul 23 meldet „ohne Modell“: der Satz steht in den Einstellungen, bis es geladen ist', A8.ohne === true && /geht keine Antwort hinaus/.test(A8.satz) && A8.nachLaden === false && A8.nachAus === false, JSON.stringify(A8));
   A6soll('ausgeschaltet: keine Antwort, auch der Knopf im Mycel-Fenster schaltet nichts ein', { aus: 'nichts', mycelKnopf: false });
   A6soll('eingeschaltet: Antwort wie bisher', { an: true, mitSchalter: 'Antwort' });
   A6soll('während der Suche ausgeschaltet: nichts geht hinaus', { ausWaehrend: 'nichts' });
@@ -257,8 +267,12 @@ try {
     const ab = draussen.length; await R.setNetwork(null); o.standDanach = N.stand().an; o.knopf = (await R.enableAnswering()).ok; o.karte = (await R.connectAndAnnounce({})).ok; o.karten = draussen.length - ab; o.vektorAus = typeof W.sampleContent;
     const z = await R.askNode(ich, 'Mietvertrag Garage', { timeoutMs: 700 }); o.fremdOeffentlich = z.ok; o.verratenOeffentlich = verraten(ab);
     // Das Netz wechselt in dem Augenblick, in dem die letzte Erlaubnis schon erteilt ist und nur noch unterschrieben und verpackt wird
-    await R.setNetwork({ code: 'PROBEPROBE2345' }); o.wiederAn = (await N.an({})).ok; let n = 0; R.configure({ canAnswer: () => { if (++n === 2) Promise.resolve().then(() => Promise.resolve()).then(() => R.setNetwork(null)); return true; } });
-    const vor = draussen.length; await R.askNode(ich, 'Mietvertrag Garage', { timeoutMs: 900 }); o.gefragt = n; o.netzJetzt = R._meta.network; o.verratenImWechsel = verraten(vor); return o;
+    await R.setNetwork({ code: 'PROBEPROBE2345' }); o.wiederAn = (await N.an({})).ok; let n = 0, gewechselt = 0; R.configure({ canAnswer: () => { n++; return true; } });
+    // Der Wechsel hängt am Unterschreiben der Antwort selbst, nicht an der Zeit. Der Riegel der App (netz.js) sähe ihn auch und deckte Modul 23 zu:
+    // Für ihn sieht es hier weiter nach dem eigenen Netz aus, gemessen wird allein, ob Modul 23 selbst anhält
+    const metaWar = Object.getOwnPropertyDescriptor(R, '_meta');
+    const sp = window.SbkimSpore, unterschreiben = sp.signDetached; sp.signDetached = async function (x) { const s = await unterschreiben.apply(this, arguments); if (/Seeblick/.test(typeof x === 'string' ? x : JSON.stringify(x)) && !gewechselt) { gewechselt = n; await R.setNetwork(null); if (metaWar) Object.defineProperty(R, '_meta', { configurable: true, enumerable: true, get: () => ({ network: 'eigen', answering: true }) }); } return s; };
+    const vor = draussen.length; await R.askNode(ich, 'Mietvertrag Garage', { timeoutMs: 900 }); sp.signDetached = unterschreiben; Object.defineProperty(R, '_meta', metaWar); o.gefragt = gewechselt; o.netzJetzt = R._meta.network; o.verratenImWechsel = verraten(vor); return o;
   }, STELLVERTRETER).catch(e => ({ wirft: String(e && e.message || e) }));
   const Csoll = (name, felder) => ok('C ' + name, Object.entries(felder).every(([k, v]) => v instanceof RegExp ? v.test(C[k]) : C[k] === v), JSON.stringify(C));
   Csoll('öffentlich: nicht einzuschalten, nichts geht ans Relais', { oeffentlichAn: false, oeffentlichRaus: 0 });
