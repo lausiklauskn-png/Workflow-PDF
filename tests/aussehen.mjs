@@ -27,7 +27,9 @@ async function tu(p, f) {
 }
 async function seite(breite, lang = 'de', schrift = 100) {
   const handy = breite < 600, c = await browser.newContext({ viewport: { width: breite, height: handy ? 740 : 745 }, hasTouch: handy, isMobile: handy, serviceWorkers: 'block' }); await c.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
-  await c.addInitScript(([l, s]) => { if (l !== 'de') localStorage.setItem('wfpdf_sprache_v1', JSON.stringify({ lang: l })); document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = s + '%'; }); }, [lang, schrift]);
+  await c.addInitScript(([l, s]) => { if (l !== 'de') localStorage.setItem('wfpdf_sprache_v1', JSON.stringify({ lang: l })); document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = s + '%';
+    // 200 % mit breiter Schrift, wie auf fremden Geräten: Der Titel im Mycel wird dann vierzeilig (CI 2026-12-29)
+    if (s === 200) document.body.style.setProperty('font-family', '"DejaVu Sans", sans-serif', 'important'); }); }, [lang, schrift]);
   const p = await c.newPage(); p.setDefaultTimeout(20000); p.on('pageerror', e => fehler.push(String(e))); await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.waitForFunction(() => window.__wfpdf && window.WFP_KNOTEN_BEREIT && window.PDFLib, null, { timeout: 40000 });
   await tu(p, async () => { for (const n of ['Erfundener Antrag', 'Erfundener Brief']) { const d = await PDFLib.PDFDocument.create(), f = await d.embedFont('Helvetica'); d.addPage([595, 842]).drawText(n, { x: 60, y: 760, size: 18, font: f }); await window.__wfpdf.importDateien([new File([await d.save()], n + '.pdf', { type: 'application/pdf' })], null, { still: true }); } }); return p;
 }

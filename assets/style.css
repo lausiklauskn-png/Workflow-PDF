@@ -791,8 +791,8 @@ div.dok-pruefung{cursor:default;font-weight:600;opacity:.8}
 :is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :is(button,input,select,textarea,summary,a):focus-visible{outline:2px solid var(--blau,#1d4ed8)!important;outline-offset:1px}
 /* Kopfzeile fest oben, Schließen oben rechts */
 #sbkim-rdv-panel{padding:0 .875rem .75rem!important}
-#sbkim-rdv-panel>div:first-child{position:sticky;top:0;z-index:2;margin:0 -.875rem .5rem!important;padding-block:.375rem;padding-inline:.875rem .5rem;background:var(--flaeche,#fff);border-bottom:1px solid var(--sb-linie)}
-#sbkim-rdv-panel>div:first-child strong{flex:1 1 0;min-width:0;overflow-wrap:anywhere;font-size:min(1.0625rem,24px);line-height:1.35;color:var(--ink,#16181d)!important}
+#sbkim-rdv-panel>div:first-child{align-items:flex-start!important;position:sticky;top:0;z-index:2;margin:0 -.875rem .5rem!important;padding-block:.375rem;padding-inline:.875rem .5rem;background:var(--flaeche,#fff);border-bottom:1px solid var(--sb-linie)}
+#sbkim-rdv-panel>div:first-child strong{padding-block:.15rem;flex:1 1 0;min-width:0;overflow-wrap:anywhere;font-size:min(1.0625rem,24px);line-height:1.35;color:var(--ink,#16181d)!important}
 /* Drei Knöpfe neben dem Titel: Ab sehr großer Schrift wachsen Titel und Knöpfe nicht weiter, sonst steht das ✕ außerhalb (360 px, 200 %) */
 #sbkim-rdv-panel>div:first-child button{flex:none;width:min(1.75rem,40px);height:min(1.75rem,40px);min-height:0;padding:0!important;font-size:min(.9375rem,22px)!important}
 #sbkim-rdv-panel>div:first-child button:last-child{border-radius:50%!important;margin-inline-start:.25rem}
