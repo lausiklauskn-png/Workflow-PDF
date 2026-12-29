@@ -22,6 +22,15 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🌐 Unter der Adresse steht bald die Browser-App (vorbereitet 2026-12-28)
+
+Klaus: „Die native App soll die Workflow PDF Pro sein … die PWA-App Workflow PDF heißen.“ An die Stelle dieser App kommt die Browser-App „Workflow PDF“, gebaut in
+Workflow-PDF-Pro (`docs/BROWSER-APP.md`). **Dieses Repo bleibt unverändert die Quelle des Kerns** für Pro, Familienakte, Private Akte und Familienbüro.
+- Ausgeliefert wird von Hand: `.github/workflows/browser-app.yml` (`alte-app` = dieses Repo, `browser-app` = Workflow-PDF-Pro). Bis Klaus die Quelle der Seite auf
+  „GitHub Actions“ stellt, baut Pages wie bisher aus main.
+- ⚠ Die Browser-App arbeitet in **denselben** Datenbanken und Einstellungen wie diese App. **Wer hier einen neuen Namen in IndexedDB, localStorage oder den Vorräten einführt,
+  meldet ihn dort an** (`FREI` in `tools/native/prepare-pwa.mjs`, Probe A); wer die Nummer von `WorkflohPDF1` erhöht, nimmt den Rückweg.
+
 ## 🪟 Neues Aussehen der Fenster (1.2.26, 2026-12-28)
 
 Maßstab ist die neue Oberfläche von Workflow PDF Pro (`native-einstellungen.css`). Umgestellt sind alle Fenster des Kerns, auch Scanner, Briefkopf und Bildbeschreibung; „Stapel prüfen“, Mycel und

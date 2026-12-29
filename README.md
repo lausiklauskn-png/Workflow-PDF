@@ -7,6 +7,10 @@ Build-Schritt. Maskottchen: **W-Floh**.
 
 App: <https://lausiklauskn-png.github.io/Workflow-PDF/>
 
+**Ausliefern** (seit 28.12.2026 vorbereitet): Ist die Quelle der Seite auf „GitHub Actions“ gestellt, liefert nur noch der Ablauf „Browser-App ausliefern“
+aus (`.github/workflows/browser-app.yml`, von Hand): entweder die App aus diesem Repo oder die Browser-App „Workflow PDF“ aus Workflow-PDF-Pro
+(dort `docs/BROWSER-APP.md`). Der Kern hier bleibt die Quelle für alle Apps. Ein Merge veröffentlicht dann nichts mehr.
+
 ## Was die erste Fassung kann
 
 | | |
