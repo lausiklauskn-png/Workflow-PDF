@@ -22,6 +22,25 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
+## 🪟 Neues Aussehen der Fenster (1.2.26, 2026-12-28)
+
+Maßstab ist die neue Oberfläche von Workflow PDF Pro (`native-einstellungen.css`). Umgestellt sind alle Fenster des Kerns, auch Scanner, Briefkopf und Bildbeschreibung; „Stapel prüfen“, Mycel und
+Siegel nur per CSS. Kein anderer Ablauf, keine neue Funktion.
+- **Kern:** `dialog(html, onMount, art)`; ohne `art` ordnet `fensterBauen` die vorhandenen Knoten: Titel und ✕ fest oben, Knöpfe fest unten (`.fe-kopf`, `.fe-rumpf`, `.fe-fuss`), dazwischen rollt es.
+  ✕ tippt den Knopf zum Schließen (`data-x`, `data-n`, `data-hinok`, `data-rest="nein"`) und beendet damit auch wartende Abläufe. Erklärtext in `[data-fe-info]` liegt hinter ⓘ. ⚠ **Nie dahinter:**
+  was unverdeckt hinausgeht, was ersetzt oder gelöscht wird, was etwas kostet, der Unterschied zwischen fest und ausfüllbar.
+- ⚠ `'alt'`: Einstellungen, Sicherung und Sprachwahl behalten ihren Aufbau, die Pro-Hülle baut sie selbst um. `'flach'`: In „Gespeichert“ bleiben die Sätze direkt im Fenster; die Pro-Hülle
+  ersetzt die ersten beiden und sucht sie als `:scope > p` (`native-vault.js`). Mit dem Aufbau der anderen Fenster stünde dort „in diesem Browser gespeichert“, obwohl der Tresor offen ist.
+- **Kurzmeldung** (`#toast`) steht bei offenem Fenster oben statt über den Knöpfen und lässt Tipps durch, nur ihr eigener Knopf nimmt sie an. Trifft der Tipp dahinter nur den Hintergrund, bleibt das Fenster offen.
+- **Löschen und Verwerfen** (`nimmtWeg` in app.js): Der Fokus steht auf „Abbrechen“, Enter löscht nicht. Erkannt am Wortlaut, weil `scanner.js` (gleich in den WorkFlohs) `frage()` ohne weitere Angabe ruft.
+- **Unterschrift:** Das Feld misst sich am Inhalt des Fensters, der Strich rechnet die angezeigte Breite mit ein.
+- **Mycel und Siegel:** Die Module setzen dunkle Farben am Element. Das CSS stellt erst alles auf Tinte auf Weiß und gibt dann Meldungen ihre Farbe zurück. Neues aus Sage bleibt so lesbar; Lampen behalten ihre Farbe.
+- **Aus der Prüfung von 1.2.25:** Scheitert ein bestätigter Download, ist das Ja verbraucht (`modellSchuetzen`): Ein nacktes `reload()` holt nichts mehr. `WFP.modellBereit()` wartet auf einen laufenden
+  bestätigten Download (`_mitJa`), statt „liegt nicht auf dem Gerät“ zu melden; sonst blieb „Im Netz antworten“ aus.
+- Nebenbei: „· 1 S. ·“ in der Dokumentliste und „Prüfen (n) ▶“ im Stapel waren auf EN/RU/AR nie übersetzt.
+- Version **1.2.26**, Cache **v143**, `app.js?v=104`, `style.css?v=55`, `sprache-texte.js?v=74` (3 neue Sätze je EN/RU/AR). Probe `tests/aussehen.mjs` (175, in `npm test`: 360 und 1333 px, vier Sprachen,
+  Schrift 130 %, Kontrast, Tippflächen, nichts verdeckt) · Gegenprobe `node tests/gegenprobe_aussehen.mjs` (24 Fälle). ⚠ Am Tablet nicht gemessen; Mycel und Siegel sprechen nur DE und EN.
+
 ## 🧩 SBKIM-Module auf einem Stand, Sage main `13f6fa28` (1.2.25, 2026-12-28)
 
 Byte-gleich übernommen: 01, 02, 03, 04, 15, 16b, 23, 23-UI; 05, 05b, 07, 16 waren schon gleich. Prüfsummen in `tests/knoten.mjs`. ⚠ **01 und 02 nur zusammen** tauschen.
@@ -34,7 +53,7 @@ Byte-gleich übernommen: 01, 02, 03, 04, 15, 16b, 23, 23-UI; 05, 05b, 07, 16 war
 - **Kennung:** Eine gesunde bleibt Byte für Byte, geprüft gegen die Module aus 1.2.23 (`tests/stand-1.2.23/`, nie ändern). Passt die Visitenkarte nicht zum Schlüssel (alter Wettlauf zweier Fenster),
   unterschreibt Modul 02 sie neu; der Schlüssel bleibt. Dokumente liegen in einer anderen Datenbank und werden nicht berührt.
 - Version **1.2.25**, Cache **v142**, `app.js?v=103`, `netz.js?v=5`, `sbkim-init.js?v=7`, `03_embedding.js?v=6`, `04_match.js?v=4`, `sprache-texte.js?v=73` (2 neue Sätze je EN/RU/AR).
-  Proben `tests/kennung.mjs` (10, in `npm test`), `suche-frist.mjs` Teil O (51), `netz.mjs` A8 · Gegenproben `gegenprobe_kennung.mjs` (5), `gegenprobe_suche-frist.mjs` (74), `gegenprobe_netz.mjs` (27).
+  Proben `tests/kennung.mjs` (10, in `npm test`), `suche-frist.mjs` Teil O (55), `netz.mjs` A8 · Gegenproben `gegenprobe_kennung.mjs` (5), `gegenprobe_suche-frist.mjs` (76), `gegenprobe_netz.mjs` (27).
   ⚠ Echtes Relais, echtes Sprachmodell und Tablet nicht gemessen.
 
 ## 🧾 Eine Seite, die sich nicht zeichnen lässt (1.2.24, 2026-12-28)
@@ -1454,7 +1473,7 @@ Wer eine Funktion ergänzt, die etwas ins Netz schickt, zieht dort nach. `tests/
 
 ## 📘 Handbuch und Beispiel-Formular (Klaus 2026-09-25)
 
-`beispiele/Workfloh-PDF-Benutzerhandbuch.pdf` (22 Seiten, 13 Bilder, zuletzt neu gebaut 2026-09-27 nach #76–#82: Scannen in Kapitel 3, Kapitel 6 Suchen mit Spracheingabe und Bedeutungssuche, Kapitel 7 Teilen/Auswahl/Sortieren mit Erstellungsdatum von–bis (Bild 10)/Ordner ausgeben, Übersetzen in Teilen; die Datumsfelder im Bild zeigen das US-Format des Headless-Browsers) und
+`beispiele/Workfloh-PDF-Benutzerhandbuch.pdf` (22 Seiten, 13 Bilder, zuletzt neu gebaut 2026-12-28 mit dem neuen Aussehen der Fenster, dazu „Prüfen, ordnen, sichern“ in Kapitel 7; Stand davor 2026-09-27 nach #76–#82: Scannen in Kapitel 3, Kapitel 6 Suchen mit Spracheingabe und Bedeutungssuche, Kapitel 7 Teilen/Auswahl/Sortieren mit Erstellungsdatum von–bis (Bild 10)/Ordner ausgeben, Übersetzen in Teilen; die Datumsfelder im Bild zeigen das US-Format des Headless-Browsers) und
 `beispiele/Beispiel-Amtsformular-Bewohnerparkausweis.pdf` (erfunden, Stadt Musterstadt).
 Zum Nachlesen UND als Testmaterial fürs Übersetzen, ohne eigene Daten ins Netz zu geben:
 Bilder, Farbkästen, Tabellen, Zweispalter, Querformat, eine gescannte Seite ohne Textebene.

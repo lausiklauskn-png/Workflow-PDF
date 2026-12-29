@@ -174,6 +174,8 @@ try {
   ok('loslassen auf dem Ordner: beide sind dorthin verschoben', JSON.stringify(imZiel) === JSON.stringify(['Musterbrief A', 'Musterbrief B']), imZiel);
   ok('… auch im Speicher, nicht nur in der Anzeige', await page.evaluate(async () => (await WFP.DB.all('docs')).filter(d => d.folderId === 'ziel-o').length === 2));
   ok('… nichts wurde dabei geöffnet, kein Schatten bleibt liegen', await page.evaluate(() => !document.querySelector('#sc-ed.on') && !document.getElementById('ziehGeist') && !document.querySelector('.ordner-chip.ziel')));
+  // Die Leiste verschwindet erst mit dem Neuzeichnen, kurz nach dem Verschieben (bei Last einmal 1 von 5 rot)
+  await page.waitForFunction(() => document.getElementById('wahlLeiste').hidden, null, { timeout: 8000 }).catch(() => {});
   ok('… und die Auswahl ist danach aufgehoben', await page.evaluate(() => document.getElementById('wahlLeiste').hidden));
 
   // A7 — Loslassen auf „Alle" verschiebt nichts; Loslassen im Leeren auch nicht
@@ -267,6 +269,7 @@ try {
   await p2.waitForFunction(() => window.__wfpdf.S.docs.length === 1, null, { timeout: 8000 }).catch(() => {});
   ok('„Löschen" entfernt genau die gewählten, der Rest bleibt', await p2.evaluate(async () => { const d = await WFP.DB.all('docs'); return d.length === 1 && d[0].name === 'Musterbrief C' && window.__wfpdf.S.docs.length === 1; }));
   ok('… auch die Datei im Speicher', await p2.evaluate(async () => { const ids = (await WFP.DB.all('docs')).map(d => d.id); return (await WFP.DB.all('files')).every(f => ids.includes(f.id)); }));
+  await p2.waitForFunction(() => document.getElementById('wahlLeiste').hidden, null, { timeout: 8000 }).catch(() => {});
   ok('… und die Auswahl ist danach aufgehoben', await p2.evaluate(() => document.getElementById('wahlLeiste').hidden && !document.querySelector('#dokGitter .dok.gewaehlt')));
   ok('B: kein Seitenfehler', !f2.length, f2);
   await ctx2.close();

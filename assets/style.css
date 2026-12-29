@@ -677,3 +677,140 @@ div.dok-pruefung{cursor:default;font-weight:600;opacity:.8}
 /* KI-Richter im Mycel-Fenster: ausgeblendet und gesperrt, bis Sage eine Maske davorsetzt (assets/richter-sperre.js, tests/ki-richter.mjs).
    Die Zeile hat keine Kennung; erkannt wird sie an Anbieter-Auswahl neben Schlüsselfeld — die Titel fehlen, wenn die Hinweise ausgeschaltet sind. */
 #sbkim-rdv-panel div:has(> select + input[type="password"]){display:none!important}
+
+/* ---------- Neues Aussehen der Fenster (1.2.26; Maßstab Workflow PDF Pro, native-einstellungen.css) ----------
+   Gerüst: fensterBauen in app.js (.fe-kopf fest oben, .fe-rumpf rollt, .fe-fuss fest unten). Alles in rem, wächst mit der Schriftgröße. Knopf 28 px, Hauptknopf 32 px,
+   Feld 28 px, Rand 1 px, Rundung 6 px. Knöpfe werden zweizeilig, statt aus dem Bild zu laufen. Richtungen logisch (start/end): Arabisch steht gespiegelt. */
+.dlg.fenster{--fe-linie:var(--linie,#dfe2e8);--fe-leise:var(--ink2,#555b66);display:flex;flex-direction:column;padding:0;max-width:40rem;max-height:min(90vh,56rem,100%);overflow:hidden;border-top-width:3px;font-size:.875rem;line-height:1.4}
+.fe-kopf{flex:none;display:flex;align-items:center;gap:.375rem;padding-block:.375rem;padding-inline:.875rem .5rem;border-bottom:1px solid var(--fe-linie)}
+.dlg.fenster .fe-kopf h2{flex:1 1 auto;min-width:0;margin:0;font-size:1.0625rem;line-height:1.75rem;font-weight:700;overflow-wrap:anywhere}
+.fe-rund{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;padding:0;margin:0;border:1px solid var(--fe-linie);border-radius:50%;background:#fff;color:var(--ink,#16181d);cursor:pointer}
+.fe-rund svg{width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fe-i{border-color:transparent;border-radius:6px;background:none;color:var(--fe-leise)}
+.fe-i svg{width:1.125rem;height:1.125rem;stroke-width:1.7}
+.fe-i[aria-expanded="true"]{background:var(--grund,#f4f5f8);border-color:var(--fe-linie);color:var(--ink,#16181d)}
+.fe-rund:hover{border-color:var(--rot)}
+.dlg.fenster :is(button,input,select,textarea,summary,a):focus-visible{outline:2px solid var(--blau,#1d4ed8);outline-offset:1px}
+.fe-rumpf{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:.625rem .875rem .75rem;overflow-wrap:break-word}
+.fe-info{margin:0 0 .5rem;padding:.25rem .625rem;border-inline-start:2px solid var(--fe-linie);color:var(--fe-leise);font-size:.8125rem;line-height:1.45}
+.dlg.fenster p{margin:.375rem 0}
+.dlg.fenster .hinweis{font-size:.8125rem;line-height:1.4}
+.dlg.fenster h3{margin:.875rem 0 .25rem;padding-top:.625rem;border-top:1px solid var(--fe-linie);font-size:.9375rem;font-weight:700}
+.dlg.fenster :is(ol,ul){margin:.25rem 0;padding:0;padding-inline-start:1.375rem}
+.dlg.fenster li{margin:.375rem 0}
+.dlg.fenster li::marker{color:var(--fe-leise);font-weight:600}
+.dlg.fenster .knopf{min-height:1.75rem;height:auto;padding:.25rem .625rem;border:1px solid var(--fe-linie);border-radius:6px;font-size:.8125rem;font-weight:600;line-height:1.2;white-space:normal;max-width:100%}
+.dlg.fenster .knopf.rot{min-height:2rem;border-color:var(--rot)}
+.dlg.fenster .knopf:hover{border-color:var(--rot)}
+.dlg.fenster .zeile{align-items:center;gap:.375rem;margin-top:.5rem;justify-content:flex-start}
+.dlg.fenster>.fe-fuss{flex:none;justify-content:flex-end;margin:0;padding:.5rem .75rem;border-top:1px solid var(--fe-linie);background:var(--flaeche,#fff)}
+.dlg.fenster .wahl{margin:.375rem 0;padding:.5rem .75rem;border:1px solid var(--fe-linie);border-radius:8px;line-height:1.35;text-align:start}
+.dlg.fenster .wahl:hover:not(:disabled){border-color:var(--rot);background:var(--rot-h,#fdecea)}
+.dlg.fenster .wahl b{font-size:.875rem;font-weight:600}
+.dlg.fenster .wahl span{font-size:.8125rem}
+.dlg.fenster .wahl span b{display:inline;font-size:inherit}
+.dlg.fenster .wahl:disabled{opacity:1;background:var(--grund,#f4f5f8);cursor:default}
+.dlg.fenster .wahl:disabled b{color:var(--fe-leise)}
+.dlg.fenster label{margin:.375rem 0 .125rem;font-size:.8125rem}
+.dlg.fenster :is(input[type=text],input[type=password],select){height:1.75rem;min-height:0;padding:0 .5rem;border:1px solid #b9bec8;border-radius:6px;font-size:.875rem;box-sizing:border-box}
+.dlg.fenster input[type=checkbox]{flex:none;width:1rem;height:1rem;margin:0;vertical-align:-.1875rem;accent-color:var(--rot)}
+.dlg.fenster label:has(>input[type=checkbox]){display:flex;align-items:flex-start;gap:.375rem;box-sizing:border-box;min-height:1.75rem;margin:0;padding-block:.3125rem;font-weight:400}
+.dlg.fenster .erk-liste{border-radius:8px;padding:0 .625rem}
+.dlg.fenster label.erk-dok{flex-wrap:wrap;gap:.125rem .375rem;align-items:center;font-weight:600}
+.dlg.fenster .erk-dok+.erk-dok{border-top:1px solid var(--fe-linie)}
+.dlg.fenster .erk-dok .hinweis{font-weight:400}
+.dlg.fenster .erk-dok .knopf{margin-inline-start:auto}
+.dlg.fenster input[type=checkbox]{margin-top:.0625rem}
+.dlg.fenster .ue-sprachen{gap:.5rem}
+.dlg.fenster .ue-pfeil{padding-bottom:.25rem}
+[dir="rtl"] .dlg.fenster .ue-pfeil{transform:scaleX(-1)}
+.dlg.fenster .ue-mess{margin:.5rem 0;font-size:.8125rem}
+:is(.dlg.fenster,#sbkim-rdv-panel,#sbkim-siegel-modal) summary{min-height:1.5rem;padding-block:.1875rem;box-sizing:border-box}
+.dlg.fenster .fortschritt{height:.375rem;margin:.375rem 0}
+.fe-titel{flex:1 1 auto;min-width:0}
+.dlg.fenster .fe-titel .pruef-titel{margin:0;font-size:.75rem;letter-spacing:0;text-transform:none;opacity:1;color:var(--fe-leise)}
+/* „Gespeichert“: der Inhalt liegt direkt im Fenster (fensterBauen, 'flach'), Kopf und Knöpfe bleiben beim Rollen stehen */
+.dlg.fenster.flach{display:block;overflow:auto}
+.dlg.fenster.flach>*{margin-inline:.875rem}
+.dlg.fenster.flach>:is(.fe-kopf,.fe-fuss){position:sticky;z-index:1;margin:0;background:var(--flaeche,#fff)}
+.dlg.fenster.flach>.fe-kopf{top:0;margin-bottom:.625rem}
+.dlg.fenster.flach>.fe-fuss{bottom:0;margin-top:.75rem}
+.dlg.fenster :is(input[type=date],input:not([type])){width:100%;height:1.75rem;min-height:0;padding:0 .5rem;border:1px solid #b9bec8;border-radius:6px;background:#fff;font-size:.875rem;box-sizing:border-box}
+.dlg.fenster textarea{border:1px solid #b9bec8;border-radius:6px;padding:.375rem .5rem;font-size:.8125rem;box-sizing:border-box}
+.dlg.fenster :is(.pruef-tun,.pruef-herkunft,.pruef-angaben,.pruef-neu){margin:.625rem 0;padding:.375rem .625rem;border:1px solid var(--fe-linie);border-radius:8px;background:var(--grund,#f4f5f8);font-size:.8125rem}
+.dlg.fenster .us-flaeche{margin:.375rem auto;max-width:100%;box-sizing:border-box}
+.dlg.fenster .wahl b span{color:inherit;font-size:inherit}
+.dlg.fenster .knopf.primaer{min-height:2rem;border-color:var(--rot);background:var(--rot);color:#fff}
+.dlg.fenster a{color:var(--blau,#1d4ed8)}
+/* „Stapel prüfen“ zeichnet seinen Kopf in jedem Schritt selbst; nur die Maße sind gleich */
+.dlg:has(>.stapel-dlg){border-top-width:3px;padding:0 .875rem .75rem;font-size:.875rem}
+.stapel-dlg .stapel-kopf{position:sticky;top:0;z-index:3;margin:0 -.875rem .5rem;padding-block:.375rem;padding-inline:.875rem .5rem;border-bottom:1px solid var(--linie,#dfe2e8);background:var(--flaeche,#fff)}
+.stapel-dlg .stapel-kopf h2{margin:0;font-size:1.0625rem;line-height:1.75rem}
+.stapel-dlg .stapel-kopf .knopf{min-width:1.75rem;min-height:1.75rem;padding:0 .375rem;border:1px solid var(--linie,#dfe2e8)}
+.stapel-dlg .stapel-kopf [data-stapel-zu]{border-radius:50%}
+.stapel-dlg .stapel-kopf [data-stapel-hilfe]{border-color:transparent;background:none}
+.stapel-dlg .zeile{gap:.375rem;margin-top:.5rem;justify-content:flex-start}
+.stapel-dlg .zeile .knopf{min-height:1.75rem;padding:.25rem .625rem;border:1px solid var(--linie,#dfe2e8);border-radius:6px;font-size:.8125rem;line-height:1.2}
+.stapel-dlg .zeile .knopf:disabled{opacity:1;border-color:var(--linie,#dfe2e8);background:var(--grund,#f4f5f8);color:var(--ink2,#555b66)}
+.stapel-dlg .zeile .knopf.rot:not(:disabled){min-height:2rem;border-color:var(--rot)}
+.dlg.fenster .fb-kopf{gap:.5rem}
+.dlg.fenster .dreher{width:1.125rem;height:1.125rem;border-width:2px}
+/* Kurzmeldung bei offenem Fenster: oben statt über den Knöpfen, Tipps gehen hindurch; nur ihr eigener Knopf („Rückgängig“) nimmt sie an */
+.toast:has(~#modals>.dlg-grund){top:calc(.5rem + var(--sicher-oben));bottom:auto}
+.toast.an:has(~#modals>.dlg-grund){pointer-events:none}
+.toast.an:has(~#modals>.dlg-grund) button{pointer-events:auto}
+@media (max-width:600px){.dlg-grund:has(>.fenster){padding:calc(.5rem + var(--sicher-oben)) calc(.5rem + var(--sicher-rechts)) calc(.5rem + var(--unten)) calc(.5rem + var(--sicher-links))}.dlg.fenster{border-radius:12px;max-height:100%}}
+
+/* Mycel und Siegel (sbkim/, byte-gleich aus Sage): dieselben Fenster, nur per CSS. Die Module setzen dunkle Farben fest am Element (style="…"), deshalb !important.
+   Regel: Erst wird alles auf Tinte auf Weiß gestellt, dann bekommen Meldungen ihre Farbe zurück, erkannt an der Farbe, die das Modul meint. Was hier unbekannt ist,
+   bleibt so lesbar. ⚠ Kennungen und Texte gehören den Modulen; ändert Sage den Aufbau, tests/aussehen.mjs fahren. Punkte und Lampen behalten ihre Farbe. */
+#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard{--sb-linie:var(--linie,#dfe2e8);--accent:#0f6b5c;--line:var(--linie,#dfe2e8);--siegel-gold:#8a6d1f;--siegel-bronze:#8a4a00;--siegel-line:var(--linie,#dfe2e8);
+  background:var(--flaeche,#fff)!important;color:var(--ink,#16181d)!important;border:1px solid var(--sb-linie)!important;border-top:3px solid var(--rot)!important;border-radius:16px!important;box-shadow:0 12px 40px rgba(0,0,0,.3)!important;font-family:inherit!important;font-size:.875rem!important;line-height:1.4!important;overscroll-behavior:contain}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) *{font-family:inherit!important}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :not(button,button *,a){color:inherit!important}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :is(p,li,label,summary,ol){font-size:.8125rem!important;line-height:1.45!important}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :is(h2,h3,summary){font-weight:700!important;letter-spacing:0!important;text-transform:none!important}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) a{color:var(--blau,#1d4ed8)!important;overflow-wrap:anywhere}
+/* Nebentext */
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :is([style*="154, 167, 182"],[style*="126, 139, 154"],[style*="0.45)"],[style*="0.6)"],[style*="0.62)"],[style*="0.7)"],[style*="#9aa7b6"],[style*="#7e8b9a"],[data-wfp-frage-hinweis]):not(button,input,select,textarea,div:has(>button)){color:var(--ink2,#555b66)!important}
+/* Meldungen: Hinweis, gut, Fehler */
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :is([style*="color: rgb(230, 185, 128)"],[style*="color: rgb(245, 194, 107)"],[style*="color:#e6b980"],[style*="color:#f5c26b"]):not(button){color:#8a4a00!important}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :is([style*="color: rgb(110, 231, 211)"],[style*="color:#6ee7d3"],[style*="color: rgb(143, 224, 176)"],[style*="color: rgb(159, 247, 223)"]):not(button,a){color:#0f6b5c!important}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :is([style*="color: rgb(229, 72, 77)"],[style*="color:#e5484d"],#sbkim-si-ohne-konfig):not(button){color:#b3261e!important}
+/* Kästen */
+#sbkim-rdv-panel :is([style*="background: rgba(10, 16, 24, 0.35)"],[style*="background: rgba(110, 231, 211"],[style*="background: rgba(159, 210, 255"]):not(button,input,select,textarea){background:var(--grund,#f4f5f8)!important;border-color:var(--sb-linie)!important;border-radius:8px!important}
+:is(#sbkim-si-semantik-block,#sbkim-si-schutz-block),#sbkim-siegel-modal>[role="dialog"] [style*="rgba(140, 110, 47"]{background:var(--grund,#f4f5f8)!important;border:1px solid var(--sb-linie)!important;border-radius:8px!important}
+#sbkim-siegel-modal li{border-bottom-color:var(--sb-linie)!important}
+/* Knöpfe und Felder */
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) button{min-height:1.75rem;border:1px solid var(--sb-linie)!important;border-radius:6px!important;background:#fff!important;color:var(--ink,#16181d)!important;font-size:.8125rem!important;font-weight:600!important;line-height:1.2!important;box-shadow:none!important}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) button:hover:not(:disabled){border-color:var(--rot)!important}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) button:disabled{color:var(--ink2,#555b66)!important;background:var(--grund,#f4f5f8)!important;opacity:1!important}
+#sbkim-rdv-panel button[style*="background: var(--accent"],#sbkim-siegel-modal>[role="dialog"] #sbkim-si-semantik-resign{min-height:2rem;background:var(--rot)!important;border-color:var(--rot)!important;color:#fff!important}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea){border:1px solid #b9bec8!important;border-radius:6px!important;background:#fff!important;color:var(--ink,#16181d)!important;font-size:.875rem!important;min-height:1.75rem}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) ::placeholder{color:#6b7280;opacity:1}
+:is(#sbkim-rdv-panel,#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard) :is(button,input,select,textarea,summary,a):focus-visible{outline:2px solid var(--blau,#1d4ed8)!important;outline-offset:1px}
+/* Kopfzeile fest oben, Schließen oben rechts */
+#sbkim-rdv-panel{padding:0 .875rem .75rem!important}
+#sbkim-rdv-panel>div:first-child{align-items:flex-start!important;position:sticky;top:0;z-index:2;margin:0 -.875rem .5rem!important;padding-block:.375rem;padding-inline:.875rem .5rem;background:var(--flaeche,#fff);border-bottom:1px solid var(--sb-linie)}
+#sbkim-rdv-panel>div:first-child strong{padding-block:.15rem;flex:1 1 0;min-width:0;overflow-wrap:anywhere;font-size:min(1.0625rem,24px);line-height:1.35;color:var(--ink,#16181d)!important}
+/* Drei Knöpfe neben dem Titel: Ab sehr großer Schrift wachsen Titel und Knöpfe nicht weiter, sonst steht das ✕ außerhalb (360 px, 200 %) */
+#sbkim-rdv-panel>div:first-child button{flex:none;width:min(1.75rem,40px);height:min(1.75rem,40px);min-height:0;padding:0!important;font-size:min(.9375rem,22px)!important}
+#sbkim-rdv-panel>div:first-child button:last-child{border-radius:50%!important;margin-inline-start:.25rem}
+#sbkim-siegel-modal>[role="dialog"]{display:flex;flex-direction:column;padding:0 .875rem .75rem!important;width:min(40rem,calc(100vw - 1rem))!important;max-width:none!important}
+#sbkim-siegel-modal>[role="dialog"]>*{flex:none}
+#sbkim-siegel-modal>[role="dialog"]>div:has(>#sbkim-siegel-modal-title){order:-1;position:sticky;top:0;z-index:2;margin:0 -.875rem .75rem!important;padding-block:.375rem;padding-inline:.875rem .5rem;gap:.375rem!important;background:var(--flaeche,#fff);border-bottom:1px solid var(--sb-linie)}
+#sbkim-siegel-modal-title{flex:1 1 auto;min-width:0;font-size:1.0625rem!important;line-height:1.75rem!important}
+#sbkim-siegel-modal>[role="dialog"]>div:has(>#sbkim-siegel-modal-title)>button{flex:none;width:1.75rem;height:1.75rem;padding:0!important;border-radius:50%!important}
+#sbkim-siegel-modal>div:first-child:not([role]){background:rgba(10,12,18,.45)!important}
+#sbkim-si-wizard{padding:.75rem .875rem!important;max-width:min(40rem,calc(100vw - 1rem))!important}
+#sbkim-si-wizard::backdrop{background:rgba(10,12,18,.45)}
+#sbkim-siegel-modal :is(#sbkim-si-open,#sbkim-si-semantik-resign,#sbkim-si-schutz-open){padding:.375rem .75rem!important}
+#sbkim-si-wizard[open]{display:flex;flex-direction:column}
+#sbkim-si-wizard>*{flex:none}
+#sbkim-si-wizard h3{font-size:1.0625rem!important;line-height:1.75rem!important;padding-inline-end:6.5rem}
+#sbkim-si-wizard #sbwiz-close{order:-1;position:sticky;top:0;z-index:2;align-self:flex-end;margin:0 0 -1.75rem!important}
+#sbkim-si-schutz-overlay button{display:inline-flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;padding:0!important;border:1px solid #dfe2e8!important;border-radius:50%!important;background:#fff!important;color:#16181d!important;font-size:.875rem!important}
+#sbkim-si-wizard li{margin-bottom:.625rem}
+/* Lampen und Punkte behalten ihre Farbe; Kennungen in fester Breite */
+:is(#sbkim-rdv-myid,#sbkim-rdv-out,#sbkim-si-semantik-out,#sbkim-si-wizard [id^="sbwiz-o"]){font-family:ui-monospace,monospace!important;font-size:.75rem!important}
+@media (max-width:600px){#sbkim-rdv-panel>div:first-child strong{font-size:min(.9375rem,22px)}#sbkim-rdv-panel{left:calc(.5rem + var(--sicher-links))!important;width:calc(100vw - 1rem - var(--sicher-links) - var(--sicher-rechts))!important;border-radius:12px!important}#sbkim-siegel-modal>[role="dialog"],#sbkim-si-wizard{border-radius:12px!important}}

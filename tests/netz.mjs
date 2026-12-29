@@ -267,8 +267,12 @@ try {
     const ab = draussen.length; await R.setNetwork(null); o.standDanach = N.stand().an; o.knopf = (await R.enableAnswering()).ok; o.karte = (await R.connectAndAnnounce({})).ok; o.karten = draussen.length - ab; o.vektorAus = typeof W.sampleContent;
     const z = await R.askNode(ich, 'Mietvertrag Garage', { timeoutMs: 700 }); o.fremdOeffentlich = z.ok; o.verratenOeffentlich = verraten(ab);
     // Das Netz wechselt in dem Augenblick, in dem die letzte Erlaubnis schon erteilt ist und nur noch unterschrieben und verpackt wird
-    await R.setNetwork({ code: 'PROBEPROBE2345' }); o.wiederAn = (await N.an({})).ok; let n = 0; R.configure({ canAnswer: () => { if (++n === 2) Promise.resolve().then(() => Promise.resolve()).then(() => R.setNetwork(null)); return true; } });
-    const vor = draussen.length; await R.askNode(ich, 'Mietvertrag Garage', { timeoutMs: 900 }); o.gefragt = n; o.netzJetzt = R._meta.network; o.verratenImWechsel = verraten(vor); return o;
+    await R.setNetwork({ code: 'PROBEPROBE2345' }); o.wiederAn = (await N.an({})).ok; let n = 0, gewechselt = 0; R.configure({ canAnswer: () => { n++; return true; } });
+    // Der Wechsel hängt am Unterschreiben der Antwort selbst, nicht an der Zeit. Der Riegel der App (netz.js) sähe ihn auch und deckte Modul 23 zu:
+    // Für ihn sieht es hier weiter nach dem eigenen Netz aus, gemessen wird allein, ob Modul 23 selbst anhält
+    const metaWar = Object.getOwnPropertyDescriptor(R, '_meta');
+    const sp = window.SbkimSpore, unterschreiben = sp.signDetached; sp.signDetached = async function (x) { const s = await unterschreiben.apply(this, arguments); if (/Seeblick/.test(typeof x === 'string' ? x : JSON.stringify(x)) && !gewechselt) { gewechselt = n; await R.setNetwork(null); if (metaWar) Object.defineProperty(R, '_meta', { configurable: true, enumerable: true, get: () => ({ network: 'eigen', answering: true }) }); } return s; };
+    const vor = draussen.length; await R.askNode(ich, 'Mietvertrag Garage', { timeoutMs: 900 }); sp.signDetached = unterschreiben; Object.defineProperty(R, '_meta', metaWar); o.gefragt = gewechselt; o.netzJetzt = R._meta.network; o.verratenImWechsel = verraten(vor); return o;
   }, STELLVERTRETER).catch(e => ({ wirft: String(e && e.message || e) }));
   const Csoll = (name, felder) => ok('C ' + name, Object.entries(felder).every(([k, v]) => v instanceof RegExp ? v.test(C[k]) : C[k] === v), JSON.stringify(C));
   Csoll('öffentlich: nicht einzuschalten, nichts geht ans Relais', { oeffentlichAn: false, oeffentlichRaus: 0 });

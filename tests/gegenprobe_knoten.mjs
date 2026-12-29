@@ -21,7 +21,7 @@ const FAELLE = [
   { name: 'das Band im Wappen bleibt leer', datei: I, anker: 'ribbonText: "WORKFLOH PDF"', ersatz: 'ribbonText: ""', trifft: /Band im Wappen/ },
   { name: 'ein Modul landet im Installations-Vorrat', datei: 'sw.js', anker: "'./assets/siegel-inhalt.js?v=1',", ersatz: "'./assets/siegel-inhalt.js?v=1', './sbkim/23_rendezvous.js',", trifft: /Installations-Vorrat/ },
   { name: 'beim Laden geht ein WebSocket auf', datei: I, anker: 'window.WFP_KNOTEN_BEREIT = true;', ersatz: 'try { new WebSocket("wss://relay.family-projekt.de"); } catch (_e) {} window.WFP_KNOTEN_BEREIT = true;', trifft: /KEIN WebSocket/ },
-  { name: 'die Leiste bleibt am Handy in der Kopfzeile', datei: C, anker: '@media (max-width:600px){', ersatz: '@media (max-width:200px){', trifft: /Kopfzeile läuft nicht über/ },
+  { name: 'die Leiste bleibt am Handy in der Kopfzeile', datei: C, anker: '@media (max-width:600px){\n .netzleiste{', ersatz: '@media (max-width:200px){\n .netzleiste{', trifft: /Kopfzeile läuft nicht über/ },
   { name: 'ein Tipp daneben klappt nicht zu', datei: I, anker: '      setze(false);\n', ersatz: '', trifft: /Tipp daneben/ },
   { name: 'der Gerätename wird nicht eingehängt', datei: I, anker: '      geraetenameFeldEinhaengen();\n', ersatz: '', trifft: /Gerätenamen/ },
   { name: 'die LEBT-Lampe geht nie an', datei: I, anker: 'lampe("lamp-alive", "on")', ersatz: 'lampe("lamp-alive", "")', trifft: /LEBT-Lampe/ },
