@@ -22,12 +22,15 @@ ausfüllen → festes / ausfüllbares PDF / leere Vorlage. Kein Build-Schritt.
 Vorlage war der Originaldokument-Modus von Mein-WorkFloh (Felder in Prozent
 über der echten Seite, „bearbeiten" gegen „ausfüllen").
 
-## 🌐 Unter der Adresse steht bald die Browser-App (vorbereitet 2026-12-28)
+## 🌐 Unter der Adresse steht die Browser-App (ausgeliefert seit 2026-12-29)
 
-Klaus: „Die native App soll die Workflow PDF Pro sein … die PWA-App Workflow PDF heißen.“ An die Stelle dieser App kommt die Browser-App „Workflow PDF“, gebaut in
-Workflow-PDF-Pro (`docs/BROWSER-APP.md`). **Dieses Repo bleibt unverändert die Quelle des Kerns** für Pro, Familienakte, Private Akte und Familienbüro.
-- Ausgeliefert wird von Hand: `.github/workflows/browser-app.yml` (`alte-app` = dieses Repo, `browser-app` = Workflow-PDF-Pro). Bis Klaus die Quelle der Seite auf
-  „GitHub Actions“ stellt, baut Pages wie bisher aus main.
+Klaus: „Die native App soll die Workflow PDF Pro sein … die PWA-App Workflow PDF heißen.“ An der Stelle dieser App steht die Browser-App „Workflow PDF“, gebaut in
+Workflow-PDF-Pro (`docs/BROWSER-APP.md`, Nachweis dort `docs/VEROEFFENTLICHUNG-BROWSER-2.0.0.json`). **Dieses Repo bleibt unverändert die Quelle des Kerns** für Pro,
+Familienakte, Private Akte und Familienbüro.
+- ⚠ **Ein Merge auf `main` ändert die Seite nicht mehr.** Klaus hat die Quelle der Seite am 2026-12-29 auf „GitHub Actions“ gestellt. Ältere Einträge hier, nach denen ein Merge
+  ausliefert oder danach der Lauf „pages build and deployment“ anzusehen ist, sind überholt.
+- **So kommt eine Änderung am Kern zu den Nutzern:** Merge hier → Workflow-PDF-Pro zieht den Kern nach (`upstream/`) → Nummer der Browser-App erhöhen → Ablauf
+  „Browser-App ausliefern“ (`.github/workflows/browser-app.yml`, von Hand) mit Inhalt `browser-app`. Der Inhalt `alte-app` stellt die App aus diesem Repo zurück.
 - ⚠ Die Browser-App arbeitet in **denselben** Datenbanken und Einstellungen wie diese App. **Wer hier einen neuen Namen in IndexedDB, localStorage oder den Vorräten einführt,
   meldet ihn dort an** (`FREI` in `tools/native/prepare-pwa.mjs`, Probe A); wer die Nummer von `WorkflohPDF1` erhöht, nimmt den Rückweg.
 
