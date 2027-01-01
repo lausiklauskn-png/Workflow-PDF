@@ -34,6 +34,20 @@ Familienakte, Private Akte und Familienbüro.
 - ⚠ Die Browser-App arbeitet in **denselben** Datenbanken und Einstellungen wie diese App. **Wer hier einen neuen Namen in IndexedDB, localStorage oder den Vorräten einführt,
   meldet ihn dort an** (`FREI` in `tools/native/prepare-pwa.mjs`, Probe A); wer die Nummer von `WorkflohPDF1` erhöht, nimmt den Rückweg.
 
+## ☑ Ankreuzkästchen heißen richtig, erster Zug, Scan ohne Fehlalarm (1.2.27, 2027-01-01)
+
+Drei Funde vom Dreh des Erklärvideos, mit erfundenen Daten nachgestellt:
+- **Kästchen** (`beschrifteKaestchen` in erkennung.js): Bis 1.2.26 galt der Text LINKS. Im Beispiel-Amtsformular hieß das Kästchen „Nebenwohnsitz“ dadurch „Hauptwohnsitz“, beim Ausfüllen wäre das falsche
+  angekreuzt worden. Jetzt entscheidet die ganze Zeile: die Seite, auf der kein Kästchen leer ausgeht, sonst die kleineren Abstände, sonst was auf der Seite üblich ist, sonst rechts. Textstücke, die über ein Kästchen
+  reichen, werden geteilt, Wörter eines Scans zusammengesetzt; Kästchen ohne Text dazwischen sind eine Tabelle („Frage: Spalte“). Nie zwei gleiche Namen auf einer Seite; ohne Text in der Nähe lieber kein Name.
+  `ER.beschrifte(felder, items, höhe ÷ breite)`. Textfelder unverändert. ⚠ Schon gesetzte Felder behalten ihren alten Namen, bis „Felder erkennen“ noch einmal läuft; übernommene („✓ Passt“) bleiben immer.
+- **Erster Zug** (`ziehen`): Stand der Cursor noch in „Bezeichnung“ eines anderen Feldes, entstanden die Felder beim Anfassen neu, das gezogene hing nicht mehr in der Seite: Fehler in der Konsole, der Zug ging verloren.
+- **Scanner, unsichtbare Textebene** (`textUnsichtbar`, auch von der Pro-Hülle benutzt): Jede Zeile stand als EIN Text da. In Zeilen mit weiten Lücken lagen die hinteren Wörter bis zu 36 % daneben auf leerem Papier:
+  Suchtreffer trafen daneben, und die Prüfung meldete den eigenen Scan als „Unsichtbarer Text“. Jetzt steht jedes Wort an seiner Stelle (`z.worte`), und was im fertigen Bild nicht zu sehen ist, kommt nicht hinein (`zuSehen`).
+  ⚠ Ältere Scans behalten ihre Textebene. `scanner.js` in den WorkFlohs neu kopieren.
+- Version **1.2.27**, Cache **v144**, `app.js?v=105`, `erkennung.js?v=8`, `scanner.js?v=16`. Proben `tests/kaestchen.mjs` (35), `tests/scan-textebene.mjs` (10), `tests/feldschrift.mjs` 6b, `tests/schief.mjs` E misst jetzt jedes Wort ·
+  Gegenprobe `node tests/gegenprobe_kaestchen.mjs` (12 Fälle). ⚠ Am Tablet und an echten Formularen nicht gemessen.
+
 ## 🪟 Neues Aussehen der Fenster (1.2.26, 2026-12-28)
 
 Maßstab ist die neue Oberfläche von Workflow PDF Pro (`native-einstellungen.css`). Umgestellt sind alle Fenster des Kerns, auch Scanner, Briefkopf und Bildbeschreibung; „Stapel prüfen“, Mycel und

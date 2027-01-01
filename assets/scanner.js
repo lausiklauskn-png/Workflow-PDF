@@ -200,6 +200,9 @@
       if (bl && ra && ra.rowHeight > 0 && bl.x1 > bl.x0) { z.base = [bl.x0 / c.width, bl.y0 / c.height, bl.x1 / c.width, bl.y1 / c.height]; z.rh = ra.rowHeight / c.height; z.desc = (ra.descenders || 0) / c.height; }
       // „Genau“ nennt keine Grundlinie: auf einer schiefen Seite kommt sie aus den Ecken der Schrift (Lesekern Fassung 3)
       else if (li.schrift && Math.abs(li.schrift.winkel) >= 0.05) { const e = li.schrift.ecken, a = (o, u) => [(e[o][0] + (e[u][0] - e[o][0]) * 0.8) / c.width, (e[o][1] + (e[u][1] - e[o][1]) * 0.8) / c.height]; z.base = [...a(0, 3), ...a(1, 2)]; z.rh = li.schrift.hoehe * 0.85 / c.height; z.desc = li.schrift.hoehe * 0.2 / c.height; }
+      // Lage jedes Worts (Anteile der Breite): eine Zeile kann weite Lücken haben („Name        Vorname“)
+      const worte = (li.words || []).filter(o => o && o.bbox && String(o.text || '').trim()).map(o => [String(o.text).replace(/\s+/g, ' ').trim(), o.bbox.x0 / c.width, o.bbox.x1 / c.width]);
+      if (worte.length && worte.map(o => o[0]).join(' ') === t) z.worte = worte;
       zeilen.push(z);
     }
     s.ocr = { zeilen, dpi, sprache: ST.sprache, schluessel: JSON.stringify([s.ecken, s.drehung, ST.format]) };
@@ -260,16 +263,44 @@
       p.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
       if (ST.durchsuchbar && s.ocr) {
         // unsichtbare Textebene an der Grundlinie: markieren, kopieren, durchsuchen — gezeichnet wird nichts
-        s.ocr.zeilen.forEach((z, zi) => {
-          const t = zeilenText(s, zi); if (!t) return;
-          const l = SB().zeilenLage(z, pw, ph), w1 = font.widthOfTextAtSize(t, 1) || 1;
-          const size = Math.max(1, Math.min(l.fs, l.laenge / w1));
-          try { p.drawText(t, { x: l.x, y: ph - l.y, size, font, opacity: 0, rotate: PDFLib.degrees(-l.winkel * 180 / Math.PI) }); } catch (_) {}
-        });
+        s.ocr.zeilen.forEach((_, zi) => textUnsichtbar(p, s, zi, pw, ph, font, r.canvas));
       }
     }
     pdf.setProducer('Workfloh PDF'); pdf.setCreator('Workfloh PDF · Scannen');
     return pdf.save();
+  }
+  /* Eine erkannte Zeile unsichtbar auf die Seite setzen, Wort für Wort an seine Stelle. Bis 1.2.26 stand die ganze Zeile als EIN Text
+     ab ihrem Anfang: in Zeilen mit weiten Lücken (Formulare) lagen die hinteren Wörter auf leerem Papier. Markieren und Suchtreffer
+     trafen daneben, und die Prüfung der App meldete den eigenen Scan als „unsichtbarer Text“ (Befund 2027-01-01).
+     Eine von Hand geänderte Zeile hat keine Wortlagen mehr und steht weiter am Stück. bild = die Seite, wie sie ins PDF kommt: ist dort an
+     der Stelle eines Worts nichts zu sehen (gelesen wird vor dem Filter, etwa eine blasse Strichellinie als „LLLL“), kommt es nicht
+     in die Textebene. Auch von der Pro-Hülle benutzt. */
+  const TINTE_MIN = 50;   // Helligkeitsunterschied, ab dem etwas zu sehen ist (der Prüfkern verlangt 40, GEGEN_TINTE)
+  function zuSehen(bild, x0, x1, y0, y1) {
+    if (!bild || !bild.width) return true;
+    const a = Math.max(0, Math.ceil(x0 * bild.width) + 1), b = Math.min(bild.width, Math.floor(x1 * bild.width) - 1), o = Math.max(0, Math.ceil(y0 * bild.height) + 1), u = Math.min(bild.height, Math.floor(y1 * bild.height) - 1);   // ganz innen: was die Prüfung mit anderem Maßstab ansieht, liegt außen herum
+    if (b <= a || u <= o) return false;
+    const d = bild.getContext('2d').getImageData(a, o, b - a, u - o).data; let lo = 255, hi = 0;
+    for (let i = 0; i < d.length; i += 4) { const h = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114; if (h < lo) lo = h; if (h > hi) hi = h; }
+    return hi - lo >= TINTE_MIN;
+  }
+  function textUnsichtbar(p, s, zi, pw, ph, font, bild) {
+    const t = zeilenText(s, zi); if (!t) return;
+    const z = s.ocr.zeilen[zi], l = SB().zeilenLage(z, pw, ph), L = PDFLib, rotate = L.degrees(-l.winkel * 180 / Math.PI);
+    if (!z.worte || t !== z.text) {
+      const w1 = font.widthOfTextAtSize(t, 1) || 1, size = Math.max(1, Math.min(l.fs, l.laenge / w1));
+      try { p.drawText(t, { x: l.x, y: ph - l.y, size, font, opacity: 0, rotate }); } catch (_) {}
+      return;
+    }
+    for (const [wort, x0, x1] of z.worte) {
+      const x = x0 * pw, breite = (x1 - x0) * pw / (Math.cos(l.winkel) || 1); if (!(breite > 0)) continue;
+      const grund = l.y + Math.tan(l.winkel) * (x - l.x); if (!zuSehen(bild, x0, x1, (grund - l.fs * 0.95) / ph, grund / ph)) continue;
+      try {
+        const w1 = font.widthOfTextAtSize(wort, 1) || 1, size = Math.max(1, l.fs);
+        p.pushOperators(L.pushGraphicsState(), L.setCharacterSqueeze(Math.max(30, Math.min(300, breite / (w1 * size) * 100))));
+        try { p.drawText(wort, { x, y: ph - grund, size, font, opacity: 0, rotate }); } finally { p.pushOperators(L.popGraphicsState()); }
+      } catch (_) {}
+    }
   }
   const zeilenText = (s, i) => (s.aenderungen && Object.prototype.hasOwnProperty.call(s.aenderungen, i)) ? s.aenderungen[i] : s.ocr.zeilen[i].text;
 
@@ -715,5 +746,5 @@
   const groesse = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 
   window.WFP = window.WFP || {};
-  window.WFP.Scanner = { pfade: p => Object.assign(PF, p || {}), oeffnen, schliessen, hinzu, zustand: () => ST, pdfBauen, seiteRechnen, kopieRechnen, ocrSeite, erkennen, zeichne, zuChatGPT };
+  window.WFP.Scanner = { pfade: p => Object.assign(PF, p || {}), oeffnen, schliessen, hinzu, zustand: () => ST, pdfBauen, textUnsichtbar, seiteRechnen, kopieRechnen, ocrSeite, erkennen, zeichne, zuChatGPT };
 })();

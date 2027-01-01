@@ -192,10 +192,141 @@
   }
 
   /* ---------- Beschriftung aus der Textebene (nur digitale PDFs) ---------- */
-  function beschrifte(felder, textItems) {
+  /* Kästchen (Befund 2027-01-01): Bis 1.2.26 galt auch hier „der Text links“. In „☐ Hauptwohnsitz  ☐ Nebenwohnsitz“ hieß das zweite
+     Kästchen damit „Hauptwohnsitz“, und beim Ausfüllen wäre das falsche angekreuzt worden. Jetzt entscheidet die ganze Zeile:
+     · Stehen alle Beschriftungen rechts oder alle links? Es gilt die Seite, auf der kein Kästchen leer ausgeht, sonst die mit den
+       kleineren Abständen, sonst das, was auf der Seite üblich ist, sonst rechts.
+     · Über ein Textfeld hinweg gehört kein Text dazu, und die eigene Zeile geht vor der Zeile darüber oder darunter.
+     · Kästchen ohne Text dazwischen („Frage  ☐ ☐“) sind eine Tabelle: Beschriftung = Frage + Überschrift der Spalte.
+     Zwei Kästchen einer Seite tragen nie still dieselbe Beschriftung. verh = Höhe ÷ Breite der Seite. */
+  const WORT = /[\p{L}\p{N}]/u, FUELL = /^[_.\s…·-]+$/, KASTEN_ZEICHEN = /[☐☑☒□■▢▣❏❐❑❒◻◼◯○●\uE000-\uF8FF¨]/;
+  const rechtsVon = o => o.x + o.w, mitteX = o => o.x + o.w / 2, mitteY = o => o.y + o.h / 2;
+  /* Ein Textstück kann über ein Kästchen hinwegreichen („Ja      Nein“ mit gezeichnetem Kasten in der Lücke, „☐ Ja ☐ Nein“ in einem
+     Stück): dort wird es geteilt. Die Lage der Teile ist gerechnet (Leerzeichen zählen halb), die Ränder gibt das Kästchen vor. */
+  function anKaestchenTeilen(t, kasten) {
+    const drin = kasten.filter(k => Math.abs(mitteY(k) - mitteY(t)) < Math.max(k.h, t.h) * 0.6 && mitteX(k) > t.x - k.w && mitteX(k) < rechtsVon(t) + k.w * 0.5).sort((a, b) => a.x - b.x);
+    if (!drin.length) return [t];
+    const zeichen = [...t.str], mass = c => /\s/.test(c) ? 0.5 : 1, summe = zeichen.reduce((n, c) => n + mass(c), 0) || 1;
+    let lauf = 0; const orte = zeichen.map(c => { const von = lauf; lauf += mass(c); return [t.x + von / summe * t.w, t.x + lauf / summe * t.w]; });
+    // Trennstellen: Kastenzeichen, ein einzelnes „o“/„q“ (Wingdings ohne Zuordnung) oder zwei und mehr Leerzeichen
+    const stellen = [];
+    for (const m of t.str.matchAll(new RegExp(KASTEN_ZEICHEN.source + '|(?<![^\\s])[oq](?![^\\s])|\\s{2,}', 'gu'))) {
+      const i = [...t.str.slice(0, m.index)].length, n = [...m[0]].length;
+      stellen.push({ von: i, bis: i + n, x: (orte[i][0] + orte[i + n - 1][1]) / 2, zeichen: !/^\s/.test(m[0]) });
+    }
+    const echte = stellen.some(s => s.zeichen) ? stellen.filter(s => s.zeichen) : stellen;
+    const paare = [];
+    if (echte.length === drin.length) echte.forEach((s, i) => paare.push([s, drin[i]]));
+    else for (const k of drin) {
+      let b = null; for (const s of echte) if (!paare.some(p => p[0] === s) && (!b || Math.abs(s.x - mitteX(k)) < Math.abs(b.x - mitteX(k)))) b = s;
+      if (b && Math.abs(b.x - mitteX(k)) < 8) paare.push([b, k]);
+    }
+    if (!paare.length) return [t];
+    paare.sort((a, b) => a[0].von - b[0].von);
+    const teile = []; let ab = 0, x0 = t.x;
+    const nimm = (bis, x1) => {
+      const roh = zeichen.slice(ab, bis), s = roh.join(''), str = s.trim(); if (!str) return;
+      const g = roh.reduce((n, c) => n + mass(c), 0), vor = [...s.slice(0, s.length - s.trimStart().length)].length * 0.5, nach = [...s.slice(s.trimEnd().length)].length * 0.5, je = Math.max(0, x1 - x0) / g;
+      teile.push({ ...t, str, x: x0 + vor * je, w: Math.max(0.1, (g - vor - nach) * je) });
+    };
+    for (const [s, k] of paare) { nimm(s.von, Math.max(x0, k.x)); ab = s.bis; x0 = rechtsVon(k); }
+    nimm(zeichen.length, Math.max(x0 + 0.1, rechtsVon(t)));
+    return teile;
+  }
+  function beschrifteKaestchen(felder, textItems, verh) {
+    const alle = felder.filter(f => f.type === 'check'), offen = alle.filter(f => !f.label); if (!offen.length) return;
+    const andere = felder.filter(f => f.type !== 'check');
+    // Ein Kreuz oder Kastenzeichen IM Kästchen ist keine Beschriftung
+    const imKasten = t => alle.some(k => mitteX(t) > k.x && mitteX(t) < rechtsVon(k) && mitteY(t) > k.y - k.h * 0.5 && mitteY(t) < k.y + k.h * 1.5 && t.w < k.w * 1.8);
+    const roh = [];
+    for (const t of textItems) if ((t.str || '').trim()) for (const s of anKaestchenTeilen(t, alle)) if (!imKasten(s)) roh.push(s);
+    // Wörter einer Zeile zusammensetzen (Scans und manche PDFs liefern Wort für Wort), nie über ein Kästchen hinweg
+    const em = t => t.h * verh, zwischen = (a, b) => alle.some(k => mitteX(k) > mitteX(a) && mitteX(k) < mitteX(b) && Math.abs(mitteY(k) - mitteY(a)) < Math.max(k.h, a.h));
+    const texte = [];
+    for (const t of roh.filter(t => !FUELL.test(t.str.trim())).sort((a, b) => a.x - b.x)) {
+      const v = texte.find(v => Math.abs(v.y + v.h - t.y - t.h) < Math.min(v.h, t.h) * 0.35 && t.x - rechtsVon(v) < em(t) * 0.9 && t.x - rechtsVon(v) > -em(t) * 0.5 && !zwischen(v, t));
+      if (v) { v.str += (/\s$/.test(v.str) || /^\s/.test(t.str) || t.x - rechtsVon(v) > em(t) * 0.12 ? ' ' : '') + t.str.trim(); v.w = Math.max(v.w, rechtsVon(t) - v.x); }
+      else texte.push({ ...t, str: t.str.trim() });
+    }
+    const worte = texte.filter(t => WORT.test(t.str)), fuell = roh.filter(t => FUELL.test(t.str.trim()) && t.str.trim().length > 2);
+    const aufHoehe = (k, t) => Math.abs(mitteY(t) - mitteY(k)) < Math.max(1.4, k.h * 0.7);
+    // der nächste Text auf einer Seite; die eigene Zeile geht weit vor der Zeile darüber oder darunter
+    const nachbar = (k, seite, weit) => {
+      let best = null;
+      for (const t of worte) {
+        if (!aufHoehe(k, t)) continue;
+        let d = seite === 'rechts' ? t.x - rechtsVon(k) : k.x - rechtsVon(t);
+        if (d < -1.5 || (seite === 'rechts' ? mitteX(t) < mitteX(k) : mitteX(t) > mitteX(k))) continue;
+        const a = seite === 'rechts' ? mitteX(k) : mitteX(t), b = seite === 'rechts' ? mitteX(t) : mitteX(k);
+        if (andere.some(o => o.y < mitteY(k) && o.y + o.h > mitteY(k) - 0.3 && mitteX(o) > a && mitteX(o) < b && o.w < 90)) continue;
+        // Punkte oder Striche bis zum Kästchen („Zucker ........ ☐“) überbrücken den Abstand
+        for (const p of fuell) if (aufHoehe(k, p)) { if (seite === 'links' && p.x >= rechtsVon(t) - 1 && p.x < k.x) d = Math.min(d, Math.max(0, k.x - rechtsVon(p))); }
+        const schief = Math.max(0, Math.abs(mitteY(t) - mitteY(k)) - 0.35), rang = Math.max(0, d) + 25 * schief;
+        if (!best || rang < best.rang) best = { t, rang, d, kosten: Math.max(0, d) + 6 * schief };
+      }
+      return best && best.d <= weit ? best : null;   // zu weit weg: lieber nichts als die längere Nachbarzeile
+    };
+    const zeilen = [];
+    for (const k of alle.slice().sort((a, b) => a.y - b.y || a.x - b.x)) {
+      const z = zeilen.find(z => Math.abs(mitteY(z[0]) - mitteY(k)) < Math.min(z[0].h, k.h) * 0.6); if (z) z.push(k); else zeilen.push([k]);
+    }
+    const urteil = zeilen.map(z => {
+      z.sort((a, b) => a.x - b.x);
+      const r = z.map(k => nachbar(k, 'rechts', 8)), l = z.map(k => nachbar(k, 'links', 28));
+      const leer = a => a.filter(x => !x).length, summe = a => a.reduce((n, x) => n + (x ? x.kosten : 0), 0);
+      // Nur lauter Fragen links („Ich bin verheiratet:  ☐   Ich habe Kinder:  ☐“) oder lauter kurze Abstände links
+      let seite = '', stark = false;
+      if (leer(r) !== leer(l)) { seite = leer(r) < leer(l) ? 'rechts' : 'links'; stark = true; }
+      else { const d = (summe(l) - summe(r)) / z.length; if (Math.abs(d) > 0.4) { seite = d > 0 ? 'rechts' : 'links'; stark = Math.abs(d) > 1; } }
+      return { z, r, l, seite, stark };
+    });
+    const stimmen = { rechts: 0, links: 0 }; urteil.forEach(u => { if (u.stark && u.z.length > leereZahl(u)) stimmen[u.seite] += u.z.length; });
+    function leereZahl(u) { return (u.seite === 'links' ? u.l : u.r).filter(x => !x).length; }
+    const name = s => s.replace(/[_.:…\s]+$/, '');
+    const frageZu = k => {
+      let best = null;   // Frage links in derselben Zeile, sonst in den Zeilen direkt darüber
+      for (const t of worte) if (/[?:]$/.test(t.str) && t.str.length >= 4 && aufHoehe(k, t) && rechtsVon(t) < k.x && (!best || t.x > best.x)) best = t;
+      if (!best) for (const t of worte) { const d = k.y - (t.y + t.h); if (/[?:]$/.test(t.str) && t.str.length >= 4 && d > -0.3 && d < 2.2 && t.x < rechtsVon(k) + 1 && !worte.some(o => o !== t && o.y > t.y + t.h * 0.5 && o.y + o.h < k.y + k.h * 0.3 && o.x < rechtsVon(t) && rechtsVon(o) > t.x) && (!best || d < best.d)) best = { ...t, d }; }
+      return best ? name(best.str.replace(/\?+$/, '')) : '';
+    };
+    // Überschrift der Spalte: über dem obersten Kästchen, das ohne Lücke über diesem steht
+    const spalte = k => {
+      let oben = k;
+      for (;;) { const h = alle.filter(o => Math.abs(mitteX(o) - mitteX(k)) < k.w * 0.7 && o.y < oben.y && oben.y - o.y < 9).sort((a, b) => b.y - a.y)[0]; if (!h || worte.some(t => t.w < 22 && mitteY(t) > mitteY(h) && mitteY(t) < mitteY(oben) && mitteX(k) > t.x - 1 && mitteX(k) < rechtsVon(t) + 1)) break; oben = h; }
+      let best = null;
+      for (const t of worte) { const d = oben.y - (t.y + t.h); if (d < -0.3 || d > 5 || t.w > 22 || mitteX(k) < t.x - 1 || mitteX(k) > rechtsVon(t) + 1) continue; if (!best || d < best.d) best = { t, d }; }
+      return best ? name(best.t.str) : '';
+    };
+    for (const u of urteil) {
+      const { z } = u, seite = u.seite && u.stark ? u.seite : stimmen.rechts !== stimmen.links ? (stimmen.rechts > stimmen.links ? 'rechts' : 'links') : u.seite || 'rechts';
+      const wahl = seite === 'links' ? u.l : u.r;
+      // Kästchen einer Tabelle: mindestens zwei, zwischen denen kein Text steht
+      const gruppe = z.map((k, i) => (i && !worte.some(t => aufHoehe(k, t) && Math.abs(mitteY(t) - mitteY(k)) < k.h && mitteX(t) > mitteX(z[i - 1]) && mitteX(t) < mitteX(k))) || (i < z.length - 1 && !worte.some(t => aufHoehe(k, t) && Math.abs(mitteY(t) - mitteY(k)) < k.h && mitteX(t) > mitteX(k) && mitteX(t) < mitteX(z[i + 1]))));
+      z.forEach((k, i) => {
+        if (k.label) return;
+        let text = wahl[i] ? name(wahl[i].t.str) : '';
+        if (gruppe[i]) {
+          let a = i, b = i; const luecke = (p, q) => worte.some(t => aufHoehe(k, t) && Math.abs(mitteY(t) - mitteY(k)) < k.h && mitteX(t) > mitteX(z[p]) && mitteX(t) < mitteX(z[q]));
+          while (a > 0 && !luecke(a - 1, a)) a--; while (b < z.length - 1 && !luecke(b, b + 1)) b++;
+          const fr = nachbar(z[a], 'links', 90) || nachbar(z[b], 'rechts', 60), kopf = spalte(k), frage = fr ? name(fr.t.str.replace(/\?+\s*$/, '')) : '';
+          text = frage && kopf ? frage.slice(0, Math.max(20, 58 - kopf.length)) + ': ' + kopf : frage ? frage.slice(0, 50) + ' (' + (i - a + 1) + ')' : kopf || text;
+        } else if (text && text.replace(/[^\p{L}]/gu, '').length <= 5) { const fr = frageZu(k); if (fr && fr !== text) text = fr.slice(0, 52) + ': ' + text; }   // „Ja“ allein sagt nichts
+        if (!text) { const t = nachbar(k, 'links', 90); if (t && z.length === 1) text = name(t.t.str); }
+        if (!text) text = spalte(k);
+        if (text) k.label = text.slice(0, 60);
+      });
+    }
+    // Dieselbe Beschriftung zweimal: die Frage davor, sonst die Spalte; bleibt es dabei, eine Zahl
+    const gleich = () => { const m = new Map(); for (const k of alle) if (k.label) m.set(k.label, (m.get(k.label) || []).concat(k)); return [...m.values()].filter(a => a.length > 1); };
+    for (const g of gleich()) for (const k of g) if (offen.includes(k)) { const fr = frageZu(k); if (fr && !k.label.startsWith(fr)) k.label = (fr.slice(0, 40) + ': ' + k.label).slice(0, 60); }
+    for (const g of gleich()) { let n = 0; for (const k of g) { n++; if (n > 1 && offen.includes(k)) k.label = k.label.slice(0, 54) + ' (' + n + ')'; } }
+  }
+
+  function beschrifte(felder, textItems, verh) {
     if (!textItems || !textItems.length) return;
+    beschrifteKaestchen(felder, textItems, verh || 1.414);
     for (const f of felder) {
-      if (f.label) continue;
+      if (f.label || f.type === 'check') continue;
       const cy = f.y + f.h / 2;
       let best = null, bd = 1e9;
       for (const t of textItems) {
@@ -212,15 +343,6 @@
           const d = f.y - (t.y + t.h);
           if (ov > 0 && d >= -0.3 && d < 3 && d < bd) { bd = d; best = s; }
         }
-      }
-      if (best && f.type === 'check' && best.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length <= 5) {
-        // „Ja" / „Nein" allein sagt nichts: die Frage links in derselben Zeile davorsetzen
-        const cy2 = f.y + f.h / 2; let frage = null, fx = -1;
-        for (const t of textItems) {
-          const q = (t.str || '').trim(); if (!/[?:]$/.test(q) || q.length < 4) continue;
-          if (Math.abs(t.y + t.h / 2 - cy2) < Math.max(1.4, f.h * 0.8) && t.x + t.w < f.x && t.x > fx) { fx = t.x; frage = q; }
-        }
-        if (frage) best = frage.replace(/[?:\s]+$/, '') + ': ' + best;
       }
       if (best) f.label = best.replace(/[_.:…\s]+$/, '').slice(0, 60);
     }

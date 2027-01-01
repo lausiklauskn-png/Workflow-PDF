@@ -2684,6 +2684,9 @@
     if (S.modus !== 'bearbeiten') return;
     e.preventDefault(); e.stopPropagation();
     S.sel = f.id; S.platzieren = null; markiere(); zeichneFuss();
+    /* Stand der Cursor noch in „Bezeichnung“ eines anderen Feldes, meldet zeichneFuss dessen Änderung, und die Felder der Seite
+       entstehen neu: el hängt dann nicht mehr in der Seite. Bis 1.2.26 warf das, und der erste Zug ging verloren. */
+    if (!el.isConnected) { el = document.querySelector(`.feld[data-id="${f.id}"]`); if (!el) return; markiere(); }
     const lage = el.parentElement.getBoundingClientRect();
     const sx = e.clientX, sy = e.clientY, f0 = { x: f.x, y: f.y, w: f.w, h: f.h };
     let bewegt = false;
@@ -3249,7 +3252,7 @@
       // Beschriftung aus der Textebene (digitale PDFs)
       try {
         if (!tc) throw new Error('keine Textebene');
-        ER.beschrifte(felder, items);
+        ER.beschrifte(felder, items, c.height / c.width);
         // Übersetztes Dokument: unter der Übersetzung liegt der Originaltext abgedeckt —
         // er ist kein Inhalt eines Feldes und darf nicht als Eintrag gelesen werden.
         if (d.uebersetzung) { felder.forEach(f => { delete f.inhalt; delete f.angekreuzt; }); items.length = 0; }
