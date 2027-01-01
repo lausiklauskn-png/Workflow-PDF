@@ -286,7 +286,7 @@
     const frageZu = k => {
       let best = null;   // Frage links in derselben Zeile, sonst in den Zeilen direkt darüber
       for (const t of worte) if (/[?:]$/.test(t.str) && t.str.length >= 4 && aufHoehe(k, t) && rechtsVon(t) < k.x && (!best || t.x > best.x)) best = t;
-      if (!best) for (const t of worte) { const d = k.y - (t.y + t.h); if (/[?:]$/.test(t.str) && t.str.length >= 4 && d > -0.3 && d < 2.2 && t.x < rechtsVon(k) + 1 && !worte.some(o => o !== t && o.y > t.y + t.h * 0.5 && o.y + o.h < k.y + k.h * 0.3 && o.x < rechtsVon(t) && rechtsVon(o) > t.x) && (!best || d < best.d)) best = { ...t, d }; }
+      if (!best) for (const t of worte) { const d = k.y - (t.y + t.h); if (/[?:]$/.test(t.str) && t.str.length >= 4 && d > -0.3 && d < 2.2 && t.x < rechtsVon(k) + 1 && !worte.some(o => o !== t && o.y > t.y + t.h * 0.5 && o.y + o.h < k.y + k.h * 0.3 && o.x < rechtsVon(t) && rechtsVon(o) > t.x) && (!best || d < best.d - 0.5 || (d < best.d + 0.5 && t.x > best.x))) best = { ...t, d }; }   // zwei Fragen nebeneinander: die nächste links, nicht die erste der Zeile
       return best ? name(best.str.replace(/\?+$/, '')) : '';
     };
     // Überschrift der Spalte: über dem obersten Kästchen, das ohne Lücke über diesem steht
