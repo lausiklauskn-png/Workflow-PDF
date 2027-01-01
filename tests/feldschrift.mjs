@@ -196,6 +196,20 @@ try {
   ok('nahe an der Kante des Nachbarn rastet es genau dort ein', Math.abs(nach.b - nach.a) < 1e-6, nach);
   ok('… mit Hilfslinie während des Ziehens, danach keine mehr', linie && nach.rest === 0, { linie, nach });
 
+  // 6b · Cursor steht noch in „Bezeichnung“ eines Feldes, dann gleich ein anderes ziehen (Befund 2027-01-01: der erste Zug ging
+  // verloren). Mit der Maus und mit dem Finger.
+  for (const mit of ['Maus', 'Finger']) {
+    await page.click('.feld[data-id="a"]'); await page.waitForSelector('#eigLabel');
+    const alt = await page.inputValue('#eigLabel'); await page.fill('#eigLabel', alt + ' neu');
+    const v = await page.evaluate(() => { const r = document.querySelector('.feld[data-id="b"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, feld: window.__wfpdf.S.doc.fields.find(f => f.id === 'b').y }; });
+    if (mit === 'Maus') { await page.mouse.move(v.x, v.y); await page.mouse.down(); for (let i = 1; i <= 6; i++) { await page.mouse.move(v.x, v.y + i * 8); await page.waitForTimeout(16); } await page.mouse.up(); }
+    else { const cdp = await page.context().newCDPSession(page), T = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y == null ? [] : [{ x: v.x, y, id: 1 }] }); await T('touchStart', v.y); for (let i = 1; i <= 6; i++) { await T('touchMove', v.y + i * 8); await page.waitForTimeout(16); } await T('touchEnd'); await cdp.detach(); }
+    await page.waitForTimeout(100);
+    const n = await page.evaluate(() => ({ y: window.__wfpdf.S.doc.fields.find(f => f.id === 'b').y, sel: document.querySelector('.feld.sel')?.dataset.id, name: window.__wfpdf.S.doc.fields.find(f => f.id === 'a').label }));
+    ok(`${mit}: der erste Zug an einem anderen Feld bewegt es, auch wenn der Cursor noch in „Bezeichnung“ steht`, n.y - v.feld > 1 && n.sel === 'b' && n.name === alt + ' neu', { vorher: v.feld, n });
+    await page.evaluate(([alt, y]) => { const S = window.__wfpdf.S; S.doc.fields.find(f => f.id === 'a').label = alt; S.doc.fields.find(f => f.id === 'b').y = y; }, [alt, v.feld]);
+  }
+
   // 7 · eigene Feldart merken, wieder setzen, bleibt nach dem Neuladen, löschen
   await page.click('.feld[data-id="a"]');
   await page.waitForSelector('#eigVorlage');

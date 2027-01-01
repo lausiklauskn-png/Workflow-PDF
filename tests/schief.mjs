@@ -107,9 +107,13 @@ await teil('E', async () => {
       S.oeffnen({ titel: 'Probe', fertigText: 'Fertig', toast: nichts, dialog: nichts, frage: async () => true, fortschritt: () => ({ setze: nichts, zu: nichts }), laden: nichts, ablegen: null, fertig: nichts });
       await S.hinzu([new File([await blatt(3)], 'Blatt.jpg', { type: 'image/jpeg' })]); const st = S.zustand(), s = st.seiten[0]; Object.assign(s, { ecken: WFP.ScanBild.ganz(s.foto.width, s.foto.height), manuell: true, filter: 'original' }); st.durchsuchbar = true;
       const by = await S.pdfBauen(); S.schliessen(); const p = await (await pdfjsLib.getDocument({ data: by }).promise).getPage(1), vp = p.getViewport({ scale: 1 }), k = 595.28 / vp.width;
-      return (await p.getTextContent()).items.filter(i => /^(wir berechnen|Zahlbar)/.test(i.str)).map(i => { const z = Z.find(z => z[0].slice(0, 6) === i.str.slice(0, 6)), w = dreh(3, z[1], z[2]); return { winkel: -Math.atan2(i.transform[1], i.transform[0]) * 180 / Math.PI, laenge: i.width * k / breit[z[0]], dx: i.transform[4] * k - w[0], dy: (vp.height - i.transform[5]) * k - w[1] }; });
+      // Wort für Wort (seit 1.2.27): jedes Wort der zwei Zeilen an seiner Stelle auf der schiefen Zeile, dazu die Länge vom ersten bis zum letzten
+      const items = (await p.getTextContent()).items.filter(i => i.str.trim()).map(i => ({ str: i.str.trim(), x: i.transform[4] * k, y: (vp.height - i.transform[5]) * k, b: i.width * k, winkel: -Math.atan2(i.transform[1], i.transform[0]) * 180 / Math.PI }));
+      return Z.filter(z => /^(wir berechnen|Zahlbar)/.test(z[0])).map(z => {
+        const w = z[0].split(' ').map((t, n, l) => { const ab = l.slice(0, n).join(' ') + (n ? ' ' : ''), o = dreh(3, z[1] + (n ? wbr(ab) : 0), z[2]); const i = items.filter(i => i.str === t).sort((a, b) => Math.hypot(a.x - o[0], a.y - o[1]) - Math.hypot(b.x - o[0], b.y - o[1]))[0]; return i && { t, dx: i.x - o[0], dy: i.y - o[1], winkel: i.winkel, ende: [i.x + i.b * Math.cos(i.winkel * Math.PI / 180), i.y + i.b * Math.sin(i.winkel * Math.PI / 180)], x: i.x, y: i.y }; });
+        const da = w.filter(Boolean), e = da[da.length - 1]; return { worte: w.length, da: da.length, winkel: da.map(i => i.winkel), laenge: da.length ? Math.hypot(e.ende[0] - da[0].x, e.ende[1] - da[0].y) / breit[z[0]] : 0, dx: Math.max(...da.map(i => Math.abs(i.dx))), dy: Math.max(...da.map(i => Math.abs(i.dy))) }; });
     }, leser);
-    ok(`E: Scanner, ${leser}: die unsichtbare Textebene folgt der schiefen Zeile`, r.length === 2 && r.every(l => nah(l.winkel, 3, 0.4) && nah(l.laenge, 1, 0.06) && nah(l.dx, 0, 5) && nah(l.dy, 0, 5)), r);
+    ok(`E: Scanner, ${leser}: die unsichtbare Textebene folgt der schiefen Zeile`, r.length === 2 && r.every(l => l.da >= l.worte - 1 && l.da > 2 && l.winkel.every(w => nah(w, 3, 0.4)) && nah(l.laenge, 1, 0.06) && nah(l.dx, 0, 5) && nah(l.dy, 0, 5)), r);
   }
 });
 ok('keine Skriptfehler', !fehler.length, fehler);
