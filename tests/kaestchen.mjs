@@ -50,6 +50,11 @@ console.log('A · Textstücke, die über Kästchen hinwegreichen');
   ok('Punkte bis zum Kästchen verbinden es mit seinem Text', gleich(n, ['Anzahlung geleistet']), n);
   n = namen([k(30), k(40)], [t('Unfallzeugen:', 10, 12), t('Ja', 33, 1.5), t('Nein', 43, 3)]);
   ok('„Ja“ und „Nein“ tragen ihre Frage', gleich(n, ['Unfallzeugen: Ja', 'Unfallzeugen: Nein']), n);
+  for (const x of [[10, 50], [10, 40, 70]]) {
+    const fragen = ['Sind Sie Raucher', 'Sind Sie schwanger', 'Haben Sie Kinder'].slice(0, x.length);
+    n = namen(x.flatMap(a => [k(a, 23), k(a + 9, 23)]), x.flatMap((a, i) => [t(fragen[i] + '?', a, 16), t('ja', a + 3, 1.5, 23), t('nein', a + 12, 3, 23)]));
+    ok(`${x.length} Fragen nebeneinander, Ja und Nein darunter: jedes Paar trägt seine eigene`, gleich(n, fragen.flatMap(f => [f + ': ja', f + ': nein'])), n);
+  }
   n = namen([k(10)], [t('Hauptwohnsitz', 70, 12, 60)]);
   ok('ohne Text in der Nähe bleibt das Kästchen ohne Namen, statt einen falschen zu bekommen', gleich(n, ['']), n);
 }
@@ -106,6 +111,9 @@ const FORMULARE = [
   ['Kästchen zwischen Textfeldern', (T, K, p) => {
     K(50, 760, 10, 'Sonstiges'); T('Sonstiges:', 65, 760); p.drawLine({ start: { x: 120, y: 758 }, end: { x: 250, y: 758 }, thickness: 0.7 }); K(300, 760, 10, 'weitere Blätter liegen bei'); T('weitere Blätter liegen bei', 315, 760);
     K(50, 730, 10, 'Ich stimme zu'); T('Ich stimme zu', 65, 730); T('Datum:', 300, 730); p.drawLine({ start: { x: 340, y: 728 }, end: { x: 450, y: 728 }, thickness: 0.7 });
+  }],
+  ['zwei Fragen nebeneinander, Ja und Nein darunter', (T, K) => {
+    for (const [x, frage] of [[50, 'Sind Sie Raucher'], [300, 'Sind Sie schwanger']]) { T(frage + '?', x, 760); K(x, 742, 10, frage + ': ja'); T('ja', x + 15, 742); K(x + 50, 742, 10, frage + ': nein'); T('nein', x + 65, 742); }
   }],
   ['Querformat, kleine Kästchen', (T, K) => {
     K(60, 500, 8, 'Montag'); T('Montag', 72, 500, 9); K(130, 500, 8, 'Dienstag'); T('Dienstag', 142, 500, 9); K(210, 500, 8, 'Mittwoch'); T('Mittwoch', 222, 500, 9);

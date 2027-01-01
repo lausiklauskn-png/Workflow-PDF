@@ -19,6 +19,7 @@ const FAELLE = [
   { name: 'KASTEN: Kreuz im Kästchen gilt als Text', probe: K, datei: E, anker: 'if (!imKasten(s)) roh.push(s);', ersatz: 'roh.push(s);', trifft: /Kreuz|Symbolschrift/ },
   { name: 'KASTEN: Wörter werden nicht zusammengesetzt', probe: K, datei: E, anker: 'if (v) { v.str += ', ersatz: 'if (false) { v.str += ', trifft: /Wort für Wort/ },
   { name: 'KASTEN: Spalten einer Tabelle ohne Überschrift', probe: K, datei: E, anker: "kopf = spalte(k), frage", ersatz: "kopf = '', frage", trifft: /Tabelle/ },
+  { name: 'KASTEN: zwei Fragen nebeneinander, die linke gewinnt', probe: K, datei: E, anker: '(d < best.d + 0.5 && t.x > best.x)', ersatz: 'false', trifft: /nebeneinander/ },
   { name: 'KASTEN: „Ja“ ohne Frage', probe: K, datei: E, anker: "if (fr && fr !== text) text = fr.slice(0, 52) + ': ' + text; }", ersatz: '}', trifft: /tragen ihre Frage/ },
   { name: 'ZUG: Feld nach dem Neuzeichnen nicht neu gesucht', probe: F, datei: A, anker: 'if (!el.isConnected) { el = document.querySelector(`.feld[data-id="${f.id}"]`); if (!el) return; markiere(); }', ersatz: '', trifft: /der erste Zug|Abbruch/ },
   { name: 'SCAN: Zeile am Stück (Stand bis 1.2.26)', probe: T, datei: S, anker: 'if (!z.worte || t !== z.text) {', ersatz: 'if (true) {', trifft: /liegt auf sichtbarer Schrift|an ihrer Stelle/ }
